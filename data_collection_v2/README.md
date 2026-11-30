@@ -1,6 +1,6 @@
 # fma_dataset_v2
 
-Synthetic drone sequences from Isaac Sim 6.2 + Replicator in an open park (grass lawn, trees, mostly sky views), with
+Synthetic drone sequences from Isaac Sim 6.2 + Replicator in a forest-field scene (a dense forest edge opening onto a large open grass field, mostly sky views), with
 distractors (birds, small planes, helicopters) and weather variation. Same ground-truth channels and conventions as fma_dataset_v1,
 plus distractor labels kept apart from the drone labels.
 
@@ -17,9 +17,12 @@ Every camera folder is also a normal single-camera clip.
 | cam3 | wide baseline around the drones (down views also zoom in) |
 
 Three view families:
-- `up`: cameras 1.5-20 m above the lawn looking up 15-55 deg at drones 30-90 m away against the sky.
-- `horizon`: cameras 1.5-6 m above the lawn looking nearly level (2-12 deg); tree lines and lawn at the bottom of the frame, drones 25-80 m away.
-- `down`: cameras 55-130 m above the park looking down 52-80 deg; drones between the cameras and the lawn.
+- Scene: dense forest on the +x side (layered edge: tall canopy plus small trees in front, wavy edge line at x = 20-70 m), open grass field
+  on the -x side (about 430 m deep, thin tree lines at its far end and sides). Cameras stand in the field; up / horizon views mostly face the forest edge.
+  `edge_mode` (meta.json) for up / horizon views: `none`, `along` (swarm flies along the tree line, in front of it) or `out_of` (swarm comes out over the canopy into the field).
+- `up`: cameras 1.5-12 m above the field looking up at drones against the sky, often with the forest canopy at the bottom of the frame.
+- `horizon`: cameras 1.5-6 m above the field, 45-220 m from the forest edge, looking nearly level; forest edge and field in the frame.
+- `down`: cameras above the open field looking down 52-80 deg (ground target at least 95 m from the forest edge); drones between the cameras and the field.
   The lawn is the plane z = 0, so the ground homography is exact on lawn pixels (trees are not on the plane; use the plane mask).
 
 Drone counts: `sparse` 1-10 (one crossing pair), `medium` 11-50 and `dense` 51-150 (groups, often a scripted split or merge).
@@ -95,7 +98,8 @@ Same as v1:
 | `tools/gen_fma_v2.py` | renders sequences (Isaac Sim python; reuses `common.py` from the drone kit, read only) |
 | `tools/distractors.py` | builds the bird / plane / helicopter models and plans their motion |
 | `tools/weather.py` | fog / haze / rain overlays |
-| `tools/make_park.py` | makes the park layout (tree positions, paths) and the ground texture |
+| `tools/make_park.py` | makes the forest-field layout (tree positions, forest edge, track) and the ground texture |
+| `tools/showcase.py`, `tools/showcase_stills.py` | clean stills of the scene, each drone model, each distractor and the weather settings |
 | `tools/run_all.ps1` | runs the generator in chunks; resumable |
 | `tools/make_index.py` | writes splits.json and summary.json |
 | `tools/postprocess.py` | writes pairs.json and clusters.jsonl for a sequence (run automatically) |

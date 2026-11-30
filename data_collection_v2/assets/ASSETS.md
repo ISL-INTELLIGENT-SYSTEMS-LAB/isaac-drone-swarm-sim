@@ -14,7 +14,7 @@
 | Sky HDRIs: noon_grass, qwantani, syferfontein_18d_clear, mealie_road, white_cliff_top, kloofendal_48d_partly_cloudy, champagne_castle_1, table_mountain_1, lakeside, approaching_storm, signal_hill_sunrise, evening_road_01 | loaded at render time | https://omniverse-content-production.s3-us-west-2.amazonaws.com/Assets/Skies/ (Poly Haven files, https://polyhaven.com/hdris) | CC0 |
 | Drone models: cf2x, Isaac Quadcopter, ARL-Robot-1 | loaded by the drone kit | NVIDIA Isaac Sim 6.2 content server | NVIDIA Isaac Sim asset terms |
 | Park ground texture | assets/park/park_ground.jpg | made by tools/make_park.py from the CC0 textures above | CC0 inputs; made for this dataset |
-| Park layout (tree positions, paths) | assets/park/park_layout.json | made by tools/make_park.py | made for this dataset |
+| Forest-field layout (tree positions, forest edge, track) | assets/park/park_layout.json | made by tools/make_park.py | made for this dataset |
 | Proxy trees, birds, small planes, helicopters | built at render time | tools/gen_fma_v2.py, tools/distractors.py | made for this dataset, no restrictions |
 
 Checked and not used: Sketchfab, Quaternius and Kenney bird / aircraft models (download needs an account or a manual step).

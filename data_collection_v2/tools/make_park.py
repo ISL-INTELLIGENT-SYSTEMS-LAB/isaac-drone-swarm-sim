@@ -1,6 +1,6 @@
-"""Builds the park: tree layout (assets/park/park_layout.json) and the park ground texture (assets/park/park_ground.jpg).
+"""Builds the forest-field scene: tree layout (assets/park/park_layout.json) and the park ground texture (assets/park/park_ground.jpg).
 Ground texture = Poly Haven CC0 photo textures (aerial_grass_rock, grass_ground, leafy_grass, park_dirt), tiled at their real size,
-blended with large-scale noise masks, colour-graded towards lawn green, with mowing stripes, dirt paths and leaf litter under trees.
+blended with large-scale noise masks, colour-graded towards lawn green, with mowing stripes on the field, a mown track, and leaf litter on the forest floor.
 python make_park.py <polyhaven_dir_with_*_2k.jpg> <out_dir> [size_px=8192]"""
 import os, sys, json, math
 import numpy as np, cv2
@@ -8,35 +8,50 @@ SRC, OUT = sys.argv[1], sys.argv[2]; S = int(sys.argv[3]) if len(sys.argv) > 3 e
 HALF = 450.0; PX = 2 * HALF / S; rng = np.random.default_rng(20261201)
 os.makedirs(OUT, exist_ok=True)
 
-# ---------------- layout (metres, park centre = origin, z up) ----------------
-SPECIES = {"Black_Oak": (0.30, 19.7, 12, 20), "Red_Maple": (0.30, 10.8, 9, 16), "Red_Oak": (0.15, 21.3, 12, 20), "Douglas_Fir": (0.25, 6.0, 8, 15)}
-names = list(SPECIES); pw = np.array([SPECIES[n][0] for n in names]); pw /= pw.sum()
-trees = []
-def add(x, y, kind):
-    sp = names[int(rng.choice(len(names), p=pw))]; _, h0, hmin, hmax = SPECIES[sp]; h = float(rng.uniform(hmin, hmax))
-    trees.append(dict(species=sp, x=round(float(x), 2), y=round(float(y), 2), yaw_deg=round(float(rng.uniform(0, 360)), 1), scale=round(h / h0, 4), height_m=round(h, 2), zone=kind))
-def far_enough(x, y, d):
-    return all((x - t["x"]) ** 2 + (y - t["y"]) ** 2 >= d * d for t in trees)
-for _ in range(9):                                  # specimen trees on the lawn
-    for _ in range(50):
-        r, a = rng.uniform(40, 105), rng.uniform(0, 2 * math.pi); x, y = r * math.cos(a), r * math.sin(a)
-        if far_enough(x, y, 25): add(x, y, "lawn_specimen"); break
-for _ in range(7):                                  # groves
-    r, a = rng.uniform(105, 165), rng.uniform(0, 2 * math.pi); cx, cy = r * math.cos(a), r * math.sin(a)
-    for _ in range(int(rng.integers(5, 14))):
-        for _ in range(30):
-            x, y = cx + rng.normal(0, 12), cy + rng.normal(0, 12)
-            if far_enough(x, y, 6.5): add(x, y, "grove"); break
-gaps = rng.uniform(0, 360, 3)
-def in_gap(a): return any(abs((math.degrees(a) - g + 180) % 360 - 180) < 11 for g in gaps)
-for zone, (r0, r1, n, dmin) in {"tree_belt": (175, 300, 260, 7.0), "far_belt": (320, 440, 240, 10.0)}.items():
-    k = 0
-    for _ in range(n * 30):
-        if k >= n: break
-        a = rng.uniform(0, 2 * math.pi); r = math.sqrt(rng.uniform(r0 ** 2, r1 ** 2)); x, y = r * math.cos(a), r * math.sin(a)
-        if (zone == "tree_belt" and in_gap(a)) or abs(x) > HALF - 8 or abs(y) > HALF - 8: continue
-        if far_enough(x, y, dmin): add(x, y, zone); k += 1
-# paths: smooth curves crossing the park
+# ---------------- layout (metres, scene centre = origin, z up) ----------------
+# Forest-field scene: a dense forest fills the +x side; its edge is a wavy line x = edge(y) (about 20-70 m); the -x side is a
+# large open grass field (about 430 m deep) closed by thin tree lines at its far end and sides.
+SPECIES = {"Black_Oak": 19.7, "Red_Maple": 10.8, "Red_Oak": 21.3, "Douglas_Fir": 6.0}           # native model heights (m)
+ZONES = {  # zone: (species weights, height range m, min spacing m)
+    "edge_canopy":    ({"Black_Oak": 0.3, "Red_Oak": 0.25, "Red_Maple": 0.2, "Douglas_Fir": 0.25}, (14, 24), 5.0),
+    "edge_understory": ({"Red_Maple": 0.6, "Douglas_Fir": 0.4}, (4, 9), 3.2),
+    "edge_outlier":   ({"Black_Oak": 0.4, "Red_Maple": 0.4, "Douglas_Fir": 0.2}, (9, 18), 14.0),
+    "forest_inner":   ({"Black_Oak": 0.3, "Red_Oak": 0.3, "Red_Maple": 0.1, "Douglas_Fir": 0.3}, (15, 26), 5.5),
+    "forest_deep":    ({"Black_Oak": 0.3, "Red_Oak": 0.3, "Red_Maple": 0.1, "Douglas_Fir": 0.3}, (18, 28), 10.0),
+    "field_far_line": ({"Black_Oak": 0.35, "Red_Maple": 0.35, "Douglas_Fir": 0.3}, (11, 21), 8.0),
+}
+EDGE_Y = np.arange(-HALF, HALF + 0.5, 1.0)
+EDGE_X = 45 + 14 * np.sin(EDGE_Y / 61 + 0.7) + 6 * np.sin(EDGE_Y / 23 + 2.1) + 2.5 * np.sin(EDGE_Y / 7.3)
+def edge(y): return np.interp(y, EDGE_Y, EDGE_X)
+FIELD_END = -395.0                                    # far end of the field (tree line beyond)
+trees = []; CELL = 4.0; grid = {}
+def near(x, y, d):
+    i, j = int(math.floor(x / CELL)), int(math.floor(y / CELL)); r = int(math.ceil(d / CELL))
+    for a in range(i - r, i + r + 1):
+        for b in range(j - r, j + r + 1):
+            for (tx, ty) in grid.get((a, b), ()):
+                if (x - tx) ** 2 + (y - ty) ** 2 < d * d: return True
+    return False
+def add(x, y, zone):
+    w, (hmin, hmax), _ = ZONES[zone]; nm = list(w); p = np.array([w[n] for n in nm]); sp = nm[int(rng.choice(len(nm), p=p / p.sum()))]
+    h = float(rng.uniform(hmin, hmax))
+    trees.append(dict(species=sp, x=round(float(x), 2), y=round(float(y), 2), yaw_deg=round(float(rng.uniform(0, 360)), 1), scale=round(h / SPECIES[sp], 4), height_m=round(h, 2), zone=zone))
+    grid.setdefault((int(math.floor(x / CELL)), int(math.floor(y / CELL))), []).append((x, y))
+def scatter(zone, xr, yr, inside, tries_per_m2):
+    dmin = ZONES[zone][2]; n = int((xr[1] - xr[0]) * (yr[1] - yr[0]) * tries_per_m2)
+    for _ in range(n):
+        x, y = rng.uniform(*xr), rng.uniform(*yr)
+        if abs(x) > HALF - 4 or abs(y) > HALF - 4 or not inside(x, y): continue
+        if not near(x, y, dmin): add(x, y, zone)
+B = HALF - 4
+scatter("edge_canopy", (0, 100), (-B, B), lambda x, y: 0 <= x - edge(y) < 22, 0.8)
+scatter("forest_inner", (15, 170), (-B, B), lambda x, y: 22 <= x - edge(y) < 90, 0.5)
+scatter("forest_deep", (100, B), (-B, B), lambda x, y: x - edge(y) >= 90, 0.06)
+scatter("edge_understory", (-10, 85), (-B, B), lambda x, y: -3 <= x - edge(y) < 12, 0.8)
+scatter("edge_outlier", (-60, 70), (-B, B), lambda x, y: -30 <= x - edge(y) < -5 and rng.random() < 0.25, 0.02)
+scatter("field_far_line", (-B, FIELD_END), (-B, B), lambda x, y: True, 0.06)
+scatter("field_far_line", (FIELD_END, 70), (-B, B), lambda x, y: abs(y) > 405 and x - edge(y) < 0, 0.06)
+paths = []                                              # one mown track across the field ending at the forest edge
 def catmull(P, n=60):
     P = np.asarray(P, float); out = []
     for i in range(1, len(P) - 2):
@@ -44,18 +59,14 @@ def catmull(P, n=60):
         for t in np.linspace(0, 1, n, endpoint=False):
             out.append(0.5 * ((2 * p1) + (-p0 + p2) * t + (2 * p0 - 5 * p1 + 4 * p2 - p3) * t * t + (-p0 + 3 * p1 - 3 * p2 + p3) * t ** 3))
     return np.array(out)
-paths = []
-for _ in range(3):
-    a0 = rng.uniform(0, 2 * math.pi); a1 = a0 + math.pi + rng.uniform(-1.0, 1.0); pts = []
-    for s in np.linspace(-1.3, 1.3, 7):
-        base = np.array([math.cos(a0), math.sin(a0)]) * 470 * (-s) if s < 0 else np.array([math.cos(a1), math.sin(a1)]) * 470 * s
-        pts.append(base + rng.normal(0, 35, 2))
-    pts[3] = rng.normal(0, 140, 2)
-    paths.append(dict(width_m=round(float(rng.uniform(2.2, 3.4)), 2), points=np.round(catmull(pts), 2).tolist()))
-layout = dict(units="metres, z up, park centre at origin; ground plane z=0 spans +-450 m", trees=trees, paths=paths,
-              open_lawn_note="no trees within 35 m of the centre; specimen trees 40-105 m; groves 105-165 m; tree belt 175-300 m with 3 gaps; far belt 320-440 m")
+pts = [(-470, -260), (-390, -230), (-280, -170), (-170, -60), (-60, 10), (float(edge(40.0)) - 2, 40), (float(edge(40.0)) + 30, 45)]
+paths.append(dict(width_m=2.6, points=np.round(catmull(pts), 2).tolist()))
+layout = dict(scene="forest_field", units="metres, z up, scene centre at origin; ground plane z=0 spans +-450 m", trees=trees, paths=paths,
+              forest_edge=dict(note="forest for x > edge(y); open field for FIELD_END < x < edge(y)", y=EDGE_Y[::2].round(1).tolist(), x=EDGE_X[::2].round(2).tolist()),
+              field=dict(x_min=FIELD_END, note="open grass field, no trees except a few edge outliers within 30 m of the edge"),
+              zones_note="edge_canopy 0-22 m into the forest (5 m spacing) + edge_understory -3..12 m (small trees, 3.2 m) -> layered edge; forest_inner 22-90 m (5.5 m); forest_deep 90 m+ (10 m); field_far_line: far end and sides of the field")
 json.dump(layout, open(os.path.join(OUT, "park_layout.json"), "w"), indent=1)
-print("trees", len(trees), {z: sum(t["zone"] == z for t in trees) for z in ("lawn_specimen", "grove", "tree_belt", "far_belt")})
+print("trees", len(trees), {z: sum(t["zone"] == z for t in trees) for z in ZONES})
 
 # ---------------- texture ----------------
 def fbm(scale_m, oct=5, seed=0):
@@ -102,10 +113,10 @@ lush = np.array([0.80, 1.04, 0.86], np.float32); dry = np.array([0.95, 1.00, 0.9
 m = 1 / (1 + np.exp(-1.5 * fbm(90, seed=4)))[..., None]; img = img * (m * lush + (1 - m) * dry)
 img *= (1 + 0.07 * fbm(30, seed=5))[..., None]
 ys, xs = np.mgrid[0:S, 0:S].astype(np.float32); X = -HALF + (xs + 0.5) * PX; Y = HALF - (ys + 0.5) * PX   # image top = +y (USD st convention)
-Rr = np.sqrt(X ** 2 + Y ** 2)
-# mowing stripes on the central lawn
+DEPTH = X - edge(Y)                                                         # >0 inside the forest
+# mowing stripes on the field (fade out towards the forest edge and the far tree line)
 ang = math.radians(rng.uniform(0, 180)); u = X * math.cos(ang) + Y * math.sin(ang)
-stripe = np.tanh(2.5 * np.sin(u / 6.0 * math.pi)) * 0.03; fade = np.clip((90 - Rr) / 30, 0, 1)
+stripe = np.tanh(2.5 * np.sin(u / 6.0 * math.pi)) * 0.03; fade = np.clip((-DEPTH - 25) / 30, 0, 1) * np.clip((X - FIELD_END - 20) / 30, 0, 1)
 img *= (1 + stripe * fade)[..., None]
 # leaf litter / shade under tree canopies
 lit = np.zeros((S, S), np.float32)
@@ -114,6 +125,8 @@ for t in trees:
     cv2.circle(lit, c, rad, 1.0, -1)
 lit = cv2.GaussianBlur(lit, (0, 0), 3.0 / PX) * (0.6 + 0.4 * (fbm(8, seed=6) > 0))
 print("litter frac", float((lit > 0.3).mean())); lit = np.clip(lit, 0, 1)[..., None]; img = img * (1 - 0.6 * lit) + D * 0.7 * (0.6 * lit)
+fl = np.clip((DEPTH + 4) / 10, 0, 1)[..., None]; img = img * (1 - fl) + (0.55 * D + 0.25 * img) * fl     # forest floor: leaf litter, shaded
+del DEPTH
 lum = img.mean(2, keepdims=True); ref = np.percentile(lum, 60); hi = np.maximum(lum - ref, 0)
 img = img - hi * 0.55                                                    # compress pale patches (they read as fog under overcast light)
 # paths

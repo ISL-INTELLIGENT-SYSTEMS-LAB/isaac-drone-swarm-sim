@@ -1,9 +1,11 @@
-"""fma_dataset_v2 generator: park scene (grass + trees), drones plus distractors (birds, small planes, helicopters), weather overlays.
+"""fma_dataset_v2 generator, forest-field scene (dense forest edge opening onto a large grass field), drones plus distractors (birds, small planes, helicopters), weather overlays.
 Isaac Sim 6.2 + Replicator. One sequence = one static 4-camera rig x FRAMES time steps; every camera is also a normal single-camera clip.
 Per camera and frame: rgb (with the weather overlay), rgb_clean (same render without overlay), distance_to_image_plane depth,
 masks (drone ids only, 1..N), masks_all (drones 1..N plus distractors: bird 1001+, plane 2001+, helicopter 3001+), camera_params.
 Per frame: 3D pose of every drone and every distractor. Pairs / clusters are written by postprocess.py after each sequence.
-env: SEQ_START, SEQ_END, OUT (default <root>/data), FRAMES (60), RT (4), SEED (20261201), REPO_TOOLS (drone kit's common.py; read only).
+env: SEQ_START, SEQ_END, OUT (default <root>/data), FRAMES (60), RT (4), SEED (20261201), REPO_TOOLS (drone kit's common.py; read only),
+NV_RADIUS (120 m: trees this close to a camera use the NVIDIA models, the rest are proxies), NV_MAX (200).
+FMA_SHOWCASE=1 (set by showcase.py): build the same scene, then render the clean stills of showcase_stills.py instead of sequences.
 Resumable: a sequence with meta.json is skipped."""
 import os, sys, json, time, math, shutil
 os.environ["OMNI_KIT_ACCEPT_EULA"] = "YES"
@@ -13,7 +15,8 @@ os.environ.setdefault("COLOR_MODE", "random")
 REPO_TOOLS = os.environ.get("REPO_TOOLS") or (os.path.join(ROOT, "..", "ds_tools") if os.path.isdir(os.path.join(ROOT, "..", "ds_tools")) else r"A:\ISL-Research\isaac-drone-swarm-sim\ds_tools")
 sys.path.insert(0, HERE); sys.path.insert(1, REPO_TOOLS)
 from isaacsim import SimulationApp
-W, H = 1280, 720
+SHOWCASE = os.environ.get("FMA_SHOWCASE") == "1"
+W, H = (int(os.environ.get("SHOW_W", "1600")), int(os.environ.get("SHOW_H", "900"))) if SHOWCASE else (1280, 720)
 app = SimulationApp({"headless": True, "width": W, "height": H})
 import numpy as np
 from common import ASSETS, make_pool, settle, log, peak, quat_from_euler_deg, sample_appearance, short_ap, open_layer, look_at_matrix, appearance_env, parse_mix
@@ -24,7 +27,7 @@ import fma_geom as G, weather as WX, distractors as DX
 
 S0, S1 = int(os.environ.get("SEQ_START", "0")), int(os.environ.get("SEQ_END", "54"))
 OUT = os.environ.get("OUT", os.path.join(ROOT, "data")); FR = int(os.environ.get("FRAMES", "60")); RT = int(os.environ.get("RT", "4"))
-SEED = int(os.environ.get("SEED", "20261201")); FPS = 10.0; NCAM = 4; LIGHT_SCALE = float(os.environ.get("LIGHT_SCALE", "1.0"))
+SEED = int(os.environ.get("SEED", "20261201")); FPS = 10.0; NCAM = int(os.environ.get("NCAM", "1")) if SHOWCASE else 4; LIGHT_SCALE = float(os.environ.get("LIGHT_SCALE", "1.0"))
 S3 = "https://omniverse-content-production.s3-us-west-2.amazonaws.com/Assets/Skies/"
 SKIES = {  # sky category -> HDRIs (Poly Haven HDRIs, CC0, hosted on NVIDIA's content server)
     "clear": ["Clear/noon_grass_4k.hdr", "Clear/qwantani_4k.hdr", "Clear/syferfontein_18d_clear_4k.hdr", "Clear/mealie_road_4k.hdr", "Clear/white_cliff_top_4k.hdr"],
@@ -36,6 +39,20 @@ SKY_CATS = list(SKIES); OVERLAYS = ["none", "haze", "none", "fog", "rain_light",
 VIEWS = ["up", "horizon", "down"]; DENS = {"sparse": (1, 10), "medium": (11, 50), "dense": (51, 150)}; PER = 6
 PARK = json.load(open(os.path.join(ROOT, "assets", "park", "park_layout.json")))
 TREES_XYH = np.array([[t["x"], t["y"], t["height_m"]] for t in PARK["trees"]])
+EDGE_Y, EDGE_X = np.array(PARK["forest_edge"]["y"]), np.array(PARK["forest_edge"]["x"]); FIELD_END = float(PARK["field"]["x_min"])
+def edge_x(y): return float(np.interp(y, EDGE_Y, EDGE_X))
+def edge_frame(y):
+    """forest edge point at y, unit tangent (+y direction) and unit normal pointing into the field (-x side)."""
+    d = (edge_x(y + 2) - edge_x(y - 2)) / 4; tg = np.array([d, 1.0, 0]) / math.hypot(d, 1.0); return np.array([edge_x(y), y, 0.0]), tg, np.array([-tg[1], tg[0], 0.0])
+# keep-out height map (1 m grid): drones must stay above tree top + 2 m anywhere within a crown radius (0.3 h + 1.2 m) of a tree
+TOP = np.zeros((900, 900), np.float32)
+for tx_, ty_, th_ in TREES_XYH:
+    r_ = 0.3 * th_ + 1.2; i0, i1 = int(max(0, ty_ + 450 - r_)), int(min(899, ty_ + 450 + r_)) + 1; j0, j1 = int(max(0, tx_ + 450 - r_)), int(min(899, tx_ + 450 + r_)) + 1
+    yy, xx = np.mgrid[i0:i1, j0:j1]; inside = np.hypot(xx + 0.5 - 450 - tx_, yy + 0.5 - 450 - ty_) < r_
+    TOP[i0:i1, j0:j1] = np.where(inside, np.maximum(TOP[i0:i1, j0:j1], th_ + 2.0), TOP[i0:i1, j0:j1])
+def top_at(P):
+    P = np.asarray(P, float); j = np.clip((P[..., 0] + 450).astype(int), 0, 899); i = np.clip((P[..., 1] + 450).astype(int), 0, 899); return TOP[i, j]
+EDGE_MODES = ["none", "along", "out_of"]   # up / horizon views: drones anywhere, flying along the forest edge, or coming out over the forest
 
 def specs():
     """54 sequences: view (up / horizon / down) x density (sparse / medium / dense) x 6. Index k 0-3 train, 4 val, 5 test."""
@@ -45,8 +62,9 @@ def specs():
             for k in range(PER):
                 g = vi * 3 + di; sky = SKY_CATS[(k + g) % 4]; ov = OVERLAYS[(k + 2 * g) % 6]
                 if ov.startswith("rain") and sky == "clear": sky = "overcast"
+                em = "none" if v == "down" else EDGE_MODES[(k + di) % 3]
                 out.append(dict(seq_id=f"{v}_{d}_{k:02d}", view=v, density=d, k=k, split="train" if k < 4 else ("val" if k == 4 else "test"),
-                                sky=sky, overlay=ov, distractor_level=DX_LEVELS[(2 * k + g + 1) % 3], seed=SEED + 1000 * g + k))
+                                sky=sky, overlay=ov, distractor_level=DX_LEVELS[(2 * k + g + 1) % 3], edge_mode=em, seed=SEED + 1000 * g + k))
     return sorted(out, key=lambda s: (s["k"], VIEWS.index(s["view"]), list(DENS).index(s["density"])))
 SPECS = specs()
 
@@ -75,20 +93,36 @@ def design_rig(sp, rng):
     return rig
 
 def design_rig_once(sp, rng):
+    """Cameras stand in the open field (or above it for down views). Up / horizon views mostly face the forest edge."""
     hfov = float(rng.uniform(50, 72)); vfov = 2 * math.degrees(math.atan(math.tan(math.radians(hfov) / 2) * H / W))
-    if sp["view"] == "down":
+    view, mode = sp["view"], sp.get("edge_mode", "none"); drift = np.zeros(3)
+    if view == "down":          # open flat field below (ground target at least 95 m from the forest edge)
         el = -float(rng.uniform(52, 80)); az = float(rng.uniform(0, 360)); dist = float(rng.uniform(70, 130))
-        T = np.array([rng.uniform(-90, 90), rng.uniform(-90, 90), 0.0]); fwd = dir_from(el, az); eye = T - fwd * dist
-        d_dr = float(rng.uniform(0.3, 0.6)) * dist
-    elif sp["view"] == "up":     # looking up into the sky from the lawn
-        eye = np.array([rng.uniform(-70, 70), rng.uniform(-70, 70), rng.uniform(1.5, 12)]); el = float(rng.uniform(15, 55)); az = float(rng.uniform(0, 360))
-        fwd = dir_from(el, az); d_dr = float(rng.uniform(30, 90)); dist = d_dr; T = eye + fwd * d_dr
-    else:                        # horizon: near-level view, tree lines at the horizon
-        eye = np.array([rng.uniform(-80, 80), rng.uniform(-80, 80), rng.uniform(1.5, 6)]); el = float(rng.uniform(2, 12)); az = float(rng.uniform(0, 360))
-        fwd = dir_from(el, az); d_dr = float(rng.uniform(25, 80)); dist = d_dr; T = eye + fwd * d_dr
-    Tdr = eye + fwd * d_dr
-    if Tdr[2] < (10 if sp["view"] == "horizon" else 14): Tdr[2] = 10.0 if sp["view"] == "horizon" else 14.0
+        ty = float(rng.uniform(-150, 150)); T = np.array([rng.uniform(FIELD_END + 140, edge_x(ty) - 95), ty, 0.0]); fwd = dir_from(el, az); eye = T - fwd * dist
+        d_dr = float(rng.uniform(0.3, 0.6)) * dist; Tdr = eye + fwd * d_dr
+    else:
+        up_ = view == "up"; y0 = float(rng.uniform(-140, 140))
+        back = float(rng.uniform(35, 80) if mode != "none" else rng.uniform(35, 150)) if up_ else float(rng.uniform(45, 200) if mode != "none" else rng.uniform(50, 220))
+        eye = np.array([edge_x(y0) - back, y0, rng.uniform(1.5, 12) if up_ else rng.uniform(1.5, 6)])
+        if mode == "none":
+            az = float(rng.uniform(-55, 55) if rng.random() < 0.65 else rng.uniform(0, 360)); el = float(rng.uniform(15, 55) if up_ else rng.uniform(2, 12))
+            fwd = dir_from(el, az); d_dr = float(rng.uniform(30, 90) if up_ else rng.uniform(25, 80)); Tdr = eye + fwd * d_dr
+            Tdr[2] = max(Tdr[2], 14.0 if up_ else 10.0)
+        else:
+            E, tg, nf = edge_frame(y0 + float(rng.uniform(-35, 35)))
+            if mode == "along":   # in front of the tree line, below the canopy top, moving along it
+                Tdr = E + nf * float(rng.uniform(9, 14)); Tdr[2] = float(rng.uniform(10, 18) if up_ else rng.uniform(7, 14))
+                drift = tg * float(rng.uniform(2.5, 5.0)) * float(rng.choice([-1, 1]))
+            else:                 # out of the forest: start above the canopy behind the edge, fly out over the field, descending a little
+                Tdr = E + nf * float(rng.uniform(0, 8)); Tdr[2] = float(rng.uniform(27, 33))
+                drift = nf * float(rng.uniform(5, 8)) + np.array([0, 0, -float(rng.uniform(0.5, 1.5))])
+            dv = unit(Tdr - eye); el_t = math.degrees(math.asin(dv[2])); az = math.degrees(math.atan2(dv[1], dv[0])) + float(rng.uniform(-0.25, 0.25)) * hfov / 2
+            el = (max(el_t + float(rng.uniform(0.3, 0.7)) * vfov / 2, min(15.0, el_t + 0.8 * vfov / 2)) if up_ else
+                  float(np.clip(el_t + float(rng.uniform(-0.2, 0.3)) * vfov / 2, 1.0, 18.0)))
+            fwd = dir_from(el, az); d_dr = float(np.linalg.norm(Tdr - eye))
+        dist = d_dr; T = eye + fwd * dist
     R = 0.42 * d_dr * math.tan(math.radians(vfov) / 2)
+    if mode != "out_of": Tdr[2] = max(Tdr[2], float(top_at(Tdr[:2])) + (0.6 * R if mode == "none" else 0.0))   # drone volume not inside the canopy
     cams = [dict(eye=eye, tgt=eye + fwd * dist, hfov=hfov, role="reference")]
     # cam1: same centre, rotated -> rotation-only pair with cam0 (high overlap)
     yaw = float(rng.choice([-1, 1]) * rng.uniform(8, 30)); pit = float(rng.choice([-1, 1]) * rng.uniform(3, 8))
@@ -106,7 +140,7 @@ def design_rig_once(sp, rng):
     cams.append(dict(eye=e3, tgt=Tdr + rng.normal(0, 0.25 * R, 3), hfov=hfov * z3, role="wide_baseline", orbit_deg=ang))
     for c in cams:
         c["focal_mm"] = 20.955 / 2 / math.tan(math.radians(c["hfov"]) / 2)
-    return dict(cams=cams, Tdr=Tdr, R=R, ground_target=T, d_dr=d_dr, fwd0=fwd)
+    return dict(cams=cams, Tdr=Tdr, R=R, ground_target=T, d_dr=d_dr, fwd0=fwd, edge_mode=mode, drift=drift)
 
 def poisson_offsets(rng, n, radius, dmin, tries=40):
     pts = []
@@ -167,6 +201,22 @@ def design_motion(sp, rig, N, rng):
             Pos[:, ib] += shift[:, None]
             events.append(dict(type="merge", groups=[a, b], frame=fm + 1, ids_a=[int(i) + 1 for i in ia], ids_b=[int(i) + 1 for i in ib]))
     Pos[..., 2] = np.maximum(Pos[..., 2], 6.0)
+    mode = rig.get("edge_mode", "none")
+    if mode != "none": Pos += (t - span_t / 2)[:, None, None] * rig["drift"][None, None]     # common drift along / out of the forest edge
+    _, _, nf = edge_frame(float(Tc[1]))
+    for g in np.unique(grp):   # keep every group out of the tree crowns (one rigid shift per group, so formations keep their shape)
+        ids = np.nonzero(grp == g)[0]; need = np.maximum(0.0, top_at(Pos[:, ids]) - Pos[:, ids, 2])
+        if need.max() <= 0: continue
+        if mode == "along":     # step out towards the field
+            for s_ in np.arange(1.0, 60.0, 1.0):
+                Q = Pos[:, ids] + nf * s_
+                if (top_at(Q) <= Q[..., 2]).all(): break
+            Pos[:, ids] = Q
+        elif mode == "out_of":  # above the canopy while over the forest, then descend at <= 2 m/s
+            lift = need.max(1); env = np.maximum.accumulate(lift[::-1])[::-1].copy()
+            for f in range(1, F): env[f] = max(env[f], env[f - 1] - 2.0 / FPS)
+            Pos[:, ids, 2] += env[:, None]
+        else: Pos[:, ids, 2] += need.max()
     if N > 1:   # keep drones from overlapping physically (smooth pairwise push, a few iterations per frame)
         dmin = 1.1
         for f in range(F):
@@ -184,9 +234,10 @@ def orientations(Pos):
     return V, yaw, pitch
 
 # ---------------- stage ----------------
-todo = [s for s in range(S0, min(S1, len(SPECS))) if not os.path.exists(os.path.join(OUT, SPECS[s]["seq_id"], "meta.json"))]
-log("seqs", S0, S1, "todo", [SPECS[s]["seq_id"] for s in todo])
-if not todo: app.close(); sys.exit(0)
+todo = [] if SHOWCASE else [s for s in range(S0, min(S1, len(SPECS))) if not os.path.exists(os.path.join(OUT, SPECS[s]["seq_id"], "meta.json"))]
+if not SHOWCASE:
+    log("seqs", S0, S1, "todo", [SPECS[s]["seq_id"] for s in todo])
+    if not todo: app.close(); sys.exit(0)
 os.makedirs(os.path.join(ROOT, "cache", "stages"), exist_ok=True)
 stage = open_layer(app, os.path.join(ROOT, "cache", "stages", f"fma2_{os.getpid()}.usda"), [])
 UsdGeom.SetStageUpAxis(stage, UsdGeom.Tokens.z); UsdGeom.SetStageMetersPerUnit(stage, 1.0); M = 1.0
@@ -215,24 +266,30 @@ omat, _ = preview_mat("/Root/Looks/Outer", None, (0.22, 0.27, 0.15))
 GROUND_HALF = 450.0
 ground_plane("/Root/Ground/Textured", GROUND_HALF, 0.0, 1.0, gmat)
 ground_plane("/Root/Ground/Outer", 20000.0, -3.0, 1.0, omat)
-# trees. Near trees (lawn specimens, groves, every 3rd tree of the inner belt) are NVIDIA vegetation assets (local copies, cm units -> scale 0.01);
-# the rest of the inner belt and the far belt are simple proxy trees (trunk + canopy primitives) so the render stays fast. Both via PointInstancers.
+# trees. Per sequence, trees within NV_RADIUS of a camera (at most NV_MAX) are NVIDIA vegetation assets (local copies, cm units -> scale 0.01);
+# all other trees (deeper forest, far tree lines) are simple proxy trees (trunk + canopy primitives) so the render stays fast. Both via PointInstancers.
 TREE_FRAC = float(os.environ.get("TREE_FRAC", "1.0")); TREE_USE = [t for j, t in enumerate(PARK["trees"]) if (j * 0.6180339) % 1.0 < TREE_FRAC]
-belt_k = 0
-for t in TREE_USE:
-    if t["zone"] in ("lawn_specimen", "grove"): t["render"] = "nvidia"
-    elif t["zone"] == "tree_belt": t["render"] = "nvidia" if belt_k % 3 == 0 else "proxy"; belt_k += 1
-    else: t["render"] = "proxy"
 def instancer(path, items, protos, idx_of, scale_of):
     inst = UsdGeom.PointInstancer.Define(stage, path); inst.CreatePrototypesRel().SetTargets(protos)
     inst.CreateProtoIndicesAttr([idx_of(t) for t in items]); inst.CreatePositionsAttr([Gf.Vec3f(t["x"], t["y"], 0.0) for t in items])
     inst.CreateOrientationsAttr([Gf.Quath(math.cos(math.radians(t["yaw_deg"]) / 2), 0, 0, math.sin(math.radians(t["yaw_deg"]) / 2)) for t in items])
     inst.CreateScalesAttr([Gf.Vec3f(*([scale_of(t)] * 3)) for t in items]); return inst
-NV = [t for t in TREE_USE if t["render"] == "nvidia"]; PX_ = [t for t in TREE_USE if t["render"] == "proxy"]
-SPECIES = sorted({t["species"] for t in NV}); protos = []
+def refill(inst, items, idx_of, scale_of):
+    inst.GetProtoIndicesAttr().Set([idx_of(t) for t in items]); inst.GetPositionsAttr().Set([Gf.Vec3f(t["x"], t["y"], 0.0) for t in items])
+    inst.GetOrientationsAttr().Set([Gf.Quath(math.cos(math.radians(t["yaw_deg"]) / 2), 0, 0, math.sin(math.radians(t["yaw_deg"]) / 2)) for t in items])
+    inst.GetScalesAttr().Set([Gf.Vec3f(*([scale_of(t)] * 3)) for t in items])
+NV_RADIUS = float(os.environ.get("NV_RADIUS", "120")); NV_MAX = int(os.environ.get("NV_MAX", "200"))
+TU_XY = np.array([[t["x"], t["y"]] for t in TREE_USE])
+def split_trees(eyes):
+    """trees within NV_RADIUS of a camera (at most NV_MAX, nearest first) -> NVIDIA models; all others -> proxies."""
+    d = np.min([np.hypot(TU_XY[:, 0] - e[0], TU_XY[:, 1] - e[1]) for e in eyes], 0); o = np.argsort(d); nv = set(int(j) for j in o[:NV_MAX] if d[j] < NV_RADIUS)
+    return [t for j, t in enumerate(TREE_USE) if j in nv], [t for j, t in enumerate(TREE_USE) if j not in nv]
+NV, PX_ = split_trees([np.array([-100.0, 0.0])])
+SPECIES = sorted({t["species"] for t in TREE_USE}); protos = []
 for sp_ in SPECIES:
     pr = stage.DefinePrim(f"/Root/Park/Trees/Prototypes/{sp_}", "Xform"); pr.GetReferences().AddReference(os.path.join(TREEDIR, sp_ + ".usd").replace("\\", "/")); protos.append(pr.GetPath())
-instancer("/Root/Park/Trees", NV, protos, lambda t: SPECIES.index(t["species"]), lambda t: 0.01 * t["scale"])
+NV_IDX, NV_SC = (lambda t: SPECIES.index(t["species"])), (lambda t: 0.01 * t["scale"])
+INST_NV = instancer("/Root/Park/Trees", NV, protos, NV_IDX, NV_SC)
 # proxy trees: unit height 1 m prototypes (scaled by tree height): round broadleaf, tall narrow broadleaf, conifer
 bark, _ = preview_mat("/Root/Looks/ProxyBark", None, (0.20, 0.15, 0.11)); leafs = [preview_mat(f"/Root/Looks/ProxyLeaf{k}", None, c)[0] for k, c in enumerate([(0.045, 0.085, 0.03), (0.06, 0.10, 0.035), (0.035, 0.07, 0.035), (0.08, 0.085, 0.035)])]
 def gprim(path, kind, mat, t, sc):
@@ -251,7 +308,11 @@ for k in range(8):   # 8 proxy variants: shape x colour
     else:
         gprim(base + "/c0", "cone", lm, (0, 0, 0.55), (0.2, 0.2, 0.8)); gprim(base + "/c1", "cone", lm, (0, 0, 0.42), (0.26, 0.26, 0.45))
     pp.append(stage.GetPrimAtPath(base).GetPath())
-instancer("/Root/Park/Proxy", PX_, pp, lambda t: (int(abs(t["x"] * 7.31 + t["y"] * 3.17)) % 8), lambda t: t["height_m"] * (0.8 if t["species"] == "Douglas_Fir" else 1.0))
+PX_IDX, PX_SC = (lambda t: (int(abs(t["x"] * 7.31 + t["y"] * 3.17)) % 8)), (lambda t: t["height_m"] * (0.8 if t["species"] == "Douglas_Fir" else 1.0))
+INST_PX = instancer("/Root/Park/Proxy", PX_, pp, PX_IDX, PX_SC)
+def set_trees(eyes):
+    global NV, PX_
+    NV, PX_ = split_trees(eyes); refill(INST_NV, NV, NV_IDX, NV_SC); refill(INST_PX, PX_, PX_IDX, PX_SC)
 dome = UsdLux.DomeLight.Define(stage, "/Root/Sky"); dome.CreateTextureFileAttr(S3 + SKIES["clear"][0]); dome.CreateTextureFormatAttr("latlong"); dome.CreateIntensityAttr(900.0)
 dome_rot = UsdGeom.Xformable(dome).AddRotateZOp()
 sun = UsdLux.DistantLight.Define(stage, "/Root/Sun"); sun.CreateAngleAttr(0.53); sun.CreateIntensityAttr(3000.0)
@@ -306,6 +367,9 @@ def boxes(mask, ids):
             if int(val) in ids: out[int(val)] = ([int(xs[a:b].min()), int(ys[a:b].min()), int(xs[a:b].max()), int(ys[a:b].max())], int(b - a))
     return out
 
+if SHOWCASE:
+    exec(compile(open(os.path.join(HERE, "showcase_stills.py")).read(), os.path.join(HERE, "showcase_stills.py"), "exec"))
+    rep.orchestrator.wait_until_complete(); app.close(); sys.exit(0)
 for s in todo:
     sp = SPECS[s]; t0 = time.time(); rng = np.random.default_rng(sp["seed"])
     lo, hi = DENS[sp["density"]]; N = int(rng.integers(lo, hi + 1))
@@ -321,6 +385,7 @@ for s in todo:
     L["dome_rot"] = float(rng.uniform(0, 360)); WP = WX.sample(sp["overlay"], sp["sky"], rng)
     set_sun(L["el"], L["az"], L["inten"], L["ct"]); dome.GetTextureFileAttr().Set(S3 + sky); dome.GetIntensityAttr().Set(float(L["dome"])); dome_rot.Set(L["dome_rot"])
     pool.set_appearance(idx, aps)
+    set_trees([np.asarray(c["eye"], float) for c in rig["cams"]])
     for i, c in enumerate(rig["cams"]):
         cams[i].GetFocalLengthAttr().Set(float(c["focal_mm"])); cam_ops[i].Set(look_at_matrix(c["eye"], c["tgt"], M))
     # distractors: plan with the reference camera geometry (pinhole from the rig, same as what the annotator reports)
@@ -411,7 +476,9 @@ for s in todo:
                 events=events, lighting=dict(sky=sp["sky"], hdri=sky.split("/")[-1], sun_elevation_deg=round(float(L["el"]), 2), sun_azimuth_deg=round(L["az"], 2), sun_intensity=round(float(L["inten"]), 1),
                                               sun_color_temp_k=round(float(L["ct"]), 0), dome_intensity=round(float(L["dome"]), 1), dome_rotation_deg=round(L["dome_rot"], 2)),
                 weather=dict(wx, airlight_rgb=np.round(AIR, 1).tolist(), applied_to="rgb only (rgb_clean = same render without overlay); depth, masks and labels are unchanged"),
-                scene=dict(ground="park_ground.jpg (z = 0 plane, +-450 m)", trees=len(TREE_USE), trees_nvidia_assets=len(NV), trees_proxy=len(PX_), layout="assets/park/park_layout.json"),
+                scene=dict(name="forest_field", ground="park_ground.jpg (z = 0 plane, +-450 m)", trees=len(TREE_USE), trees_nvidia_assets=len(NV), trees_proxy=len(PX_), layout="assets/park/park_layout.json",
+                           edge_mode=rig["edge_mode"], drift_mps=np.round(rig["drift"], 3).tolist(), forest_edge_x_at_cam0_y=round(edge_x(float(rig["cams"][0]["eye"][1])), 2),
+                           cam0_distance_to_forest_edge_m=round(edge_x(float(rig["cams"][0]["eye"][1])) - float(rig["cams"][0]["eye"][0]), 2)),
                 visible_per_camera={f"cam{i}": dict(min=int(nvis[i].min()), median=float(np.median(nvis[i])), max=int(nvis[i].max())) for i in range(NCAM)},
                 distractors_visible_per_camera={f"cam{i}": dict(min=int(nvisd[i].min()), median=float(np.median(nvisd[i])), max=int(nvisd[i].max())) for i in range(NCAM)},
                 render_seconds=round(time.time() - t0, 1), rt_subframes=RT, pinhole="USD camera, no distortion", seed=sp["seed"])
