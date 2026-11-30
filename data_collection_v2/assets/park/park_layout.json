@@ -1,0 +1,8096 @@
+{
+ "units": "metres, z up, park centre at origin; ground plane z=0 spans +-450 m",
+ "trees": [
+  {
+   "species": "Red_Maple",
+   "x": 78.19,
+   "y": 28.81,
+   "yaw_deg": 224.3,
+   "scale": 1.0623,
+   "height_m": 11.47,
+   "zone": "lawn_specimen"
+  },
+  {
+   "species": "Red_Maple",
+   "x": -29.71,
+   "y": 40.3,
+   "yaw_deg": 180.8,
+   "scale": 0.9552,
+   "height_m": 10.32,
+   "zone": "lawn_specimen"
+  },
+  {
+   "species": "Black_Oak",
+   "x": 2.11,
+   "y": 45.23,
+   "yaw_deg": 185.0,
+   "scale": 0.9866,
+   "height_m": 19.44,
+   "zone": "lawn_specimen"
+  },
+  {
+   "species": "Red_Maple",
+   "x": -52.82,
+   "y": -6.52,
+   "yaw_deg": 150.3,
+   "scale": 1.2649,
+   "height_m": 13.66,
+   "zone": "lawn_specimen"
+  },
+  {
+   "species": "Black_Oak",
+   "x": -84.77,
+   "y": -17.66,
+   "yaw_deg": 151.0,
+   "scale": 0.7495,
+   "height_m": 14.77,
+   "zone": "lawn_specimen"
+  },
+  {
+   "species": "Red_Oak",
+   "x": 40.1,
+   "y": -82.39,
+   "yaw_deg": 96.8,
+   "scale": 0.7411,
+   "height_m": 15.78,
+   "zone": "lawn_specimen"
+  },
+  {
+   "species": "Douglas_Fir",
+   "x": 46.75,
+   "y": -32.11,
+   "yaw_deg": 5.3,
+   "scale": 2.3518,
+   "height_m": 14.11,
+   "zone": "lawn_specimen"
+  },
+  {
+   "species": "Douglas_Fir",
+   "x": 40.88,
+   "y": 25.99,
+   "yaw_deg": 228.0,
+   "scale": 1.7994,
+   "height_m": 10.8,
+   "zone": "lawn_specimen"
+  },
+  {
+   "species": "Red_Maple",
+   "x": -3.25,
+   "y": 69.91,
+   "yaw_deg": 152.1,
+   "scale": 1.0523,
+   "height_m": 11.37,
+   "zone": "lawn_specimen"
+  },
+  {
+   "species": "Black_Oak",
+   "x": -63.77,
+   "y": 98.66,
+   "yaw_deg": 155.7,
+   "scale": 0.9167,
+   "height_m": 18.06,
+   "zone": "grove"
+  },
+  {
+   "species": "Red_Maple",
+   "x": -68.26,
+   "y": 136.9,
+   "yaw_deg": 350.9,
+   "scale": 1.4531,
+   "height_m": 15.69,
+   "zone": "grove"
+  },
+  {
+   "species": "Red_Maple",
+   "x": -83.9,
+   "y": 90.79,
+   "yaw_deg": 174.4,
+   "scale": 0.9972,
+   "height_m": 10.77,
+   "zone": "grove"
+  },
+  {
+   "species": "Black_Oak",
+   "x": -64.81,
+   "y": 118.3,
+   "yaw_deg": 246.5,
+   "scale": 0.999,
+   "height_m": 19.68,
+   "zone": "grove"
+  },
+  {
+   "species": "Red_Maple",
+   "x": -93.92,
+   "y": 98.18,
+   "yaw_deg": 276.2,
+   "scale": 1.3426,
+   "height_m": 14.5,
+   "zone": "grove"
+  },
+  {
+   "species": "Red_Oak",
+   "x": -51.44,
+   "y": 82.25,
+   "yaw_deg": 143.4,
+   "scale": 0.5713,
+   "height_m": 12.17,
+   "zone": "grove"
+  },
+  {
+   "species": "Black_Oak",
+   "x": -40.24,
+   "y": 88.99,
+   "yaw_deg": 272.5,
+   "scale": 0.6299,
+   "height_m": 12.41,
+   "zone": "grove"
+  },
+  {
+   "species": "Red_Maple",
+   "x": -108.25,
+   "y": -57.99,
+   "yaw_deg": 203.5,
+   "scale": 1.0708,
+   "height_m": 11.56,
+   "zone": "grove"
+  },
+  {
+   "species": "Red_Maple",
+   "x": -127.53,
+   "y": -84.36,
+   "yaw_deg": 33.9,
+   "scale": 0.9236,
+   "height_m": 9.97,
+   "zone": "grove"
+  },
+  {
+   "species": "Red_Maple",
+   "x": -125.5,
+   "y": -68.8,
+   "yaw_deg": 149.9,
+   "scale": 0.8863,
+   "height_m": 9.57,
+   "zone": "grove"
+  },
+  {
+   "species": "Black_Oak",
+   "x": -131.58,
+   "y": -72.65,
+   "yaw_deg": 227.6,
+   "scale": 0.904,
+   "height_m": 17.81,
+   "zone": "grove"
+  },
+  {
+   "species": "Red_Oak",
+   "x": -101.38,
+   "y": -54.34,
+   "yaw_deg": 108.0,
+   "scale": 0.9012,
+   "height_m": 19.2,
+   "zone": "grove"
+  },
+  {
+   "species": "Red_Maple",
+   "x": -151.77,
+   "y": -51.24,
+   "yaw_deg": 283.1,
+   "scale": 0.976,
+   "height_m": 10.54,
+   "zone": "grove"
+  },
+  {
+   "species": "Douglas_Fir",
+   "x": -138.74,
+   "y": -53.95,
+   "yaw_deg": 182.4,
+   "scale": 2.3922,
+   "height_m": 14.35,
+   "zone": "grove"
+  },
+  {
+   "species": "Red_Maple",
+   "x": -131.43,
+   "y": -57.34,
+   "yaw_deg": 28.4,
+   "scale": 1.3903,
+   "height_m": 15.02,
+   "zone": "grove"
+  },
+  {
+   "species": "Red_Maple",
+   "x": -87.11,
+   "y": -75.56,
+   "yaw_deg": 129.5,
+   "scale": 1.4141,
+   "height_m": 15.27,
+   "zone": "grove"
+  },
+  {
+   "species": "Red_Maple",
+   "x": -118.37,
+   "y": -61.45,
+   "yaw_deg": 303.0,
+   "scale": 1.2401,
+   "height_m": 13.39,
+   "zone": "grove"
+  },
+  {
+   "species": "Red_Oak",
+   "x": -134.25,
+   "y": -39.57,
+   "yaw_deg": 111.7,
+   "scale": 0.9268,
+   "height_m": 19.74,
+   "zone": "grove"
+  },
+  {
+   "species": "Red_Maple",
+   "x": -138.73,
+   "y": -75.32,
+   "yaw_deg": 179.8,
+   "scale": 0.8454,
+   "height_m": 9.13,
+   "zone": "grove"
+  },
+  {
+   "species": "Douglas_Fir",
+   "x": 12.54,
+   "y": 162.49,
+   "yaw_deg": 292.5,
+   "scale": 1.6937,
+   "height_m": 10.16,
+   "zone": "grove"
+  },
+  {
+   "species": "Douglas_Fir",
+   "x": 18.47,
+   "y": 146.89,
+   "yaw_deg": 164.7,
+   "scale": 1.449,
+   "height_m": 8.69,
+   "zone": "grove"
+  },
+  {
+   "species": "Red_Oak",
+   "x": -5.89,
+   "y": 165.45,
+   "yaw_deg": 218.6,
+   "scale": 0.9316,
+   "height_m": 19.84,
+   "zone": "grove"
+  },
+  {
+   "species": "Red_Maple",
+   "x": 12.41,
+   "y": 172.19,
+   "yaw_deg": 50.1,
+   "scale": 1.3134,
+   "height_m": 14.18,
+   "zone": "grove"
+  },
+  {
+   "species": "Black_Oak",
+   "x": 24.58,
+   "y": 158.43,
+   "yaw_deg": 301.5,
+   "scale": 0.838,
+   "height_m": 16.51,
+   "zone": "grove"
+  },
+  {
+   "species": "Red_Maple",
+   "x": -56.33,
+   "y": 91.95,
+   "yaw_deg": 2.6,
+   "scale": 1.4746,
+   "height_m": 15.93,
+   "zone": "grove"
+  },
+  {
+   "species": "Black_Oak",
+   "x": -30.1,
+   "y": 149.73,
+   "yaw_deg": 295.6,
+   "scale": 0.7235,
+   "height_m": 14.25,
+   "zone": "grove"
+  },
+  {
+   "species": "Red_Maple",
+   "x": -26.33,
+   "y": 134.05,
+   "yaw_deg": 51.4,
+   "scale": 1.2508,
+   "height_m": 13.51,
+   "zone": "grove"
+  },
+  {
+   "species": "Red_Oak",
+   "x": -41.76,
+   "y": 118.1,
+   "yaw_deg": 135.5,
+   "scale": 0.673,
+   "height_m": 14.34,
+   "zone": "grove"
+  },
+  {
+   "species": "Red_Maple",
+   "x": -52.87,
+   "y": 127.19,
+   "yaw_deg": 59.5,
+   "scale": 0.9724,
+   "height_m": 10.5,
+   "zone": "grove"
+  },
+  {
+   "species": "Red_Maple",
+   "x": -45.44,
+   "y": 139.93,
+   "yaw_deg": 344.2,
+   "scale": 1.2939,
+   "height_m": 13.97,
+   "zone": "grove"
+  },
+  {
+   "species": "Red_Maple",
+   "x": -60.28,
+   "y": 126.94,
+   "yaw_deg": 61.4,
+   "scale": 1.3354,
+   "height_m": 14.42,
+   "zone": "grove"
+  },
+  {
+   "species": "Black_Oak",
+   "x": -50.35,
+   "y": 119.46,
+   "yaw_deg": 14.1,
+   "scale": 0.9484,
+   "height_m": 18.68,
+   "zone": "grove"
+  },
+  {
+   "species": "Red_Maple",
+   "x": -67.53,
+   "y": 111.09,
+   "yaw_deg": 129.7,
+   "scale": 1.4357,
+   "height_m": 15.51,
+   "zone": "grove"
+  },
+  {
+   "species": "Red_Maple",
+   "x": -50.6,
+   "y": 133.55,
+   "yaw_deg": 123.5,
+   "scale": 0.9895,
+   "height_m": 10.69,
+   "zone": "grove"
+  },
+  {
+   "species": "Red_Oak",
+   "x": -60.28,
+   "y": 135.36,
+   "yaw_deg": 134.5,
+   "scale": 0.6066,
+   "height_m": 12.92,
+   "zone": "grove"
+  },
+  {
+   "species": "Red_Maple",
+   "x": -53.34,
+   "y": 112.26,
+   "yaw_deg": 0.6,
+   "scale": 0.8713,
+   "height_m": 9.41,
+   "zone": "grove"
+  },
+  {
+   "species": "Red_Maple",
+   "x": 138.92,
+   "y": -73.56,
+   "yaw_deg": 113.2,
+   "scale": 0.9144,
+   "height_m": 9.88,
+   "zone": "grove"
+  },
+  {
+   "species": "Black_Oak",
+   "x": 144.54,
+   "y": -65.89,
+   "yaw_deg": 274.1,
+   "scale": 0.6254,
+   "height_m": 12.32,
+   "zone": "grove"
+  },
+  {
+   "species": "Red_Oak",
+   "x": 134.83,
+   "y": -66.63,
+   "yaw_deg": 269.1,
+   "scale": 0.7929,
+   "height_m": 16.89,
+   "zone": "grove"
+  },
+  {
+   "species": "Douglas_Fir",
+   "x": 159.99,
+   "y": -63.77,
+   "yaw_deg": 189.0,
+   "scale": 1.5214,
+   "height_m": 9.13,
+   "zone": "grove"
+  },
+  {
+   "species": "Red_Maple",
+   "x": 137.76,
+   "y": -91.05,
+   "yaw_deg": 312.1,
+   "scale": 1.2782,
+   "height_m": 13.8,
+   "zone": "grove"
+  },
+  {
+   "species": "Black_Oak",
+   "x": 131.64,
+   "y": -73.64,
+   "yaw_deg": 45.3,
+   "scale": 0.716,
+   "height_m": 14.11,
+   "zone": "grove"
+  },
+  {
+   "species": "Black_Oak",
+   "x": 143.22,
+   "y": -78.71,
+   "yaw_deg": 298.4,
+   "scale": 0.9593,
+   "height_m": 18.9,
+   "zone": "grove"
+  },
+  {
+   "species": "Red_Oak",
+   "x": 154.49,
+   "y": -67.34,
+   "yaw_deg": 2.9,
+   "scale": 0.8687,
+   "height_m": 18.5,
+   "zone": "grove"
+  },
+  {
+   "species": "Red_Maple",
+   "x": 132.36,
+   "y": -82.84,
+   "yaw_deg": 254.8,
+   "scale": 1.3602,
+   "height_m": 14.69,
+   "zone": "grove"
+  },
+  {
+   "species": "Red_Maple",
+   "x": 143.37,
+   "y": -57.65,
+   "yaw_deg": 48.2,
+   "scale": 1.005,
+   "height_m": 10.85,
+   "zone": "grove"
+  },
+  {
+   "species": "Douglas_Fir",
+   "x": 156.88,
+   "y": -55.83,
+   "yaw_deg": 246.4,
+   "scale": 1.7872,
+   "height_m": 10.72,
+   "zone": "grove"
+  },
+  {
+   "species": "Douglas_Fir",
+   "x": -91.6,
+   "y": 117.32,
+   "yaw_deg": 184.1,
+   "scale": 2.4378,
+   "height_m": 14.63,
+   "zone": "grove"
+  },
+  {
+   "species": "Red_Oak",
+   "x": -73.65,
+   "y": 97.36,
+   "yaw_deg": 87.7,
+   "scale": 0.7201,
+   "height_m": 15.34,
+   "zone": "grove"
+  },
+  {
+   "species": "Red_Maple",
+   "x": -86.46,
+   "y": 112.74,
+   "yaw_deg": 243.6,
+   "scale": 0.9321,
+   "height_m": 10.07,
+   "zone": "grove"
+  },
+  {
+   "species": "Black_Oak",
+   "x": -99.41,
+   "y": 93.04,
+   "yaw_deg": 284.0,
+   "scale": 0.8471,
+   "height_m": 16.69,
+   "zone": "grove"
+  },
+  {
+   "species": "Red_Maple",
+   "x": -105.29,
+   "y": 99.82,
+   "yaw_deg": 156.4,
+   "scale": 1.391,
+   "height_m": 15.02,
+   "zone": "grove"
+  },
+  {
+   "species": "Douglas_Fir",
+   "x": -75.1,
+   "y": 126.39,
+   "yaw_deg": 194.9,
+   "scale": 1.9803,
+   "height_m": 11.88,
+   "zone": "grove"
+  },
+  {
+   "species": "Douglas_Fir",
+   "x": -116.11,
+   "y": 102.87,
+   "yaw_deg": 26.1,
+   "scale": 1.6378,
+   "height_m": 9.83,
+   "zone": "grove"
+  },
+  {
+   "species": "Red_Maple",
+   "x": -85.59,
+   "y": 103.19,
+   "yaw_deg": 233.8,
+   "scale": 0.9283,
+   "height_m": 10.03,
+   "zone": "grove"
+  },
+  {
+   "species": "Black_Oak",
+   "x": -98.29,
+   "y": 121.14,
+   "yaw_deg": 50.6,
+   "scale": 0.755,
+   "height_m": 14.87,
+   "zone": "grove"
+  },
+  {
+   "species": "Douglas_Fir",
+   "x": 38.62,
+   "y": 95.99,
+   "yaw_deg": 71.1,
+   "scale": 2.1003,
+   "height_m": 12.6,
+   "zone": "grove"
+  },
+  {
+   "species": "Douglas_Fir",
+   "x": 50.82,
+   "y": 118.34,
+   "yaw_deg": 100.4,
+   "scale": 1.531,
+   "height_m": 9.19,
+   "zone": "grove"
+  },
+  {
+   "species": "Black_Oak",
+   "x": 50.13,
+   "y": 84.63,
+   "yaw_deg": 150.8,
+   "scale": 0.8766,
+   "height_m": 17.27,
+   "zone": "grove"
+  },
+  {
+   "species": "Black_Oak",
+   "x": 49.83,
+   "y": 105.36,
+   "yaw_deg": 294.7,
+   "scale": 0.7271,
+   "height_m": 14.32,
+   "zone": "grove"
+  },
+  {
+   "species": "Black_Oak",
+   "x": 36.56,
+   "y": 102.16,
+   "yaw_deg": 255.0,
+   "scale": 0.9692,
+   "height_m": 19.09,
+   "zone": "grove"
+  },
+  {
+   "species": "Black_Oak",
+   "x": 30.87,
+   "y": 93.88,
+   "yaw_deg": 237.3,
+   "scale": 0.9066,
+   "height_m": 17.86,
+   "zone": "grove"
+  },
+  {
+   "species": "Douglas_Fir",
+   "x": 47.47,
+   "y": 58.62,
+   "yaw_deg": 47.2,
+   "scale": 2.2902,
+   "height_m": 13.74,
+   "zone": "grove"
+  },
+  {
+   "species": "Red_Maple",
+   "x": 33.34,
+   "y": 112.8,
+   "yaw_deg": 90.4,
+   "scale": 1.3187,
+   "height_m": 14.24,
+   "zone": "grove"
+  },
+  {
+   "species": "Red_Oak",
+   "x": 45.3,
+   "y": 93.47,
+   "yaw_deg": 51.3,
+   "scale": 0.6828,
+   "height_m": 14.54,
+   "zone": "grove"
+  },
+  {
+   "species": "Red_Maple",
+   "x": 26.04,
+   "y": 102.73,
+   "yaw_deg": 211.3,
+   "scale": 1.347,
+   "height_m": 14.55,
+   "zone": "grove"
+  },
+  {
+   "species": "Douglas_Fir",
+   "x": 37.78,
+   "y": 83.29,
+   "yaw_deg": 134.5,
+   "scale": 1.5083,
+   "height_m": 9.05,
+   "zone": "grove"
+  },
+  {
+   "species": "Red_Maple",
+   "x": 42.92,
+   "y": 77.3,
+   "yaw_deg": 192.3,
+   "scale": 1.274,
+   "height_m": 13.76,
+   "zone": "grove"
+  },
+  {
+   "species": "Douglas_Fir",
+   "x": -224.9,
+   "y": -11.81,
+   "yaw_deg": 22.3,
+   "scale": 1.8826,
+   "height_m": 11.3,
+   "zone": "tree_belt"
+  },
+  {
+   "species": "Douglas_Fir",
+   "x": -290.43,
+   "y": -58.05,
+   "yaw_deg": 43.4,
+   "scale": 2.0308,
+   "height_m": 12.18,
+   "zone": "tree_belt"
+  },
+  {
+   "species": "Red_Maple",
+   "x": 155.49,
+   "y": -164.31,
+   "yaw_deg": 90.1,
+   "scale": 0.932,
+   "height_m": 10.07,
+   "zone": "tree_belt"
+  },
+  {
+   "species": "Black_Oak",
+   "x": 44.51,
+   "y": 284.72,
+   "yaw_deg": 148.8,
+   "scale": 0.6901,
+   "height_m": 13.59,
+   "zone": "tree_belt"
+  },
+  {
+   "species": "Douglas_Fir",
+   "x": 187.92,
+   "y": -197.81,
+   "yaw_deg": 178.3,
+   "scale": 1.4235,
+   "height_m": 8.54,
+   "zone": "tree_belt"
+  },
+  {
+   "species": "Douglas_Fir",
+   "x": 170.0,
+   "y": 179.34,
+   "yaw_deg": 22.0,
+   "scale": 2.0451,
+   "height_m": 12.27,
+   "zone": "tree_belt"
+  },
+  {
+   "species": "Red_Maple",
+   "x": 265.22,
+   "y": 137.83,
+   "yaw_deg": 30.8,
+   "scale": 0.859,
+   "height_m": 9.28,
+   "zone": "tree_belt"
+  },
+  {
+   "species": "Douglas_Fir",
+   "x": 270.03,
+   "y": 97.63,
+   "yaw_deg": 254.9,
+   "scale": 2.1205,
+   "height_m": 12.72,
+   "zone": "tree_belt"
+  },
+  {
+   "species": "Red_Oak",
+   "x": -80.94,
+   "y": 286.21,
+   "yaw_deg": 132.4,
+   "scale": 0.8917,
+   "height_m": 18.99,
+   "zone": "tree_belt"
+  },
+  {
+   "species": "Red_Oak",
+   "x": 240.88,
+   "y": 112.44,
+   "yaw_deg": 57.8,
+   "scale": 0.6791,
+   "height_m": 14.46,
+   "zone": "tree_belt"
+  },
+  {
+   "species": "Black_Oak",
+   "x": -115.38,
+   "y": -259.27,
+   "yaw_deg": 109.0,
+   "scale": 0.6979,
+   "height_m": 13.75,
+   "zone": "tree_belt"
+  },
+  {
+   "species": "Douglas_Fir",
+   "x": -64.17,
+   "y": 210.98,
+   "yaw_deg": 13.6,
+   "scale": 1.8472,
+   "height_m": 11.08,
+   "zone": "tree_belt"
+  },
+  {
+   "species": "Black_Oak",
+   "x": 273.32,
+   "y": 119.03,
+   "yaw_deg": 303.0,
+   "scale": 0.7081,
+   "height_m": 13.95,
+   "zone": "tree_belt"
+  },
+  {
+   "species": "Red_Oak",
+   "x": -52.16,
+   "y": 201.43,
+   "yaw_deg": 138.6,
+   "scale": 0.8234,
+   "height_m": 17.54,
+   "zone": "tree_belt"
+  },
+  {
+   "species": "Red_Maple",
+   "x": -281.16,
+   "y": -47.16,
+   "yaw_deg": 128.7,
+   "scale": 1.1994,
+   "height_m": 12.95,
+   "zone": "tree_belt"
+  },
+  {
+   "species": "Black_Oak",
+   "x": -163.72,
+   "y": 140.45,
+   "yaw_deg": 33.0,
+   "scale": 0.6109,
+   "height_m": 12.04,
+   "zone": "tree_belt"
+  },
+  {
+   "species": "Douglas_Fir",
+   "x": -92.82,
+   "y": -206.03,
+   "yaw_deg": 227.6,
+   "scale": 1.9805,
+   "height_m": 11.88,
+   "zone": "tree_belt"
+  },
+  {
+   "species": "Black_Oak",
+   "x": -92.13,
+   "y": -226.17,
+   "yaw_deg": 350.6,
+   "scale": 0.6779,
+   "height_m": 13.36,
+   "zone": "tree_belt"
+  },
+  {
+   "species": "Red_Maple",
+   "x": 133.28,
+   "y": 254.68,
+   "yaw_deg": 346.5,
+   "scale": 1.4071,
+   "height_m": 15.2,
+   "zone": "tree_belt"
+  },
+  {
+   "species": "Red_Maple",
+   "x": 235.3,
+   "y": 157.62,
+   "yaw_deg": 326.8,
+   "scale": 0.9548,
+   "height_m": 10.31,
+   "zone": "tree_belt"
+  },
+  {
+   "species": "Red_Maple",
+   "x": -210.85,
+   "y": 110.3,
+   "yaw_deg": 153.1,
+   "scale": 1.2885,
+   "height_m": 13.92,
+   "zone": "tree_belt"
+  },
+  {
+   "species": "Douglas_Fir",
+   "x": -72.82,
+   "y": -224.82,
+   "yaw_deg": 121.3,
+   "scale": 2.1442,
+   "height_m": 12.87,
+   "zone": "tree_belt"
+  },
+  {
+   "species": "Red_Maple",
+   "x": -92.28,
+   "y": -242.28,
+   "yaw_deg": 12.9,
+   "scale": 1.4301,
+   "height_m": 15.45,
+   "zone": "tree_belt"
+  },
+  {
+   "species": "Douglas_Fir",
+   "x": -195.73,
+   "y": -16.39,
+   "yaw_deg": 305.7,
+   "scale": 1.5011,
+   "height_m": 9.01,
+   "zone": "tree_belt"
+  },
+  {
+   "species": "Black_Oak",
+   "x": -7.62,
+   "y": -231.32,
+   "yaw_deg": 40.4,
+   "scale": 0.8665,
+   "height_m": 17.07,
+   "zone": "tree_belt"
+  },
+  {
+   "species": "Red_Maple",
+   "x": -262.19,
+   "y": -132.12,
+   "yaw_deg": 262.3,
+   "scale": 0.8566,
+   "height_m": 9.25,
+   "zone": "tree_belt"
+  },
+  {
+   "species": "Black_Oak",
+   "x": -172.35,
+   "y": -58.65,
+   "yaw_deg": 327.3,
+   "scale": 0.6202,
+   "height_m": 12.22,
+   "zone": "tree_belt"
+  },
+  {
+   "species": "Red_Maple",
+   "x": 113.44,
+   "y": -222.25,
+   "yaw_deg": 17.3,
+   "scale": 1.4206,
+   "height_m": 15.34,
+   "zone": "tree_belt"
+  },
+  {
+   "species": "Douglas_Fir",
+   "x": -83.12,
+   "y": -232.25,
+   "yaw_deg": 294.8,
+   "scale": 1.558,
+   "height_m": 9.35,
+   "zone": "tree_belt"
+  },
+  {
+   "species": "Red_Maple",
+   "x": 231.04,
+   "y": 33.96,
+   "yaw_deg": 93.2,
+   "scale": 1.259,
+   "height_m": 13.6,
+   "zone": "tree_belt"
+  },
+  {
+   "species": "Red_Oak",
+   "x": -11.85,
+   "y": -185.41,
+   "yaw_deg": 10.7,
+   "scale": 0.7208,
+   "height_m": 15.35,
+   "zone": "tree_belt"
+  },
+  {
+   "species": "Red_Maple",
+   "x": -40.78,
+   "y": -257.13,
+   "yaw_deg": 265.2,
+   "scale": 1.4397,
+   "height_m": 15.55,
+   "zone": "tree_belt"
+  },
+  {
+   "species": "Black_Oak",
+   "x": 69.75,
+   "y": 262.02,
+   "yaw_deg": 359.1,
+   "scale": 0.8166,
+   "height_m": 16.09,
+   "zone": "tree_belt"
+  },
+  {
+   "species": "Red_Maple",
+   "x": 195.02,
+   "y": -205.41,
+   "yaw_deg": 236.5,
+   "scale": 1.4713,
+   "height_m": 15.89,
+   "zone": "tree_belt"
+  },
+  {
+   "species": "Black_Oak",
+   "x": 45.92,
+   "y": 215.3,
+   "yaw_deg": 325.5,
+   "scale": 0.7743,
+   "height_m": 15.25,
+   "zone": "tree_belt"
+  },
+  {
+   "species": "Red_Oak",
+   "x": 179.68,
+   "y": -209.88,
+   "yaw_deg": 255.9,
+   "scale": 0.9087,
+   "height_m": 19.35,
+   "zone": "tree_belt"
+  },
+  {
+   "species": "Red_Oak",
+   "x": 157.0,
+   "y": -109.27,
+   "yaw_deg": 110.8,
+   "scale": 0.9127,
+   "height_m": 19.44,
+   "zone": "tree_belt"
+  },
+  {
+   "species": "Red_Maple",
+   "x": 271.32,
+   "y": 22.89,
+   "yaw_deg": 186.3,
+   "scale": 1.1396,
+   "height_m": 12.31,
+   "zone": "tree_belt"
+  },
+  {
+   "species": "Red_Maple",
+   "x": -22.62,
+   "y": -173.7,
+   "yaw_deg": 291.1,
+   "scale": 1.1871,
+   "height_m": 12.82,
+   "zone": "tree_belt"
+  },
+  {
+   "species": "Red_Maple",
+   "x": 125.91,
+   "y": -200.24,
+   "yaw_deg": 24.3,
+   "scale": 1.1044,
+   "height_m": 11.93,
+   "zone": "tree_belt"
+  },
+  {
+   "species": "Red_Oak",
+   "x": 58.75,
+   "y": 242.36,
+   "yaw_deg": 347.0,
+   "scale": 0.5939,
+   "height_m": 12.65,
+   "zone": "tree_belt"
+  },
+  {
+   "species": "Douglas_Fir",
+   "x": 237.06,
+   "y": -162.79,
+   "yaw_deg": 131.9,
+   "scale": 1.3439,
+   "height_m": 8.06,
+   "zone": "tree_belt"
+  },
+  {
+   "species": "Black_Oak",
+   "x": 85.58,
+   "y": 252.18,
+   "yaw_deg": 301.7,
+   "scale": 0.9593,
+   "height_m": 18.9,
+   "zone": "tree_belt"
+  },
+  {
+   "species": "Red_Maple",
+   "x": 184.61,
+   "y": -105.69,
+   "yaw_deg": 77.0,
+   "scale": 1.2821,
+   "height_m": 13.85,
+   "zone": "tree_belt"
+  },
+  {
+   "species": "Red_Maple",
+   "x": -162.41,
+   "y": -209.43,
+   "yaw_deg": 103.0,
+   "scale": 1.4176,
+   "height_m": 15.31,
+   "zone": "tree_belt"
+  },
+  {
+   "species": "Black_Oak",
+   "x": -171.61,
+   "y": -105.86,
+   "yaw_deg": 117.2,
+   "scale": 0.8294,
+   "height_m": 16.34,
+   "zone": "tree_belt"
+  },
+  {
+   "species": "Douglas_Fir",
+   "x": 233.06,
+   "y": -84.46,
+   "yaw_deg": 25.6,
+   "scale": 2.0931,
+   "height_m": 12.56,
+   "zone": "tree_belt"
+  },
+  {
+   "species": "Black_Oak",
+   "x": 163.14,
+   "y": 228.12,
+   "yaw_deg": 355.8,
+   "scale": 0.611,
+   "height_m": 12.04,
+   "zone": "tree_belt"
+  },
+  {
+   "species": "Red_Maple",
+   "x": 179.51,
+   "y": 232.19,
+   "yaw_deg": 353.5,
+   "scale": 1.0502,
+   "height_m": 11.34,
+   "zone": "tree_belt"
+  },
+  {
+   "species": "Douglas_Fir",
+   "x": -175.9,
+   "y": -170.65,
+   "yaw_deg": 69.9,
+   "scale": 1.9409,
+   "height_m": 11.65,
+   "zone": "tree_belt"
+  },
+  {
+   "species": "Red_Maple",
+   "x": 277.65,
+   "y": 77.51,
+   "yaw_deg": 112.7,
+   "scale": 0.8543,
+   "height_m": 9.23,
+   "zone": "tree_belt"
+  },
+  {
+   "species": "Black_Oak",
+   "x": 56.37,
+   "y": 266.44,
+   "yaw_deg": 249.0,
+   "scale": 0.7109,
+   "height_m": 14.0,
+   "zone": "tree_belt"
+  },
+  {
+   "species": "Red_Oak",
+   "x": 32.62,
+   "y": 240.7,
+   "yaw_deg": 215.6,
+   "scale": 0.5709,
+   "height_m": 12.16,
+   "zone": "tree_belt"
+  },
+  {
+   "species": "Red_Oak",
+   "x": -48.95,
+   "y": 221.86,
+   "yaw_deg": 83.8,
+   "scale": 0.599,
+   "height_m": 12.76,
+   "zone": "tree_belt"
+  },
+  {
+   "species": "Black_Oak",
+   "x": -148.62,
+   "y": -148.62,
+   "yaw_deg": 63.8,
+   "scale": 0.8304,
+   "height_m": 16.36,
+   "zone": "tree_belt"
+  },
+  {
+   "species": "Black_Oak",
+   "x": -207.75,
+   "y": -109.65,
+   "yaw_deg": 265.1,
+   "scale": 0.6356,
+   "height_m": 12.52,
+   "zone": "tree_belt"
+  },
+  {
+   "species": "Douglas_Fir",
+   "x": 108.56,
+   "y": 139.52,
+   "yaw_deg": 108.1,
+   "scale": 2.0125,
+   "height_m": 12.07,
+   "zone": "tree_belt"
+  },
+  {
+   "species": "Black_Oak",
+   "x": -12.74,
+   "y": -205.62,
+   "yaw_deg": 23.3,
+   "scale": 0.7306,
+   "height_m": 14.39,
+   "zone": "tree_belt"
+  },
+  {
+   "species": "Red_Oak",
+   "x": 200.49,
+   "y": 46.37,
+   "yaw_deg": 331.0,
+   "scale": 0.8305,
+   "height_m": 17.69,
+   "zone": "tree_belt"
+  },
+  {
+   "species": "Black_Oak",
+   "x": 256.35,
+   "y": 121.69,
+   "yaw_deg": 199.5,
+   "scale": 0.7694,
+   "height_m": 15.16,
+   "zone": "tree_belt"
+  },
+  {
+   "species": "Red_Maple",
+   "x": 151.82,
+   "y": 118.76,
+   "yaw_deg": 105.7,
+   "scale": 1.0529,
+   "height_m": 11.37,
+   "zone": "tree_belt"
+  },
+  {
+   "species": "Douglas_Fir",
+   "x": -235.2,
+   "y": 19.54,
+   "yaw_deg": 150.3,
+   "scale": 1.8428,
+   "height_m": 11.06,
+   "zone": "tree_belt"
+  },
+  {
+   "species": "Black_Oak",
+   "x": -253.78,
+   "y": -36.7,
+   "yaw_deg": 270.7,
+   "scale": 0.7593,
+   "height_m": 14.96,
+   "zone": "tree_belt"
+  },
+  {
+   "species": "Black_Oak",
+   "x": -72.2,
+   "y": 187.63,
+   "yaw_deg": 237.1,
+   "scale": 0.9203,
+   "height_m": 18.13,
+   "zone": "tree_belt"
+  },
+  {
+   "species": "Red_Oak",
+   "x": -56.9,
+   "y": -218.56,
+   "yaw_deg": 303.2,
+   "scale": 0.7426,
+   "height_m": 15.82,
+   "zone": "tree_belt"
+  },
+  {
+   "species": "Red_Oak",
+   "x": -166.13,
+   "y": -155.24,
+   "yaw_deg": 188.2,
+   "scale": 0.7614,
+   "height_m": 16.22,
+   "zone": "tree_belt"
+  },
+  {
+   "species": "Red_Maple",
+   "x": -141.85,
+   "y": 157.23,
+   "yaw_deg": 334.7,
+   "scale": 1.3098,
+   "height_m": 14.15,
+   "zone": "tree_belt"
+  },
+  {
+   "species": "Red_Maple",
+   "x": -236.51,
+   "y": -35.43,
+   "yaw_deg": 99.0,
+   "scale": 1.3273,
+   "height_m": 14.33,
+   "zone": "tree_belt"
+  },
+  {
+   "species": "Douglas_Fir",
+   "x": 179.6,
+   "y": -196.51,
+   "yaw_deg": 98.0,
+   "scale": 1.7262,
+   "height_m": 10.36,
+   "zone": "tree_belt"
+  },
+  {
+   "species": "Black_Oak",
+   "x": 204.81,
+   "y": 74.8,
+   "yaw_deg": 182.8,
+   "scale": 0.9772,
+   "height_m": 19.25,
+   "zone": "tree_belt"
+  },
+  {
+   "species": "Red_Oak",
+   "x": 210.18,
+   "y": -101.25,
+   "yaw_deg": 207.3,
+   "scale": 0.6079,
+   "height_m": 12.95,
+   "zone": "tree_belt"
+  },
+  {
+   "species": "Black_Oak",
+   "x": 207.45,
+   "y": 38.96,
+   "yaw_deg": 127.1,
+   "scale": 0.8095,
+   "height_m": 15.95,
+   "zone": "tree_belt"
+  },
+  {
+   "species": "Black_Oak",
+   "x": -158.69,
+   "y": -217.08,
+   "yaw_deg": 178.5,
+   "scale": 0.6305,
+   "height_m": 12.42,
+   "zone": "tree_belt"
+  },
+  {
+   "species": "Red_Maple",
+   "x": -177.28,
+   "y": 206.84,
+   "yaw_deg": 296.1,
+   "scale": 1.1302,
+   "height_m": 12.21,
+   "zone": "tree_belt"
+  },
+  {
+   "species": "Black_Oak",
+   "x": 243.97,
+   "y": -91.99,
+   "yaw_deg": 146.8,
+   "scale": 0.9464,
+   "height_m": 18.64,
+   "zone": "tree_belt"
+  },
+  {
+   "species": "Red_Maple",
+   "x": 168.67,
+   "y": -137.6,
+   "yaw_deg": 264.8,
+   "scale": 1.2699,
+   "height_m": 13.71,
+   "zone": "tree_belt"
+  },
+  {
+   "species": "Black_Oak",
+   "x": -175.09,
+   "y": -213.41,
+   "yaw_deg": 171.5,
+   "scale": 0.9494,
+   "height_m": 18.7,
+   "zone": "tree_belt"
+  },
+  {
+   "species": "Red_Oak",
+   "x": 26.4,
+   "y": 292.04,
+   "yaw_deg": 91.4,
+   "scale": 0.6336,
+   "height_m": 13.5,
+   "zone": "tree_belt"
+  },
+  {
+   "species": "Red_Maple",
+   "x": 11.14,
+   "y": -191.24,
+   "yaw_deg": 219.2,
+   "scale": 1.046,
+   "height_m": 11.3,
+   "zone": "tree_belt"
+  },
+  {
+   "species": "Red_Maple",
+   "x": 231.52,
+   "y": -120.27,
+   "yaw_deg": 351.2,
+   "scale": 0.9559,
+   "height_m": 10.32,
+   "zone": "tree_belt"
+  },
+  {
+   "species": "Black_Oak",
+   "x": 264.25,
+   "y": 85.29,
+   "yaw_deg": 258.3,
+   "scale": 0.8836,
+   "height_m": 17.41,
+   "zone": "tree_belt"
+  },
+  {
+   "species": "Douglas_Fir",
+   "x": -241.91,
+   "y": -54.69,
+   "yaw_deg": 96.9,
+   "scale": 2.1823,
+   "height_m": 13.09,
+   "zone": "tree_belt"
+  },
+  {
+   "species": "Red_Maple",
+   "x": -226.8,
+   "y": 2.73,
+   "yaw_deg": 2.6,
+   "scale": 1.2691,
+   "height_m": 13.71,
+   "zone": "tree_belt"
+  },
+  {
+   "species": "Red_Maple",
+   "x": 217.16,
+   "y": 171.28,
+   "yaw_deg": 183.8,
+   "scale": 1.2031,
+   "height_m": 12.99,
+   "zone": "tree_belt"
+  },
+  {
+   "species": "Black_Oak",
+   "x": -18.5,
+   "y": 194.87,
+   "yaw_deg": 34.0,
+   "scale": 0.9494,
+   "height_m": 18.7,
+   "zone": "tree_belt"
+  },
+  {
+   "species": "Black_Oak",
+   "x": -188.33,
+   "y": 15.35,
+   "yaw_deg": 340.0,
+   "scale": 0.8738,
+   "height_m": 17.21,
+   "zone": "tree_belt"
+  },
+  {
+   "species": "Black_Oak",
+   "x": -21.56,
+   "y": 186.93,
+   "yaw_deg": 50.2,
+   "scale": 0.8418,
+   "height_m": 16.58,
+   "zone": "tree_belt"
+  },
+  {
+   "species": "Red_Maple",
+   "x": 280.16,
+   "y": 87.47,
+   "yaw_deg": 17.0,
+   "scale": 1.0704,
+   "height_m": 11.56,
+   "zone": "tree_belt"
+  },
+  {
+   "species": "Black_Oak",
+   "x": -79.33,
+   "y": 222.1,
+   "yaw_deg": 219.6,
+   "scale": 0.9134,
+   "height_m": 17.99,
+   "zone": "tree_belt"
+  },
+  {
+   "species": "Red_Oak",
+   "x": 59.4,
+   "y": 231.78,
+   "yaw_deg": 191.1,
+   "scale": 0.7057,
+   "height_m": 15.03,
+   "zone": "tree_belt"
+  },
+  {
+   "species": "Douglas_Fir",
+   "x": -51.25,
+   "y": -204.32,
+   "yaw_deg": 128.1,
+   "scale": 1.3605,
+   "height_m": 8.16,
+   "zone": "tree_belt"
+  },
+  {
+   "species": "Black_Oak",
+   "x": 129.73,
+   "y": 159.12,
+   "yaw_deg": 4.1,
+   "scale": 0.8897,
+   "height_m": 17.53,
+   "zone": "tree_belt"
+  },
+  {
+   "species": "Douglas_Fir",
+   "x": -224.69,
+   "y": -124.02,
+   "yaw_deg": 41.2,
+   "scale": 1.7089,
+   "height_m": 10.25,
+   "zone": "tree_belt"
+  },
+  {
+   "species": "Red_Oak",
+   "x": 208.15,
+   "y": -136.49,
+   "yaw_deg": 163.1,
+   "scale": 0.7739,
+   "height_m": 16.48,
+   "zone": "tree_belt"
+  },
+  {
+   "species": "Red_Oak",
+   "x": -147.1,
+   "y": 191.54,
+   "yaw_deg": 254.6,
+   "scale": 0.8606,
+   "height_m": 18.33,
+   "zone": "tree_belt"
+  },
+  {
+   "species": "Red_Maple",
+   "x": 95.42,
+   "y": 254.39,
+   "yaw_deg": 355.0,
+   "scale": 1.2439,
+   "height_m": 13.43,
+   "zone": "tree_belt"
+  },
+  {
+   "species": "Black_Oak",
+   "x": 198.77,
+   "y": 135.81,
+   "yaw_deg": 233.1,
+   "scale": 0.7198,
+   "height_m": 14.18,
+   "zone": "tree_belt"
+  },
+  {
+   "species": "Black_Oak",
+   "x": -167.35,
+   "y": 147.92,
+   "yaw_deg": 30.2,
+   "scale": 0.9788,
+   "height_m": 19.28,
+   "zone": "tree_belt"
+  },
+  {
+   "species": "Red_Maple",
+   "x": -14.26,
+   "y": 225.13,
+   "yaw_deg": 325.3,
+   "scale": 0.9767,
+   "height_m": 10.55,
+   "zone": "tree_belt"
+  },
+  {
+   "species": "Red_Oak",
+   "x": -199.89,
+   "y": 4.59,
+   "yaw_deg": 276.6,
+   "scale": 0.7753,
+   "height_m": 16.51,
+   "zone": "tree_belt"
+  },
+  {
+   "species": "Red_Maple",
+   "x": -62.57,
+   "y": 181.16,
+   "yaw_deg": 182.2,
+   "scale": 1.1139,
+   "height_m": 12.03,
+   "zone": "tree_belt"
+  },
+  {
+   "species": "Red_Oak",
+   "x": -243.58,
+   "y": -34.41,
+   "yaw_deg": 199.4,
+   "scale": 0.9362,
+   "height_m": 19.94,
+   "zone": "tree_belt"
+  },
+  {
+   "species": "Red_Oak",
+   "x": 87.59,
+   "y": 221.86,
+   "yaw_deg": 155.6,
+   "scale": 0.6503,
+   "height_m": 13.85,
+   "zone": "tree_belt"
+  },
+  {
+   "species": "Douglas_Fir",
+   "x": 153.94,
+   "y": 186.23,
+   "yaw_deg": 159.6,
+   "scale": 1.4224,
+   "height_m": 8.53,
+   "zone": "tree_belt"
+  },
+  {
+   "species": "Douglas_Fir",
+   "x": -202.77,
+   "y": 187.66,
+   "yaw_deg": 189.7,
+   "scale": 1.8868,
+   "height_m": 11.32,
+   "zone": "tree_belt"
+  },
+  {
+   "species": "Douglas_Fir",
+   "x": 156.81,
+   "y": 169.43,
+   "yaw_deg": 27.6,
+   "scale": 1.4301,
+   "height_m": 8.58,
+   "zone": "tree_belt"
+  },
+  {
+   "species": "Red_Maple",
+   "x": -9.92,
+   "y": -286.89,
+   "yaw_deg": 296.0,
+   "scale": 0.896,
+   "height_m": 9.68,
+   "zone": "tree_belt"
+  },
+  {
+   "species": "Red_Maple",
+   "x": 196.22,
+   "y": 40.14,
+   "yaw_deg": 326.7,
+   "scale": 1.447,
+   "height_m": 15.63,
+   "zone": "tree_belt"
+  },
+  {
+   "species": "Red_Maple",
+   "x": 156.61,
+   "y": -87.29,
+   "yaw_deg": 338.7,
+   "scale": 0.8357,
+   "height_m": 9.03,
+   "zone": "tree_belt"
+  },
+  {
+   "species": "Black_Oak",
+   "x": 11.66,
+   "y": -258.61,
+   "yaw_deg": 119.7,
+   "scale": 0.7028,
+   "height_m": 13.85,
+   "zone": "tree_belt"
+  },
+  {
+   "species": "Black_Oak",
+   "x": 208.51,
+   "y": 83.74,
+   "yaw_deg": 109.0,
+   "scale": 0.966,
+   "height_m": 19.03,
+   "zone": "tree_belt"
+  },
+  {
+   "species": "Red_Maple",
+   "x": 206.13,
+   "y": -211.83,
+   "yaw_deg": 39.7,
+   "scale": 0.9987,
+   "height_m": 10.79,
+   "zone": "tree_belt"
+  },
+  {
+   "species": "Red_Maple",
+   "x": 91.48,
+   "y": -182.92,
+   "yaw_deg": 301.1,
+   "scale": 1.4475,
+   "height_m": 15.63,
+   "zone": "tree_belt"
+  },
+  {
+   "species": "Red_Maple",
+   "x": -205.43,
+   "y": 163.99,
+   "yaw_deg": 62.7,
+   "scale": 1.1488,
+   "height_m": 12.41,
+   "zone": "tree_belt"
+  },
+  {
+   "species": "Red_Maple",
+   "x": 3.12,
+   "y": -184.99,
+   "yaw_deg": 143.5,
+   "scale": 1.156,
+   "height_m": 12.49,
+   "zone": "tree_belt"
+  },
+  {
+   "species": "Red_Maple",
+   "x": -135.03,
+   "y": -187.61,
+   "yaw_deg": 198.1,
+   "scale": 1.2178,
+   "height_m": 13.15,
+   "zone": "tree_belt"
+  },
+  {
+   "species": "Black_Oak",
+   "x": 155.44,
+   "y": 256.01,
+   "yaw_deg": 221.5,
+   "scale": 0.6406,
+   "height_m": 12.62,
+   "zone": "tree_belt"
+  },
+  {
+   "species": "Red_Maple",
+   "x": 84.85,
+   "y": 279.47,
+   "yaw_deg": 216.5,
+   "scale": 0.9522,
+   "height_m": 10.28,
+   "zone": "tree_belt"
+  },
+  {
+   "species": "Red_Maple",
+   "x": -271.23,
+   "y": -109.82,
+   "yaw_deg": 54.8,
+   "scale": 0.8711,
+   "height_m": 9.41,
+   "zone": "tree_belt"
+  },
+  {
+   "species": "Douglas_Fir",
+   "x": 258.64,
+   "y": 112.11,
+   "yaw_deg": 227.1,
+   "scale": 2.3442,
+   "height_m": 14.07,
+   "zone": "tree_belt"
+  },
+  {
+   "species": "Black_Oak",
+   "x": -173.27,
+   "y": -143.58,
+   "yaw_deg": 96.9,
+   "scale": 0.7425,
+   "height_m": 14.63,
+   "zone": "tree_belt"
+  },
+  {
+   "species": "Douglas_Fir",
+   "x": -214.61,
+   "y": 168.15,
+   "yaw_deg": 132.2,
+   "scale": 2.3253,
+   "height_m": 13.95,
+   "zone": "tree_belt"
+  },
+  {
+   "species": "Black_Oak",
+   "x": -167.56,
+   "y": -147.94,
+   "yaw_deg": 325.8,
+   "scale": 0.7238,
+   "height_m": 14.26,
+   "zone": "tree_belt"
+  },
+  {
+   "species": "Douglas_Fir",
+   "x": -70.9,
+   "y": 197.29,
+   "yaw_deg": 21.6,
+   "scale": 1.9609,
+   "height_m": 11.77,
+   "zone": "tree_belt"
+  },
+  {
+   "species": "Black_Oak",
+   "x": 253.59,
+   "y": 98.1,
+   "yaw_deg": 128.8,
+   "scale": 0.9239,
+   "height_m": 18.2,
+   "zone": "tree_belt"
+  },
+  {
+   "species": "Douglas_Fir",
+   "x": -24.88,
+   "y": 261.37,
+   "yaw_deg": 27.8,
+   "scale": 2.0719,
+   "height_m": 12.43,
+   "zone": "tree_belt"
+  },
+  {
+   "species": "Red_Maple",
+   "x": 175.52,
+   "y": 173.45,
+   "yaw_deg": 199.1,
+   "scale": 1.4289,
+   "height_m": 15.43,
+   "zone": "tree_belt"
+  },
+  {
+   "species": "Douglas_Fir",
+   "x": 233.85,
+   "y": 23.01,
+   "yaw_deg": 9.3,
+   "scale": 1.4684,
+   "height_m": 8.81,
+   "zone": "tree_belt"
+  },
+  {
+   "species": "Black_Oak",
+   "x": -136.01,
+   "y": 128.68,
+   "yaw_deg": 15.5,
+   "scale": 0.864,
+   "height_m": 17.02,
+   "zone": "tree_belt"
+  },
+  {
+   "species": "Black_Oak",
+   "x": -60.68,
+   "y": 164.81,
+   "yaw_deg": 161.6,
+   "scale": 0.7827,
+   "height_m": 15.42,
+   "zone": "tree_belt"
+  },
+  {
+   "species": "Red_Maple",
+   "x": -50.43,
+   "y": -167.88,
+   "yaw_deg": 77.8,
+   "scale": 0.9245,
+   "height_m": 9.98,
+   "zone": "tree_belt"
+  },
+  {
+   "species": "Black_Oak",
+   "x": -108.94,
+   "y": -265.33,
+   "yaw_deg": 164.6,
+   "scale": 0.8006,
+   "height_m": 15.77,
+   "zone": "tree_belt"
+  },
+  {
+   "species": "Red_Oak",
+   "x": -72.68,
+   "y": 282.68,
+   "yaw_deg": 342.2,
+   "scale": 0.8129,
+   "height_m": 17.31,
+   "zone": "tree_belt"
+  },
+  {
+   "species": "Douglas_Fir",
+   "x": 225.18,
+   "y": 197.33,
+   "yaw_deg": 158.0,
+   "scale": 1.467,
+   "height_m": 8.8,
+   "zone": "tree_belt"
+  },
+  {
+   "species": "Douglas_Fir",
+   "x": 37.01,
+   "y": 269.57,
+   "yaw_deg": 38.6,
+   "scale": 2.2231,
+   "height_m": 13.34,
+   "zone": "tree_belt"
+  },
+  {
+   "species": "Red_Maple",
+   "x": -105.3,
+   "y": 271.6,
+   "yaw_deg": 90.5,
+   "scale": 1.1056,
+   "height_m": 11.94,
+   "zone": "tree_belt"
+  },
+  {
+   "species": "Red_Oak",
+   "x": -131.61,
+   "y": -225.21,
+   "yaw_deg": 244.8,
+   "scale": 0.5976,
+   "height_m": 12.73,
+   "zone": "tree_belt"
+  },
+  {
+   "species": "Black_Oak",
+   "x": -272.03,
+   "y": 8.24,
+   "yaw_deg": 55.0,
+   "scale": 0.9856,
+   "height_m": 19.42,
+   "zone": "tree_belt"
+  },
+  {
+   "species": "Douglas_Fir",
+   "x": -175.39,
+   "y": -80.96,
+   "yaw_deg": 71.4,
+   "scale": 2.1233,
+   "height_m": 12.74,
+   "zone": "tree_belt"
+  },
+  {
+   "species": "Black_Oak",
+   "x": 115.59,
+   "y": 248.79,
+   "yaw_deg": 285.9,
+   "scale": 0.9728,
+   "height_m": 19.16,
+   "zone": "tree_belt"
+  },
+  {
+   "species": "Red_Maple",
+   "x": -163.27,
+   "y": -80.37,
+   "yaw_deg": 295.5,
+   "scale": 1.4492,
+   "height_m": 15.65,
+   "zone": "tree_belt"
+  },
+  {
+   "species": "Red_Maple",
+   "x": 224.3,
+   "y": 109.36,
+   "yaw_deg": 276.9,
+   "scale": 1.2054,
+   "height_m": 13.02,
+   "zone": "tree_belt"
+  },
+  {
+   "species": "Red_Maple",
+   "x": -203.59,
+   "y": -36.67,
+   "yaw_deg": 88.7,
+   "scale": 1.0959,
+   "height_m": 11.84,
+   "zone": "tree_belt"
+  },
+  {
+   "species": "Black_Oak",
+   "x": -251.97,
+   "y": 135.45,
+   "yaw_deg": 42.7,
+   "scale": 0.6365,
+   "height_m": 12.54,
+   "zone": "tree_belt"
+  },
+  {
+   "species": "Black_Oak",
+   "x": 44.22,
+   "y": 272.37,
+   "yaw_deg": 289.0,
+   "scale": 0.7603,
+   "height_m": 14.98,
+   "zone": "tree_belt"
+  },
+  {
+   "species": "Black_Oak",
+   "x": 159.14,
+   "y": -214.94,
+   "yaw_deg": 5.6,
+   "scale": 0.9528,
+   "height_m": 18.77,
+   "zone": "tree_belt"
+  },
+  {
+   "species": "Red_Maple",
+   "x": 201.61,
+   "y": 94.43,
+   "yaw_deg": 132.7,
+   "scale": 1.1584,
+   "height_m": 12.51,
+   "zone": "tree_belt"
+  },
+  {
+   "species": "Douglas_Fir",
+   "x": -3.15,
+   "y": 282.26,
+   "yaw_deg": 153.7,
+   "scale": 1.4318,
+   "height_m": 8.59,
+   "zone": "tree_belt"
+  },
+  {
+   "species": "Red_Maple",
+   "x": -29.52,
+   "y": 209.84,
+   "yaw_deg": 18.4,
+   "scale": 0.8372,
+   "height_m": 9.04,
+   "zone": "tree_belt"
+  },
+  {
+   "species": "Red_Oak",
+   "x": 263.5,
+   "y": -135.03,
+   "yaw_deg": 16.0,
+   "scale": 0.8236,
+   "height_m": 17.54,
+   "zone": "tree_belt"
+  },
+  {
+   "species": "Douglas_Fir",
+   "x": 175.12,
+   "y": 130.34,
+   "yaw_deg": 352.5,
+   "scale": 2.4295,
+   "height_m": 14.58,
+   "zone": "tree_belt"
+  },
+  {
+   "species": "Black_Oak",
+   "x": 174.41,
+   "y": -64.79,
+   "yaw_deg": 68.1,
+   "scale": 0.6646,
+   "height_m": 13.09,
+   "zone": "tree_belt"
+  },
+  {
+   "species": "Red_Maple",
+   "x": -61.72,
+   "y": -237.47,
+   "yaw_deg": 227.5,
+   "scale": 0.8754,
+   "height_m": 9.45,
+   "zone": "tree_belt"
+  },
+  {
+   "species": "Douglas_Fir",
+   "x": -33.28,
+   "y": 297.89,
+   "yaw_deg": 62.2,
+   "scale": 2.3528,
+   "height_m": 14.12,
+   "zone": "tree_belt"
+  },
+  {
+   "species": "Douglas_Fir",
+   "x": 212.31,
+   "y": 48.05,
+   "yaw_deg": 290.8,
+   "scale": 2.3351,
+   "height_m": 14.01,
+   "zone": "tree_belt"
+  },
+  {
+   "species": "Red_Maple",
+   "x": 190.93,
+   "y": 52.3,
+   "yaw_deg": 101.4,
+   "scale": 1.2436,
+   "height_m": 13.43,
+   "zone": "tree_belt"
+  },
+  {
+   "species": "Red_Maple",
+   "x": 23.71,
+   "y": 204.58,
+   "yaw_deg": 217.4,
+   "scale": 1.1492,
+   "height_m": 12.41,
+   "zone": "tree_belt"
+  },
+  {
+   "species": "Black_Oak",
+   "x": -262.37,
+   "y": -70.11,
+   "yaw_deg": 220.7,
+   "scale": 0.9849,
+   "height_m": 19.4,
+   "zone": "tree_belt"
+  },
+  {
+   "species": "Douglas_Fir",
+   "x": -140.47,
+   "y": 224.22,
+   "yaw_deg": 137.4,
+   "scale": 1.9663,
+   "height_m": 11.8,
+   "zone": "tree_belt"
+  },
+  {
+   "species": "Red_Maple",
+   "x": -25.17,
+   "y": -214.12,
+   "yaw_deg": 308.1,
+   "scale": 1.1635,
+   "height_m": 12.57,
+   "zone": "tree_belt"
+  },
+  {
+   "species": "Red_Oak",
+   "x": -96.7,
+   "y": 203.03,
+   "yaw_deg": 348.7,
+   "scale": 0.8578,
+   "height_m": 18.27,
+   "zone": "tree_belt"
+  },
+  {
+   "species": "Red_Maple",
+   "x": -235.84,
+   "y": -138.93,
+   "yaw_deg": 340.9,
+   "scale": 1.1403,
+   "height_m": 12.31,
+   "zone": "tree_belt"
+  },
+  {
+   "species": "Red_Maple",
+   "x": 238.38,
+   "y": 83.93,
+   "yaw_deg": 294.3,
+   "scale": 0.8391,
+   "height_m": 9.06,
+   "zone": "tree_belt"
+  },
+  {
+   "species": "Douglas_Fir",
+   "x": 106.81,
+   "y": -153.02,
+   "yaw_deg": 161.4,
+   "scale": 2.37,
+   "height_m": 14.22,
+   "zone": "tree_belt"
+  },
+  {
+   "species": "Red_Oak",
+   "x": 120.73,
+   "y": -138.18,
+   "yaw_deg": 172.4,
+   "scale": 0.8665,
+   "height_m": 18.46,
+   "zone": "tree_belt"
+  },
+  {
+   "species": "Douglas_Fir",
+   "x": 149.06,
+   "y": 106.26,
+   "yaw_deg": 330.2,
+   "scale": 2.2465,
+   "height_m": 13.48,
+   "zone": "tree_belt"
+  },
+  {
+   "species": "Red_Maple",
+   "x": -182.72,
+   "y": -172.83,
+   "yaw_deg": 354.9,
+   "scale": 1.3491,
+   "height_m": 14.57,
+   "zone": "tree_belt"
+  },
+  {
+   "species": "Red_Maple",
+   "x": -53.17,
+   "y": 189.55,
+   "yaw_deg": 189.1,
+   "scale": 1.0415,
+   "height_m": 11.25,
+   "zone": "tree_belt"
+  },
+  {
+   "species": "Douglas_Fir",
+   "x": -242.73,
+   "y": 154.65,
+   "yaw_deg": 43.1,
+   "scale": 2.0631,
+   "height_m": 12.38,
+   "zone": "tree_belt"
+  },
+  {
+   "species": "Douglas_Fir",
+   "x": -158.8,
+   "y": -182.85,
+   "yaw_deg": 170.5,
+   "scale": 1.3932,
+   "height_m": 8.36,
+   "zone": "tree_belt"
+  },
+  {
+   "species": "Douglas_Fir",
+   "x": -234.48,
+   "y": -72.04,
+   "yaw_deg": 14.6,
+   "scale": 1.6619,
+   "height_m": 9.97,
+   "zone": "tree_belt"
+  },
+  {
+   "species": "Douglas_Fir",
+   "x": -201.31,
+   "y": 128.8,
+   "yaw_deg": 288.9,
+   "scale": 1.8402,
+   "height_m": 11.04,
+   "zone": "tree_belt"
+  },
+  {
+   "species": "Black_Oak",
+   "x": -139.7,
+   "y": -116.37,
+   "yaw_deg": 303.8,
+   "scale": 0.7637,
+   "height_m": 15.04,
+   "zone": "tree_belt"
+  },
+  {
+   "species": "Douglas_Fir",
+   "x": 175.43,
+   "y": -130.76,
+   "yaw_deg": 268.4,
+   "scale": 2.0803,
+   "height_m": 12.48,
+   "zone": "tree_belt"
+  },
+  {
+   "species": "Black_Oak",
+   "x": 162.37,
+   "y": -193.47,
+   "yaw_deg": 0.2,
+   "scale": 0.7525,
+   "height_m": 14.82,
+   "zone": "tree_belt"
+  },
+  {
+   "species": "Red_Maple",
+   "x": -86.28,
+   "y": 197.81,
+   "yaw_deg": 173.4,
+   "scale": 1.0981,
+   "height_m": 11.86,
+   "zone": "tree_belt"
+  },
+  {
+   "species": "Black_Oak",
+   "x": -111.95,
+   "y": 267.03,
+   "yaw_deg": 300.5,
+   "scale": 0.6261,
+   "height_m": 12.33,
+   "zone": "tree_belt"
+  },
+  {
+   "species": "Black_Oak",
+   "x": -84.52,
+   "y": -239.96,
+   "yaw_deg": 133.8,
+   "scale": 0.672,
+   "height_m": 13.24,
+   "zone": "tree_belt"
+  },
+  {
+   "species": "Douglas_Fir",
+   "x": -155.24,
+   "y": 104.45,
+   "yaw_deg": 271.7,
+   "scale": 2.4513,
+   "height_m": 14.71,
+   "zone": "tree_belt"
+  },
+  {
+   "species": "Red_Oak",
+   "x": 213.15,
+   "y": 158.82,
+   "yaw_deg": 300.6,
+   "scale": 0.5771,
+   "height_m": 12.29,
+   "zone": "tree_belt"
+  },
+  {
+   "species": "Red_Oak",
+   "x": 132.65,
+   "y": -142.98,
+   "yaw_deg": 251.3,
+   "scale": 0.9363,
+   "height_m": 19.94,
+   "zone": "tree_belt"
+  },
+  {
+   "species": "Red_Oak",
+   "x": -158.55,
+   "y": -89.29,
+   "yaw_deg": 27.8,
+   "scale": 0.6307,
+   "height_m": 13.43,
+   "zone": "tree_belt"
+  },
+  {
+   "species": "Black_Oak",
+   "x": -118.52,
+   "y": 235.37,
+   "yaw_deg": 98.6,
+   "scale": 0.8832,
+   "height_m": 17.4,
+   "zone": "tree_belt"
+  },
+  {
+   "species": "Black_Oak",
+   "x": 174.82,
+   "y": -221.0,
+   "yaw_deg": 231.0,
+   "scale": 0.8686,
+   "height_m": 17.11,
+   "zone": "tree_belt"
+  },
+  {
+   "species": "Black_Oak",
+   "x": 119.07,
+   "y": 230.32,
+   "yaw_deg": 59.8,
+   "scale": 0.9759,
+   "height_m": 19.23,
+   "zone": "tree_belt"
+  },
+  {
+   "species": "Douglas_Fir",
+   "x": -32.65,
+   "y": 278.79,
+   "yaw_deg": 22.4,
+   "scale": 1.8069,
+   "height_m": 10.84,
+   "zone": "tree_belt"
+  },
+  {
+   "species": "Douglas_Fir",
+   "x": -33.61,
+   "y": 193.6,
+   "yaw_deg": 322.4,
+   "scale": 1.9216,
+   "height_m": 11.53,
+   "zone": "tree_belt"
+  },
+  {
+   "species": "Black_Oak",
+   "x": 173.98,
+   "y": 28.15,
+   "yaw_deg": 131.1,
+   "scale": 0.9449,
+   "height_m": 18.61,
+   "zone": "tree_belt"
+  },
+  {
+   "species": "Black_Oak",
+   "x": 34.23,
+   "y": 176.75,
+   "yaw_deg": 110.3,
+   "scale": 0.6452,
+   "height_m": 12.71,
+   "zone": "tree_belt"
+  },
+  {
+   "species": "Black_Oak",
+   "x": 216.32,
+   "y": -151.3,
+   "yaw_deg": 239.9,
+   "scale": 0.7015,
+   "height_m": 13.82,
+   "zone": "tree_belt"
+  },
+  {
+   "species": "Douglas_Fir",
+   "x": -221.31,
+   "y": 137.11,
+   "yaw_deg": 301.1,
+   "scale": 1.5876,
+   "height_m": 9.53,
+   "zone": "tree_belt"
+  },
+  {
+   "species": "Red_Maple",
+   "x": 245.47,
+   "y": -170.35,
+   "yaw_deg": 294.4,
+   "scale": 1.2164,
+   "height_m": 13.14,
+   "zone": "tree_belt"
+  },
+  {
+   "species": "Douglas_Fir",
+   "x": 142.13,
+   "y": -228.94,
+   "yaw_deg": 275.6,
+   "scale": 1.4241,
+   "height_m": 8.54,
+   "zone": "tree_belt"
+  },
+  {
+   "species": "Red_Maple",
+   "x": 218.97,
+   "y": 11.19,
+   "yaw_deg": 4.5,
+   "scale": 1.0225,
+   "height_m": 11.04,
+   "zone": "tree_belt"
+  },
+  {
+   "species": "Black_Oak",
+   "x": 222.15,
+   "y": 83.68,
+   "yaw_deg": 20.8,
+   "scale": 0.8248,
+   "height_m": 16.25,
+   "zone": "tree_belt"
+  },
+  {
+   "species": "Black_Oak",
+   "x": -97.91,
+   "y": -150.38,
+   "yaw_deg": 310.5,
+   "scale": 0.7299,
+   "height_m": 14.38,
+   "zone": "tree_belt"
+  },
+  {
+   "species": "Black_Oak",
+   "x": -18.21,
+   "y": -179.64,
+   "yaw_deg": 31.1,
+   "scale": 0.8912,
+   "height_m": 17.56,
+   "zone": "tree_belt"
+  },
+  {
+   "species": "Douglas_Fir",
+   "x": 251.69,
+   "y": 40.9,
+   "yaw_deg": 303.5,
+   "scale": 1.7098,
+   "height_m": 10.26,
+   "zone": "tree_belt"
+  },
+  {
+   "species": "Douglas_Fir",
+   "x": 191.88,
+   "y": 106.37,
+   "yaw_deg": 111.0,
+   "scale": 1.9631,
+   "height_m": 11.78,
+   "zone": "tree_belt"
+  },
+  {
+   "species": "Black_Oak",
+   "x": -271.91,
+   "y": -119.68,
+   "yaw_deg": 272.7,
+   "scale": 0.9821,
+   "height_m": 19.35,
+   "zone": "tree_belt"
+  },
+  {
+   "species": "Douglas_Fir",
+   "x": -280.75,
+   "y": -56.34,
+   "yaw_deg": 241.5,
+   "scale": 1.5806,
+   "height_m": 9.48,
+   "zone": "tree_belt"
+  },
+  {
+   "species": "Douglas_Fir",
+   "x": 219.35,
+   "y": 189.68,
+   "yaw_deg": 159.7,
+   "scale": 1.8373,
+   "height_m": 11.02,
+   "zone": "tree_belt"
+  },
+  {
+   "species": "Black_Oak",
+   "x": 191.91,
+   "y": -106.31,
+   "yaw_deg": 262.6,
+   "scale": 0.9163,
+   "height_m": 18.05,
+   "zone": "tree_belt"
+  },
+  {
+   "species": "Douglas_Fir",
+   "x": -134.72,
+   "y": -177.68,
+   "yaw_deg": 180.5,
+   "scale": 2.3641,
+   "height_m": 14.18,
+   "zone": "tree_belt"
+  },
+  {
+   "species": "Red_Maple",
+   "x": 42.96,
+   "y": 239.99,
+   "yaw_deg": 42.6,
+   "scale": 1.465,
+   "height_m": 15.82,
+   "zone": "tree_belt"
+  },
+  {
+   "species": "Red_Maple",
+   "x": 191.24,
+   "y": 117.15,
+   "yaw_deg": 87.7,
+   "scale": 1.2833,
+   "height_m": 13.86,
+   "zone": "tree_belt"
+  },
+  {
+   "species": "Douglas_Fir",
+   "x": -177.19,
+   "y": 168.67,
+   "yaw_deg": 196.6,
+   "scale": 1.4235,
+   "height_m": 8.54,
+   "zone": "tree_belt"
+  },
+  {
+   "species": "Black_Oak",
+   "x": 158.96,
+   "y": -78.29,
+   "yaw_deg": 57.2,
+   "scale": 0.6446,
+   "height_m": 12.7,
+   "zone": "tree_belt"
+  },
+  {
+   "species": "Red_Maple",
+   "x": -148.51,
+   "y": -249.65,
+   "yaw_deg": 263.4,
+   "scale": 1.2329,
+   "height_m": 13.32,
+   "zone": "tree_belt"
+  },
+  {
+   "species": "Red_Maple",
+   "x": 224.26,
+   "y": -172.42,
+   "yaw_deg": 236.5,
+   "scale": 0.8776,
+   "height_m": 9.48,
+   "zone": "tree_belt"
+  },
+  {
+   "species": "Red_Maple",
+   "x": -132.67,
+   "y": -216.98,
+   "yaw_deg": 185.9,
+   "scale": 0.8705,
+   "height_m": 9.4,
+   "zone": "tree_belt"
+  },
+  {
+   "species": "Black_Oak",
+   "x": 117.24,
+   "y": -187.75,
+   "yaw_deg": 136.8,
+   "scale": 0.7973,
+   "height_m": 15.71,
+   "zone": "tree_belt"
+  },
+  {
+   "species": "Black_Oak",
+   "x": -67.73,
+   "y": -209.28,
+   "yaw_deg": 234.0,
+   "scale": 0.9087,
+   "height_m": 17.9,
+   "zone": "tree_belt"
+  },
+  {
+   "species": "Black_Oak",
+   "x": -94.47,
+   "y": 168.14,
+   "yaw_deg": 39.6,
+   "scale": 0.8306,
+   "height_m": 16.36,
+   "zone": "tree_belt"
+  },
+  {
+   "species": "Black_Oak",
+   "x": -107.43,
+   "y": -181.8,
+   "yaw_deg": 247.9,
+   "scale": 0.7035,
+   "height_m": 13.86,
+   "zone": "tree_belt"
+  },
+  {
+   "species": "Red_Maple",
+   "x": 19.62,
+   "y": 287.57,
+   "yaw_deg": 153.6,
+   "scale": 1.1185,
+   "height_m": 12.08,
+   "zone": "tree_belt"
+  },
+  {
+   "species": "Douglas_Fir",
+   "x": 180.04,
+   "y": -91.22,
+   "yaw_deg": 138.8,
+   "scale": 1.6573,
+   "height_m": 9.94,
+   "zone": "tree_belt"
+  },
+  {
+   "species": "Red_Maple",
+   "x": 211.68,
+   "y": 146.12,
+   "yaw_deg": 16.4,
+   "scale": 0.8806,
+   "height_m": 9.51,
+   "zone": "tree_belt"
+  },
+  {
+   "species": "Black_Oak",
+   "x": 140.89,
+   "y": 247.04,
+   "yaw_deg": 219.3,
+   "scale": 0.7431,
+   "height_m": 14.64,
+   "zone": "tree_belt"
+  },
+  {
+   "species": "Red_Maple",
+   "x": 168.88,
+   "y": -156.47,
+   "yaw_deg": 258.8,
+   "scale": 0.8361,
+   "height_m": 9.03,
+   "zone": "tree_belt"
+  },
+  {
+   "species": "Red_Oak",
+   "x": -283.53,
+   "y": 25.44,
+   "yaw_deg": 260.7,
+   "scale": 0.8859,
+   "height_m": 18.87,
+   "zone": "tree_belt"
+  },
+  {
+   "species": "Red_Maple",
+   "x": -244.6,
+   "y": 10.56,
+   "yaw_deg": 92.3,
+   "scale": 1.0668,
+   "height_m": 11.52,
+   "zone": "tree_belt"
+  },
+  {
+   "species": "Black_Oak",
+   "x": 285.4,
+   "y": 66.16,
+   "yaw_deg": 60.3,
+   "scale": 0.6906,
+   "height_m": 13.61,
+   "zone": "tree_belt"
+  },
+  {
+   "species": "Red_Maple",
+   "x": 83.43,
+   "y": 168.79,
+   "yaw_deg": 83.3,
+   "scale": 1.1771,
+   "height_m": 12.71,
+   "zone": "tree_belt"
+  },
+  {
+   "species": "Red_Maple",
+   "x": -111.24,
+   "y": 207.04,
+   "yaw_deg": 67.4,
+   "scale": 0.8417,
+   "height_m": 9.09,
+   "zone": "tree_belt"
+  },
+  {
+   "species": "Red_Oak",
+   "x": -205.14,
+   "y": -70.98,
+   "yaw_deg": 11.0,
+   "scale": 0.7943,
+   "height_m": 16.92,
+   "zone": "tree_belt"
+  },
+  {
+   "species": "Red_Maple",
+   "x": 61.62,
+   "y": 211.96,
+   "yaw_deg": 324.4,
+   "scale": 1.1811,
+   "height_m": 12.76,
+   "zone": "tree_belt"
+  },
+  {
+   "species": "Red_Maple",
+   "x": -188.98,
+   "y": 182.27,
+   "yaw_deg": 30.5,
+   "scale": 1.3168,
+   "height_m": 14.22,
+   "zone": "tree_belt"
+  },
+  {
+   "species": "Red_Maple",
+   "x": -284.55,
+   "y": -12.75,
+   "yaw_deg": 190.9,
+   "scale": 0.9019,
+   "height_m": 9.74,
+   "zone": "tree_belt"
+  },
+  {
+   "species": "Douglas_Fir",
+   "x": -157.43,
+   "y": 111.97,
+   "yaw_deg": 24.5,
+   "scale": 1.4505,
+   "height_m": 8.7,
+   "zone": "tree_belt"
+  },
+  {
+   "species": "Black_Oak",
+   "x": -255.85,
+   "y": -100.39,
+   "yaw_deg": 120.5,
+   "scale": 0.763,
+   "height_m": 15.03,
+   "zone": "tree_belt"
+  },
+  {
+   "species": "Douglas_Fir",
+   "x": -171.58,
+   "y": -234.65,
+   "yaw_deg": 157.7,
+   "scale": 1.5131,
+   "height_m": 9.08,
+   "zone": "tree_belt"
+  },
+  {
+   "species": "Red_Maple",
+   "x": -140.02,
+   "y": -224.55,
+   "yaw_deg": 153.1,
+   "scale": 1.0259,
+   "height_m": 11.08,
+   "zone": "tree_belt"
+  },
+  {
+   "species": "Red_Oak",
+   "x": 6.2,
+   "y": 235.49,
+   "yaw_deg": 112.0,
+   "scale": 0.6827,
+   "height_m": 14.54,
+   "zone": "tree_belt"
+  },
+  {
+   "species": "Red_Maple",
+   "x": 95.49,
+   "y": 165.19,
+   "yaw_deg": 51.2,
+   "scale": 1.1753,
+   "height_m": 12.69,
+   "zone": "tree_belt"
+  },
+  {
+   "species": "Red_Maple",
+   "x": -206.85,
+   "y": -56.1,
+   "yaw_deg": 358.0,
+   "scale": 1.2575,
+   "height_m": 13.58,
+   "zone": "tree_belt"
+  },
+  {
+   "species": "Red_Maple",
+   "x": 270.15,
+   "y": 68.95,
+   "yaw_deg": 4.2,
+   "scale": 1.3337,
+   "height_m": 14.4,
+   "zone": "tree_belt"
+  },
+  {
+   "species": "Black_Oak",
+   "x": -177.12,
+   "y": 160.56,
+   "yaw_deg": 17.0,
+   "scale": 0.818,
+   "height_m": 16.11,
+   "zone": "tree_belt"
+  },
+  {
+   "species": "Black_Oak",
+   "x": 249.76,
+   "y": 105.21,
+   "yaw_deg": 311.5,
+   "scale": 0.9356,
+   "height_m": 18.43,
+   "zone": "tree_belt"
+  },
+  {
+   "species": "Red_Oak",
+   "x": 190.2,
+   "y": 71.75,
+   "yaw_deg": 77.7,
+   "scale": 0.7282,
+   "height_m": 15.51,
+   "zone": "tree_belt"
+  },
+  {
+   "species": "Red_Maple",
+   "x": -140.13,
+   "y": -204.47,
+   "yaw_deg": 83.3,
+   "scale": 1.0928,
+   "height_m": 11.8,
+   "zone": "tree_belt"
+  },
+  {
+   "species": "Red_Maple",
+   "x": -35.04,
+   "y": 222.03,
+   "yaw_deg": 116.7,
+   "scale": 1.4782,
+   "height_m": 15.96,
+   "zone": "tree_belt"
+  },
+  {
+   "species": "Douglas_Fir",
+   "x": 241.51,
+   "y": 147.69,
+   "yaw_deg": 15.2,
+   "scale": 2.2451,
+   "height_m": 13.47,
+   "zone": "tree_belt"
+  },
+  {
+   "species": "Red_Oak",
+   "x": -83.78,
+   "y": 159.89,
+   "yaw_deg": 274.4,
+   "scale": 0.8915,
+   "height_m": 18.99,
+   "zone": "tree_belt"
+  },
+  {
+   "species": "Black_Oak",
+   "x": -199.74,
+   "y": 204.4,
+   "yaw_deg": 259.0,
+   "scale": 0.6881,
+   "height_m": 13.55,
+   "zone": "tree_belt"
+  },
+  {
+   "species": "Douglas_Fir",
+   "x": 83.05,
+   "y": -156.42,
+   "yaw_deg": 315.8,
+   "scale": 1.6495,
+   "height_m": 9.9,
+   "zone": "tree_belt"
+  },
+  {
+   "species": "Black_Oak",
+   "x": -73.98,
+   "y": -191.07,
+   "yaw_deg": 79.0,
+   "scale": 0.6991,
+   "height_m": 13.77,
+   "zone": "tree_belt"
+  },
+  {
+   "species": "Red_Maple",
+   "x": -145.64,
+   "y": 104.38,
+   "yaw_deg": 91.2,
+   "scale": 1.3381,
+   "height_m": 14.45,
+   "zone": "tree_belt"
+  },
+  {
+   "species": "Red_Maple",
+   "x": -214.85,
+   "y": -130.51,
+   "yaw_deg": 327.4,
+   "scale": 0.8415,
+   "height_m": 9.09,
+   "zone": "tree_belt"
+  },
+  {
+   "species": "Douglas_Fir",
+   "x": 9.67,
+   "y": 257.18,
+   "yaw_deg": 36.2,
+   "scale": 1.3625,
+   "height_m": 8.18,
+   "zone": "tree_belt"
+  },
+  {
+   "species": "Black_Oak",
+   "x": 120.87,
+   "y": 221.82,
+   "yaw_deg": 359.8,
+   "scale": 0.9157,
+   "height_m": 18.04,
+   "zone": "tree_belt"
+  },
+  {
+   "species": "Douglas_Fir",
+   "x": 134.37,
+   "y": -191.1,
+   "yaw_deg": 103.8,
+   "scale": 2.2173,
+   "height_m": 13.3,
+   "zone": "tree_belt"
+  },
+  {
+   "species": "Red_Oak",
+   "x": 242.9,
+   "y": 59.18,
+   "yaw_deg": 32.6,
+   "scale": 0.6135,
+   "height_m": 13.07,
+   "zone": "tree_belt"
+  },
+  {
+   "species": "Douglas_Fir",
+   "x": 255.08,
+   "y": 85.28,
+   "yaw_deg": 199.9,
+   "scale": 1.6915,
+   "height_m": 10.15,
+   "zone": "tree_belt"
+  },
+  {
+   "species": "Red_Oak",
+   "x": -198.94,
+   "y": -217.39,
+   "yaw_deg": 58.1,
+   "scale": 0.8716,
+   "height_m": 18.56,
+   "zone": "tree_belt"
+  },
+  {
+   "species": "Red_Oak",
+   "x": -78.4,
+   "y": 255.11,
+   "yaw_deg": 152.2,
+   "scale": 0.8943,
+   "height_m": 19.05,
+   "zone": "tree_belt"
+  },
+  {
+   "species": "Black_Oak",
+   "x": 187.95,
+   "y": 63.97,
+   "yaw_deg": 168.2,
+   "scale": 0.8176,
+   "height_m": 16.11,
+   "zone": "tree_belt"
+  },
+  {
+   "species": "Red_Maple",
+   "x": -120.1,
+   "y": -130.71,
+   "yaw_deg": 140.3,
+   "scale": 0.9347,
+   "height_m": 10.09,
+   "zone": "tree_belt"
+  },
+  {
+   "species": "Red_Oak",
+   "x": -281.57,
+   "y": -63.31,
+   "yaw_deg": 158.8,
+   "scale": 0.6335,
+   "height_m": 13.49,
+   "zone": "tree_belt"
+  },
+  {
+   "species": "Red_Maple",
+   "x": 261.8,
+   "y": -113.25,
+   "yaw_deg": 174.3,
+   "scale": 0.8787,
+   "height_m": 9.49,
+   "zone": "tree_belt"
+  },
+  {
+   "species": "Douglas_Fir",
+   "x": -115.64,
+   "y": -303.83,
+   "yaw_deg": 17.4,
+   "scale": 2.4066,
+   "height_m": 14.44,
+   "zone": "far_belt"
+  },
+  {
+   "species": "Red_Maple",
+   "x": 170.72,
+   "y": -303.79,
+   "yaw_deg": 153.4,
+   "scale": 0.9623,
+   "height_m": 10.39,
+   "zone": "far_belt"
+  },
+  {
+   "species": "Red_Oak",
+   "x": -179.71,
+   "y": 268.46,
+   "yaw_deg": 322.0,
+   "scale": 0.792,
+   "height_m": 16.87,
+   "zone": "far_belt"
+  },
+  {
+   "species": "Black_Oak",
+   "x": 57.04,
+   "y": -374.03,
+   "yaw_deg": 132.4,
+   "scale": 0.7393,
+   "height_m": 14.56,
+   "zone": "far_belt"
+  },
+  {
+   "species": "Black_Oak",
+   "x": -311.99,
+   "y": -285.57,
+   "yaw_deg": 256.6,
+   "scale": 0.6873,
+   "height_m": 13.54,
+   "zone": "far_belt"
+  },
+  {
+   "species": "Douglas_Fir",
+   "x": 392.8,
+   "y": 88.32,
+   "yaw_deg": 267.1,
+   "scale": 2.1527,
+   "height_m": 12.92,
+   "zone": "far_belt"
+  },
+  {
+   "species": "Douglas_Fir",
+   "x": 99.12,
+   "y": 351.84,
+   "yaw_deg": 285.2,
+   "scale": 1.9433,
+   "height_m": 11.66,
+   "zone": "far_belt"
+  },
+  {
+   "species": "Red_Maple",
+   "x": -330.2,
+   "y": -283.13,
+   "yaw_deg": 329.7,
+   "scale": 1.2776,
+   "height_m": 13.8,
+   "zone": "far_belt"
+  },
+  {
+   "species": "Douglas_Fir",
+   "x": -4.45,
+   "y": -349.76,
+   "yaw_deg": 265.3,
+   "scale": 2.2789,
+   "height_m": 13.67,
+   "zone": "far_belt"
+  },
+  {
+   "species": "Red_Oak",
+   "x": -109.74,
+   "y": -401.63,
+   "yaw_deg": 323.2,
+   "scale": 0.8092,
+   "height_m": 17.24,
+   "zone": "far_belt"
+  },
+  {
+   "species": "Red_Maple",
+   "x": -403.37,
+   "y": 2.08,
+   "yaw_deg": 30.5,
+   "scale": 1.0288,
+   "height_m": 11.11,
+   "zone": "far_belt"
+  },
+  {
+   "species": "Black_Oak",
+   "x": -321.95,
+   "y": 9.82,
+   "yaw_deg": 84.2,
+   "scale": 0.7485,
+   "height_m": 14.75,
+   "zone": "far_belt"
+  },
+  {
+   "species": "Black_Oak",
+   "x": 207.07,
+   "y": 309.47,
+   "yaw_deg": 115.2,
+   "scale": 0.8827,
+   "height_m": 17.39,
+   "zone": "far_belt"
+  },
+  {
+   "species": "Douglas_Fir",
+   "x": -304.73,
+   "y": -210.03,
+   "yaw_deg": 294.9,
+   "scale": 1.9679,
+   "height_m": 11.81,
+   "zone": "far_belt"
+  },
+  {
+   "species": "Red_Maple",
+   "x": -352.46,
+   "y": -262.53,
+   "yaw_deg": 50.9,
+   "scale": 1.0241,
+   "height_m": 11.06,
+   "zone": "far_belt"
+  },
+  {
+   "species": "Black_Oak",
+   "x": -393.86,
+   "y": -146.77,
+   "yaw_deg": 8.0,
+   "scale": 0.8994,
+   "height_m": 17.72,
+   "zone": "far_belt"
+  },
+  {
+   "species": "Douglas_Fir",
+   "x": 309.07,
+   "y": 194.22,
+   "yaw_deg": 337.2,
+   "scale": 2.3105,
+   "height_m": 13.86,
+   "zone": "far_belt"
+  },
+  {
+   "species": "Red_Maple",
+   "x": 351.51,
+   "y": 220.79,
+   "yaw_deg": 286.6,
+   "scale": 1.1536,
+   "height_m": 12.46,
+   "zone": "far_belt"
+  },
+  {
+   "species": "Red_Maple",
+   "x": -165.17,
+   "y": -312.22,
+   "yaw_deg": 66.9,
+   "scale": 1.1041,
+   "height_m": 11.92,
+   "zone": "far_belt"
+  },
+  {
+   "species": "Red_Maple",
+   "x": -346.56,
+   "y": 159.87,
+   "yaw_deg": 170.3,
+   "scale": 1.387,
+   "height_m": 14.98,
+   "zone": "far_belt"
+  },
+  {
+   "species": "Black_Oak",
+   "x": -373.41,
+   "y": 176.82,
+   "yaw_deg": 266.0,
+   "scale": 0.764,
+   "height_m": 15.05,
+   "zone": "far_belt"
+  },
+  {
+   "species": "Douglas_Fir",
+   "x": 342.27,
+   "y": -9.15,
+   "yaw_deg": 25.0,
+   "scale": 2.3238,
+   "height_m": 13.94,
+   "zone": "far_belt"
+  },
+  {
+   "species": "Douglas_Fir",
+   "x": -340.11,
+   "y": 263.41,
+   "yaw_deg": 72.1,
+   "scale": 1.9933,
+   "height_m": 11.96,
+   "zone": "far_belt"
+  },
+  {
+   "species": "Douglas_Fir",
+   "x": -380.05,
+   "y": -45.63,
+   "yaw_deg": 355.0,
+   "scale": 1.96,
+   "height_m": 11.76,
+   "zone": "far_belt"
+  },
+  {
+   "species": "Red_Maple",
+   "x": -301.27,
+   "y": 289.33,
+   "yaw_deg": 284.6,
+   "scale": 1.4335,
+   "height_m": 15.48,
+   "zone": "far_belt"
+  },
+  {
+   "species": "Black_Oak",
+   "x": 84.06,
+   "y": 321.12,
+   "yaw_deg": 16.1,
+   "scale": 0.892,
+   "height_m": 17.57,
+   "zone": "far_belt"
+  },
+  {
+   "species": "Black_Oak",
+   "x": 186.86,
+   "y": 287.03,
+   "yaw_deg": 21.0,
+   "scale": 0.6571,
+   "height_m": 12.94,
+   "zone": "far_belt"
+  },
+  {
+   "species": "Black_Oak",
+   "x": -394.61,
+   "y": -117.29,
+   "yaw_deg": 319.7,
+   "scale": 0.7593,
+   "height_m": 14.96,
+   "zone": "far_belt"
+  },
+  {
+   "species": "Red_Oak",
+   "x": 123.53,
+   "y": 365.75,
+   "yaw_deg": 86.3,
+   "scale": 0.6121,
+   "height_m": 13.04,
+   "zone": "far_belt"
+  },
+  {
+   "species": "Red_Maple",
+   "x": 113.27,
+   "y": -336.97,
+   "yaw_deg": 308.3,
+   "scale": 1.2705,
+   "height_m": 13.72,
+   "zone": "far_belt"
+  },
+  {
+   "species": "Red_Maple",
+   "x": 67.98,
+   "y": 370.43,
+   "yaw_deg": 304.7,
+   "scale": 1.1507,
+   "height_m": 12.43,
+   "zone": "far_belt"
+  },
+  {
+   "species": "Black_Oak",
+   "x": 189.77,
+   "y": 316.65,
+   "yaw_deg": 86.1,
+   "scale": 0.9286,
+   "height_m": 18.29,
+   "zone": "far_belt"
+  },
+  {
+   "species": "Douglas_Fir",
+   "x": -332.81,
+   "y": 122.21,
+   "yaw_deg": 0.7,
+   "scale": 1.6046,
+   "height_m": 9.63,
+   "zone": "far_belt"
+  },
+  {
+   "species": "Black_Oak",
+   "x": 311.04,
+   "y": -118.78,
+   "yaw_deg": 330.6,
+   "scale": 0.9144,
+   "height_m": 18.01,
+   "zone": "far_belt"
+  },
+  {
+   "species": "Douglas_Fir",
+   "x": -60.37,
+   "y": -332.64,
+   "yaw_deg": 128.2,
+   "scale": 2.3995,
+   "height_m": 14.4,
+   "zone": "far_belt"
+  },
+  {
+   "species": "Black_Oak",
+   "x": -243.76,
+   "y": 241.69,
+   "yaw_deg": 340.1,
+   "scale": 0.7879,
+   "height_m": 15.52,
+   "zone": "far_belt"
+  },
+  {
+   "species": "Red_Maple",
+   "x": -132.74,
+   "y": 293.12,
+   "yaw_deg": 95.0,
+   "scale": 1.3607,
+   "height_m": 14.7,
+   "zone": "far_belt"
+  },
+  {
+   "species": "Red_Oak",
+   "x": 290.24,
+   "y": -312.09,
+   "yaw_deg": 40.6,
+   "scale": 0.8916,
+   "height_m": 18.99,
+   "zone": "far_belt"
+  },
+  {
+   "species": "Douglas_Fir",
+   "x": -279.67,
+   "y": -325.56,
+   "yaw_deg": 74.3,
+   "scale": 1.5615,
+   "height_m": 9.37,
+   "zone": "far_belt"
+  },
+  {
+   "species": "Douglas_Fir",
+   "x": 252.87,
+   "y": -211.0,
+   "yaw_deg": 95.3,
+   "scale": 1.8525,
+   "height_m": 11.11,
+   "zone": "far_belt"
+  },
+  {
+   "species": "Black_Oak",
+   "x": 413.2,
+   "y": 58.54,
+   "yaw_deg": 133.4,
+   "scale": 0.834,
+   "height_m": 16.43,
+   "zone": "far_belt"
+  },
+  {
+   "species": "Red_Oak",
+   "x": -401.13,
+   "y": -29.31,
+   "yaw_deg": 255.8,
+   "scale": 0.65,
+   "height_m": 13.85,
+   "zone": "far_belt"
+  },
+  {
+   "species": "Red_Oak",
+   "x": 202.23,
+   "y": -368.18,
+   "yaw_deg": 17.3,
+   "scale": 0.7882,
+   "height_m": 16.79,
+   "zone": "far_belt"
+  },
+  {
+   "species": "Douglas_Fir",
+   "x": -331.95,
+   "y": 56.79,
+   "yaw_deg": 242.4,
+   "scale": 1.6962,
+   "height_m": 10.18,
+   "zone": "far_belt"
+  },
+  {
+   "species": "Red_Maple",
+   "x": -93.49,
+   "y": -351.09,
+   "yaw_deg": 36.6,
+   "scale": 1.2286,
+   "height_m": 13.27,
+   "zone": "far_belt"
+  },
+  {
+   "species": "Black_Oak",
+   "x": 356.64,
+   "y": -29.82,
+   "yaw_deg": 37.4,
+   "scale": 0.7281,
+   "height_m": 14.34,
+   "zone": "far_belt"
+  },
+  {
+   "species": "Black_Oak",
+   "x": -216.57,
+   "y": 261.14,
+   "yaw_deg": 169.5,
+   "scale": 0.8195,
+   "height_m": 16.14,
+   "zone": "far_belt"
+  },
+  {
+   "species": "Black_Oak",
+   "x": 257.0,
+   "y": 299.59,
+   "yaw_deg": 118.5,
+   "scale": 0.9594,
+   "height_m": 18.9,
+   "zone": "far_belt"
+  },
+  {
+   "species": "Black_Oak",
+   "x": -247.85,
+   "y": 334.16,
+   "yaw_deg": 180.8,
+   "scale": 0.8767,
+   "height_m": 17.27,
+   "zone": "far_belt"
+  },
+  {
+   "species": "Black_Oak",
+   "x": -77.3,
+   "y": -408.51,
+   "yaw_deg": 165.2,
+   "scale": 0.8937,
+   "height_m": 17.61,
+   "zone": "far_belt"
+  },
+  {
+   "species": "Douglas_Fir",
+   "x": 279.0,
+   "y": 236.48,
+   "yaw_deg": 48.9,
+   "scale": 2.3833,
+   "height_m": 14.3,
+   "zone": "far_belt"
+  },
+  {
+   "species": "Red_Maple",
+   "x": -282.48,
+   "y": -199.77,
+   "yaw_deg": 227.0,
+   "scale": 0.978,
+   "height_m": 10.56,
+   "zone": "far_belt"
+  },
+  {
+   "species": "Red_Oak",
+   "x": -347.24,
+   "y": 247.22,
+   "yaw_deg": 314.9,
+   "scale": 0.7609,
+   "height_m": 16.21,
+   "zone": "far_belt"
+  },
+  {
+   "species": "Red_Maple",
+   "x": -31.08,
+   "y": -385.63,
+   "yaw_deg": 97.7,
+   "scale": 1.1201,
+   "height_m": 12.1,
+   "zone": "far_belt"
+  },
+  {
+   "species": "Red_Maple",
+   "x": -86.29,
+   "y": 349.58,
+   "yaw_deg": 302.5,
+   "scale": 0.9891,
+   "height_m": 10.68,
+   "zone": "far_belt"
+  },
+  {
+   "species": "Douglas_Fir",
+   "x": -331.61,
+   "y": -201.89,
+   "yaw_deg": 177.0,
+   "scale": 1.3606,
+   "height_m": 8.16,
+   "zone": "far_belt"
+  },
+  {
+   "species": "Red_Oak",
+   "x": 45.33,
+   "y": -363.33,
+   "yaw_deg": 235.9,
+   "scale": 0.9126,
+   "height_m": 19.44,
+   "zone": "far_belt"
+  },
+  {
+   "species": "Black_Oak",
+   "x": 228.4,
+   "y": 231.22,
+   "yaw_deg": 100.4,
+   "scale": 0.6681,
+   "height_m": 13.16,
+   "zone": "far_belt"
+  },
+  {
+   "species": "Red_Maple",
+   "x": 48.16,
+   "y": 376.63,
+   "yaw_deg": 353.0,
+   "scale": 1.3207,
+   "height_m": 14.26,
+   "zone": "far_belt"
+  },
+  {
+   "species": "Black_Oak",
+   "x": -141.21,
+   "y": -379.0,
+   "yaw_deg": 101.1,
+   "scale": 0.9121,
+   "height_m": 17.97,
+   "zone": "far_belt"
+  },
+  {
+   "species": "Red_Maple",
+   "x": -285.45,
+   "y": -302.96,
+   "yaw_deg": 142.3,
+   "scale": 1.449,
+   "height_m": 15.65,
+   "zone": "far_belt"
+  },
+  {
+   "species": "Red_Maple",
+   "x": -252.21,
+   "y": 232.65,
+   "yaw_deg": 80.7,
+   "scale": 1.1532,
+   "height_m": 12.45,
+   "zone": "far_belt"
+  },
+  {
+   "species": "Red_Oak",
+   "x": 157.13,
+   "y": -385.38,
+   "yaw_deg": 337.0,
+   "scale": 0.7999,
+   "height_m": 17.04,
+   "zone": "far_belt"
+  },
+  {
+   "species": "Red_Oak",
+   "x": 385.9,
+   "y": -111.32,
+   "yaw_deg": 286.6,
+   "scale": 0.8755,
+   "height_m": 18.65,
+   "zone": "far_belt"
+  },
+  {
+   "species": "Douglas_Fir",
+   "x": -256.08,
+   "y": 259.81,
+   "yaw_deg": 43.4,
+   "scale": 1.7517,
+   "height_m": 10.51,
+   "zone": "far_belt"
+  },
+  {
+   "species": "Red_Maple",
+   "x": -127.36,
+   "y": 325.69,
+   "yaw_deg": 338.3,
+   "scale": 0.9392,
+   "height_m": 10.14,
+   "zone": "far_belt"
+  },
+  {
+   "species": "Douglas_Fir",
+   "x": 355.57,
+   "y": 67.63,
+   "yaw_deg": 134.0,
+   "scale": 2.0045,
+   "height_m": 12.03,
+   "zone": "far_belt"
+  },
+  {
+   "species": "Red_Maple",
+   "x": 148.92,
+   "y": -363.65,
+   "yaw_deg": 321.4,
+   "scale": 1.4499,
+   "height_m": 15.66,
+   "zone": "far_belt"
+  },
+  {
+   "species": "Black_Oak",
+   "x": 425.61,
+   "y": -44.25,
+   "yaw_deg": 314.0,
+   "scale": 0.9724,
+   "height_m": 19.16,
+   "zone": "far_belt"
+  },
+  {
+   "species": "Red_Oak",
+   "x": 140.93,
+   "y": 405.39,
+   "yaw_deg": 161.6,
+   "scale": 0.6729,
+   "height_m": 14.33,
+   "zone": "far_belt"
+  },
+  {
+   "species": "Red_Maple",
+   "x": -423.23,
+   "y": 15.54,
+   "yaw_deg": 19.2,
+   "scale": 1.3149,
+   "height_m": 14.2,
+   "zone": "far_belt"
+  },
+  {
+   "species": "Red_Maple",
+   "x": -409.63,
+   "y": -6.94,
+   "yaw_deg": 199.8,
+   "scale": 1.4445,
+   "height_m": 15.6,
+   "zone": "far_belt"
+  },
+  {
+   "species": "Black_Oak",
+   "x": -108.27,
+   "y": 414.21,
+   "yaw_deg": 198.9,
+   "scale": 0.8766,
+   "height_m": 17.27,
+   "zone": "far_belt"
+  },
+  {
+   "species": "Red_Maple",
+   "x": 415.93,
+   "y": 24.14,
+   "yaw_deg": 327.8,
+   "scale": 1.097,
+   "height_m": 11.85,
+   "zone": "far_belt"
+  },
+  {
+   "species": "Black_Oak",
+   "x": 363.16,
+   "y": 95.83,
+   "yaw_deg": 151.0,
+   "scale": 0.9424,
+   "height_m": 18.57,
+   "zone": "far_belt"
+  },
+  {
+   "species": "Black_Oak",
+   "x": 401.59,
+   "y": 39.74,
+   "yaw_deg": 136.4,
+   "scale": 0.618,
+   "height_m": 12.17,
+   "zone": "far_belt"
+  },
+  {
+   "species": "Black_Oak",
+   "x": -259.96,
+   "y": 342.72,
+   "yaw_deg": 256.2,
+   "scale": 0.6899,
+   "height_m": 13.59,
+   "zone": "far_belt"
+  },
+  {
+   "species": "Douglas_Fir",
+   "x": -361.98,
+   "y": -195.72,
+   "yaw_deg": 40.0,
+   "scale": 2.2356,
+   "height_m": 13.41,
+   "zone": "far_belt"
+  },
+  {
+   "species": "Black_Oak",
+   "x": 213.43,
+   "y": -325.32,
+   "yaw_deg": 183.1,
+   "scale": 0.7045,
+   "height_m": 13.88,
+   "zone": "far_belt"
+  },
+  {
+   "species": "Douglas_Fir",
+   "x": -292.7,
+   "y": -284.48,
+   "yaw_deg": 57.3,
+   "scale": 1.7584,
+   "height_m": 10.55,
+   "zone": "far_belt"
+  },
+  {
+   "species": "Red_Maple",
+   "x": -167.25,
+   "y": 350.51,
+   "yaw_deg": 112.8,
+   "scale": 0.8947,
+   "height_m": 9.66,
+   "zone": "far_belt"
+  },
+  {
+   "species": "Red_Maple",
+   "x": 200.5,
+   "y": -262.69,
+   "yaw_deg": 15.2,
+   "scale": 1.1154,
+   "height_m": 12.05,
+   "zone": "far_belt"
+  },
+  {
+   "species": "Red_Maple",
+   "x": -103.8,
+   "y": -322.06,
+   "yaw_deg": 118.7,
+   "scale": 1.1483,
+   "height_m": 12.4,
+   "zone": "far_belt"
+  },
+  {
+   "species": "Red_Oak",
+   "x": 180.47,
+   "y": -360.86,
+   "yaw_deg": 6.3,
+   "scale": 0.6711,
+   "height_m": 14.29,
+   "zone": "far_belt"
+  },
+  {
+   "species": "Black_Oak",
+   "x": -46.84,
+   "y": 332.76,
+   "yaw_deg": 128.8,
+   "scale": 0.6563,
+   "height_m": 12.93,
+   "zone": "far_belt"
+  },
+  {
+   "species": "Red_Maple",
+   "x": -294.44,
+   "y": -178.72,
+   "yaw_deg": 170.2,
+   "scale": 1.1699,
+   "height_m": 12.63,
+   "zone": "far_belt"
+  },
+  {
+   "species": "Black_Oak",
+   "x": 64.25,
+   "y": 322.77,
+   "yaw_deg": 210.2,
+   "scale": 0.6881,
+   "height_m": 13.56,
+   "zone": "far_belt"
+  },
+  {
+   "species": "Douglas_Fir",
+   "x": -389.75,
+   "y": 24.44,
+   "yaw_deg": 194.1,
+   "scale": 2.3766,
+   "height_m": 14.26,
+   "zone": "far_belt"
+  },
+  {
+   "species": "Black_Oak",
+   "x": -4.88,
+   "y": -439.38,
+   "yaw_deg": 282.4,
+   "scale": 0.8366,
+   "height_m": 16.48,
+   "zone": "far_belt"
+  },
+  {
+   "species": "Red_Oak",
+   "x": 355.37,
+   "y": 129.86,
+   "yaw_deg": 128.3,
+   "scale": 0.5951,
+   "height_m": 12.68,
+   "zone": "far_belt"
+  },
+  {
+   "species": "Black_Oak",
+   "x": -303.39,
+   "y": 153.95,
+   "yaw_deg": 35.9,
+   "scale": 0.6582,
+   "height_m": 12.97,
+   "zone": "far_belt"
+  },
+  {
+   "species": "Red_Oak",
+   "x": -298.9,
+   "y": -229.48,
+   "yaw_deg": 158.7,
+   "scale": 0.6647,
+   "height_m": 14.16,
+   "zone": "far_belt"
+  },
+  {
+   "species": "Douglas_Fir",
+   "x": 233.76,
+   "y": -248.65,
+   "yaw_deg": 241.7,
+   "scale": 1.3609,
+   "height_m": 8.17,
+   "zone": "far_belt"
+  },
+  {
+   "species": "Douglas_Fir",
+   "x": 389.54,
+   "y": 25.28,
+   "yaw_deg": 161.8,
+   "scale": 1.9567,
+   "height_m": 11.74,
+   "zone": "far_belt"
+  },
+  {
+   "species": "Red_Oak",
+   "x": 401.91,
+   "y": -91.02,
+   "yaw_deg": 37.4,
+   "scale": 0.7953,
+   "height_m": 16.94,
+   "zone": "far_belt"
+  },
+  {
+   "species": "Black_Oak",
+   "x": -115.17,
+   "y": 342.15,
+   "yaw_deg": 16.2,
+   "scale": 0.9038,
+   "height_m": 17.8,
+   "zone": "far_belt"
+  },
+  {
+   "species": "Douglas_Fir",
+   "x": -258.13,
+   "y": -266.6,
+   "yaw_deg": 201.3,
+   "scale": 2.3571,
+   "height_m": 14.14,
+   "zone": "far_belt"
+  },
+  {
+   "species": "Black_Oak",
+   "x": 345.39,
+   "y": -42.67,
+   "yaw_deg": 211.7,
+   "scale": 0.7068,
+   "height_m": 13.92,
+   "zone": "far_belt"
+  },
+  {
+   "species": "Black_Oak",
+   "x": 138.02,
+   "y": -358.97,
+   "yaw_deg": 357.9,
+   "scale": 0.6254,
+   "height_m": 12.32,
+   "zone": "far_belt"
+  },
+  {
+   "species": "Red_Maple",
+   "x": -110.39,
+   "y": 386.3,
+   "yaw_deg": 128.2,
+   "scale": 0.9374,
+   "height_m": 10.12,
+   "zone": "far_belt"
+  },
+  {
+   "species": "Douglas_Fir",
+   "x": -385.69,
+   "y": 166.24,
+   "yaw_deg": 116.9,
+   "scale": 1.4157,
+   "height_m": 8.49,
+   "zone": "far_belt"
+  },
+  {
+   "species": "Red_Maple",
+   "x": -243.01,
+   "y": -211.15,
+   "yaw_deg": 274.7,
+   "scale": 1.3827,
+   "height_m": 14.93,
+   "zone": "far_belt"
+  },
+  {
+   "species": "Red_Maple",
+   "x": 320.51,
+   "y": -301.23,
+   "yaw_deg": 199.3,
+   "scale": 1.1498,
+   "height_m": 12.42,
+   "zone": "far_belt"
+  },
+  {
+   "species": "Red_Oak",
+   "x": 427.96,
+   "y": -88.28,
+   "yaw_deg": 135.9,
+   "scale": 0.7444,
+   "height_m": 15.86,
+   "zone": "far_belt"
+  },
+  {
+   "species": "Red_Maple",
+   "x": 377.38,
+   "y": -156.42,
+   "yaw_deg": 18.1,
+   "scale": 0.9721,
+   "height_m": 10.5,
+   "zone": "far_belt"
+  },
+  {
+   "species": "Black_Oak",
+   "x": 324.2,
+   "y": -205.43,
+   "yaw_deg": 279.9,
+   "scale": 0.8398,
+   "height_m": 16.54,
+   "zone": "far_belt"
+  },
+  {
+   "species": "Red_Maple",
+   "x": -172.24,
+   "y": 369.57,
+   "yaw_deg": 90.7,
+   "scale": 1.1879,
+   "height_m": 12.83,
+   "zone": "far_belt"
+  },
+  {
+   "species": "Black_Oak",
+   "x": 293.93,
+   "y": 273.86,
+   "yaw_deg": 215.4,
+   "scale": 0.681,
+   "height_m": 13.42,
+   "zone": "far_belt"
+  },
+  {
+   "species": "Red_Maple",
+   "x": 2.66,
+   "y": 404.71,
+   "yaw_deg": 34.7,
+   "scale": 0.8991,
+   "height_m": 9.71,
+   "zone": "far_belt"
+  },
+  {
+   "species": "Red_Oak",
+   "x": -361.87,
+   "y": -146.0,
+   "yaw_deg": 34.2,
+   "scale": 0.9233,
+   "height_m": 19.67,
+   "zone": "far_belt"
+  },
+  {
+   "species": "Red_Maple",
+   "x": 329.44,
+   "y": 35.76,
+   "yaw_deg": 134.7,
+   "scale": 1.1919,
+   "height_m": 12.87,
+   "zone": "far_belt"
+  },
+  {
+   "species": "Black_Oak",
+   "x": 42.71,
+   "y": -423.91,
+   "yaw_deg": 51.5,
+   "scale": 0.8625,
+   "height_m": 16.99,
+   "zone": "far_belt"
+  },
+  {
+   "species": "Red_Maple",
+   "x": 40.63,
+   "y": -336.33,
+   "yaw_deg": 8.1,
+   "scale": 0.9226,
+   "height_m": 9.96,
+   "zone": "far_belt"
+  },
+  {
+   "species": "Red_Oak",
+   "x": 403.73,
+   "y": 131.23,
+   "yaw_deg": 9.9,
+   "scale": 0.7448,
+   "height_m": 15.86,
+   "zone": "far_belt"
+  },
+  {
+   "species": "Red_Maple",
+   "x": 34.19,
+   "y": 321.43,
+   "yaw_deg": 35.0,
+   "scale": 1.2808,
+   "height_m": 13.83,
+   "zone": "far_belt"
+  },
+  {
+   "species": "Red_Oak",
+   "x": -134.15,
+   "y": -354.09,
+   "yaw_deg": 132.4,
+   "scale": 0.9059,
+   "height_m": 19.3,
+   "zone": "far_belt"
+  },
+  {
+   "species": "Red_Maple",
+   "x": 320.09,
+   "y": -93.41,
+   "yaw_deg": 309.3,
+   "scale": 0.9571,
+   "height_m": 10.34,
+   "zone": "far_belt"
+  },
+  {
+   "species": "Black_Oak",
+   "x": 258.37,
+   "y": 277.82,
+   "yaw_deg": 208.5,
+   "scale": 0.7283,
+   "height_m": 14.35,
+   "zone": "far_belt"
+  },
+  {
+   "species": "Douglas_Fir",
+   "x": -305.71,
+   "y": 312.93,
+   "yaw_deg": 64.9,
+   "scale": 2.3269,
+   "height_m": 13.96,
+   "zone": "far_belt"
+  },
+  {
+   "species": "Red_Maple",
+   "x": -386.84,
+   "y": -173.93,
+   "yaw_deg": 207.5,
+   "scale": 1.0408,
+   "height_m": 11.24,
+   "zone": "far_belt"
+  },
+  {
+   "species": "Black_Oak",
+   "x": 350.4,
+   "y": -77.05,
+   "yaw_deg": 24.5,
+   "scale": 0.6255,
+   "height_m": 12.32,
+   "zone": "far_belt"
+  },
+  {
+   "species": "Red_Oak",
+   "x": 75.63,
+   "y": -328.35,
+   "yaw_deg": 220.9,
+   "scale": 0.6367,
+   "height_m": 13.56,
+   "zone": "far_belt"
+  },
+  {
+   "species": "Red_Maple",
+   "x": 330.71,
+   "y": -5.49,
+   "yaw_deg": 16.5,
+   "scale": 1.4495,
+   "height_m": 15.66,
+   "zone": "far_belt"
+  },
+  {
+   "species": "Black_Oak",
+   "x": -324.6,
+   "y": 264.91,
+   "yaw_deg": 97.9,
+   "scale": 0.6533,
+   "height_m": 12.87,
+   "zone": "far_belt"
+  },
+  {
+   "species": "Red_Maple",
+   "x": -417.5,
+   "y": -34.79,
+   "yaw_deg": 64.3,
+   "scale": 1.3365,
+   "height_m": 14.43,
+   "zone": "far_belt"
+  },
+  {
+   "species": "Red_Oak",
+   "x": 344.87,
+   "y": -116.05,
+   "yaw_deg": 83.5,
+   "scale": 0.8685,
+   "height_m": 18.5,
+   "zone": "far_belt"
+  },
+  {
+   "species": "Black_Oak",
+   "x": 372.44,
+   "y": -139.75,
+   "yaw_deg": 21.7,
+   "scale": 0.8059,
+   "height_m": 15.88,
+   "zone": "far_belt"
+  },
+  {
+   "species": "Douglas_Fir",
+   "x": 358.27,
+   "y": -40.87,
+   "yaw_deg": 333.8,
+   "scale": 1.4159,
+   "height_m": 8.5,
+   "zone": "far_belt"
+  },
+  {
+   "species": "Black_Oak",
+   "x": 72.92,
+   "y": -352.4,
+   "yaw_deg": 255.8,
+   "scale": 0.8226,
+   "height_m": 16.2,
+   "zone": "far_belt"
+  },
+  {
+   "species": "Red_Oak",
+   "x": -292.22,
+   "y": 133.02,
+   "yaw_deg": 183.9,
+   "scale": 0.8932,
+   "height_m": 19.03,
+   "zone": "far_belt"
+  },
+  {
+   "species": "Douglas_Fir",
+   "x": 216.7,
+   "y": 320.3,
+   "yaw_deg": 107.2,
+   "scale": 1.9,
+   "height_m": 11.4,
+   "zone": "far_belt"
+  },
+  {
+   "species": "Douglas_Fir",
+   "x": -302.57,
+   "y": 196.97,
+   "yaw_deg": 4.9,
+   "scale": 1.3554,
+   "height_m": 8.13,
+   "zone": "far_belt"
+  },
+  {
+   "species": "Douglas_Fir",
+   "x": 415.66,
+   "y": -33.26,
+   "yaw_deg": 180.5,
+   "scale": 1.7092,
+   "height_m": 10.26,
+   "zone": "far_belt"
+  },
+  {
+   "species": "Black_Oak",
+   "x": 406.03,
+   "y": 141.71,
+   "yaw_deg": 346.5,
+   "scale": 0.6315,
+   "height_m": 12.44,
+   "zone": "far_belt"
+  },
+  {
+   "species": "Douglas_Fir",
+   "x": 118.46,
+   "y": -312.67,
+   "yaw_deg": 170.1,
+   "scale": 2.3466,
+   "height_m": 14.08,
+   "zone": "far_belt"
+  },
+  {
+   "species": "Red_Maple",
+   "x": -395.94,
+   "y": 99.0,
+   "yaw_deg": 258.2,
+   "scale": 1.1906,
+   "height_m": 12.86,
+   "zone": "far_belt"
+  },
+  {
+   "species": "Red_Oak",
+   "x": 324.76,
+   "y": 283.06,
+   "yaw_deg": 38.2,
+   "scale": 0.8205,
+   "height_m": 17.48,
+   "zone": "far_belt"
+  },
+  {
+   "species": "Red_Maple",
+   "x": -53.17,
+   "y": -393.81,
+   "yaw_deg": 126.1,
+   "scale": 1.1809,
+   "height_m": 12.75,
+   "zone": "far_belt"
+  },
+  {
+   "species": "Red_Maple",
+   "x": 214.03,
+   "y": -263.79,
+   "yaw_deg": 40.9,
+   "scale": 1.4168,
+   "height_m": 15.3,
+   "zone": "far_belt"
+  },
+  {
+   "species": "Douglas_Fir",
+   "x": 335.53,
+   "y": -46.9,
+   "yaw_deg": 114.3,
+   "scale": 2.2262,
+   "height_m": 13.36,
+   "zone": "far_belt"
+  },
+  {
+   "species": "Black_Oak",
+   "x": -114.31,
+   "y": 374.15,
+   "yaw_deg": 8.3,
+   "scale": 0.8941,
+   "height_m": 17.61,
+   "zone": "far_belt"
+  },
+  {
+   "species": "Black_Oak",
+   "x": 114.59,
+   "y": 305.25,
+   "yaw_deg": 44.2,
+   "scale": 0.6958,
+   "height_m": 13.71,
+   "zone": "far_belt"
+  },
+  {
+   "species": "Douglas_Fir",
+   "x": 275.56,
+   "y": 298.59,
+   "yaw_deg": 216.5,
+   "scale": 1.4183,
+   "height_m": 8.51,
+   "zone": "far_belt"
+  },
+  {
+   "species": "Black_Oak",
+   "x": -111.26,
+   "y": -356.71,
+   "yaw_deg": 120.6,
+   "scale": 0.6773,
+   "height_m": 13.34,
+   "zone": "far_belt"
+  },
+  {
+   "species": "Black_Oak",
+   "x": 25.88,
+   "y": -349.91,
+   "yaw_deg": 176.9,
+   "scale": 0.9505,
+   "height_m": 18.72,
+   "zone": "far_belt"
+  },
+  {
+   "species": "Black_Oak",
+   "x": 109.18,
+   "y": 360.45,
+   "yaw_deg": 82.8,
+   "scale": 0.7952,
+   "height_m": 15.66,
+   "zone": "far_belt"
+  },
+  {
+   "species": "Red_Maple",
+   "x": 149.45,
+   "y": 378.16,
+   "yaw_deg": 189.5,
+   "scale": 0.9283,
+   "height_m": 10.03,
+   "zone": "far_belt"
+  },
+  {
+   "species": "Douglas_Fir",
+   "x": 255.21,
+   "y": 251.91,
+   "yaw_deg": 305.9,
+   "scale": 1.3568,
+   "height_m": 8.14,
+   "zone": "far_belt"
+  },
+  {
+   "species": "Red_Maple",
+   "x": -348.7,
+   "y": -113.97,
+   "yaw_deg": 124.3,
+   "scale": 1.012,
+   "height_m": 10.93,
+   "zone": "far_belt"
+  },
+  {
+   "species": "Douglas_Fir",
+   "x": -377.63,
+   "y": -21.55,
+   "yaw_deg": 240.7,
+   "scale": 2.3811,
+   "height_m": 14.29,
+   "zone": "far_belt"
+  },
+  {
+   "species": "Black_Oak",
+   "x": 22.37,
+   "y": -395.74,
+   "yaw_deg": 27.5,
+   "scale": 0.9027,
+   "height_m": 17.78,
+   "zone": "far_belt"
+  },
+  {
+   "species": "Red_Oak",
+   "x": -46.57,
+   "y": -337.85,
+   "yaw_deg": 348.6,
+   "scale": 0.6609,
+   "height_m": 14.08,
+   "zone": "far_belt"
+  },
+  {
+   "species": "Red_Oak",
+   "x": -209.72,
+   "y": 382.97,
+   "yaw_deg": 283.3,
+   "scale": 0.781,
+   "height_m": 16.64,
+   "zone": "far_belt"
+  },
+  {
+   "species": "Red_Oak",
+   "x": 119.25,
+   "y": -409.1,
+   "yaw_deg": 114.6,
+   "scale": 0.6708,
+   "height_m": 14.29,
+   "zone": "far_belt"
+  },
+  {
+   "species": "Black_Oak",
+   "x": -214.09,
+   "y": 272.63,
+   "yaw_deg": 120.6,
+   "scale": 0.9145,
+   "height_m": 18.02,
+   "zone": "far_belt"
+  },
+  {
+   "species": "Douglas_Fir",
+   "x": -296.88,
+   "y": 122.99,
+   "yaw_deg": 280.7,
+   "scale": 2.4268,
+   "height_m": 14.56,
+   "zone": "far_belt"
+  },
+  {
+   "species": "Black_Oak",
+   "x": 398.94,
+   "y": 174.27,
+   "yaw_deg": 122.3,
+   "scale": 0.9162,
+   "height_m": 18.05,
+   "zone": "far_belt"
+  },
+  {
+   "species": "Douglas_Fir",
+   "x": -88.95,
+   "y": -307.95,
+   "yaw_deg": 301.1,
+   "scale": 1.5693,
+   "height_m": 9.42,
+   "zone": "far_belt"
+  },
+  {
+   "species": "Black_Oak",
+   "x": -337.54,
+   "y": 203.8,
+   "yaw_deg": 122.7,
+   "scale": 0.9309,
+   "height_m": 18.34,
+   "zone": "far_belt"
+  },
+  {
+   "species": "Red_Maple",
+   "x": 196.68,
+   "y": -285.97,
+   "yaw_deg": 240.5,
+   "scale": 1.1947,
+   "height_m": 12.9,
+   "zone": "far_belt"
+  },
+  {
+   "species": "Black_Oak",
+   "x": -237.47,
+   "y": -250.49,
+   "yaw_deg": 338.1,
+   "scale": 0.9102,
+   "height_m": 17.93,
+   "zone": "far_belt"
+  },
+  {
+   "species": "Douglas_Fir",
+   "x": 316.14,
+   "y": 232.69,
+   "yaw_deg": 40.5,
+   "scale": 1.936,
+   "height_m": 11.62,
+   "zone": "far_belt"
+  },
+  {
+   "species": "Red_Maple",
+   "x": 314.38,
+   "y": -197.3,
+   "yaw_deg": 211.9,
+   "scale": 1.1539,
+   "height_m": 12.46,
+   "zone": "far_belt"
+  },
+  {
+   "species": "Red_Maple",
+   "x": 193.06,
+   "y": -317.17,
+   "yaw_deg": 60.4,
+   "scale": 1.362,
+   "height_m": 14.71,
+   "zone": "far_belt"
+  },
+  {
+   "species": "Red_Maple",
+   "x": 292.84,
+   "y": 309.06,
+   "yaw_deg": 117.0,
+   "scale": 1.4356,
+   "height_m": 15.5,
+   "zone": "far_belt"
+  },
+  {
+   "species": "Black_Oak",
+   "x": 61.79,
+   "y": -434.22,
+   "yaw_deg": 72.4,
+   "scale": 0.6259,
+   "height_m": 12.33,
+   "zone": "far_belt"
+  },
+  {
+   "species": "Black_Oak",
+   "x": -198.49,
+   "y": 352.77,
+   "yaw_deg": 183.3,
+   "scale": 0.953,
+   "height_m": 18.77,
+   "zone": "far_belt"
+  },
+  {
+   "species": "Red_Maple",
+   "x": -317.85,
+   "y": -275.64,
+   "yaw_deg": 158.6,
+   "scale": 0.9236,
+   "height_m": 9.97,
+   "zone": "far_belt"
+  },
+  {
+   "species": "Red_Maple",
+   "x": -362.43,
+   "y": -159.33,
+   "yaw_deg": 98.2,
+   "scale": 1.12,
+   "height_m": 12.1,
+   "zone": "far_belt"
+  },
+  {
+   "species": "Black_Oak",
+   "x": -254.16,
+   "y": -356.13,
+   "yaw_deg": 91.7,
+   "scale": 0.8517,
+   "height_m": 16.78,
+   "zone": "far_belt"
+  },
+  {
+   "species": "Black_Oak",
+   "x": 220.02,
+   "y": -342.33,
+   "yaw_deg": 225.0,
+   "scale": 0.8754,
+   "height_m": 17.24,
+   "zone": "far_belt"
+  },
+  {
+   "species": "Black_Oak",
+   "x": 289.77,
+   "y": -266.19,
+   "yaw_deg": 46.7,
+   "scale": 1.0117,
+   "height_m": 19.93,
+   "zone": "far_belt"
+  },
+  {
+   "species": "Black_Oak",
+   "x": -330.09,
+   "y": 136.15,
+   "yaw_deg": 60.2,
+   "scale": 0.7415,
+   "height_m": 14.61,
+   "zone": "far_belt"
+  },
+  {
+   "species": "Black_Oak",
+   "x": -349.92,
+   "y": -194.58,
+   "yaw_deg": 157.9,
+   "scale": 0.6301,
+   "height_m": 12.41,
+   "zone": "far_belt"
+  },
+  {
+   "species": "Black_Oak",
+   "x": 103.48,
+   "y": -399.12,
+   "yaw_deg": 106.1,
+   "scale": 0.7665,
+   "height_m": 15.1,
+   "zone": "far_belt"
+  },
+  {
+   "species": "Red_Maple",
+   "x": -69.37,
+   "y": 386.35,
+   "yaw_deg": 92.2,
+   "scale": 1.1973,
+   "height_m": 12.93,
+   "zone": "far_belt"
+  },
+  {
+   "species": "Douglas_Fir",
+   "x": 423.18,
+   "y": -5.02,
+   "yaw_deg": 1.5,
+   "scale": 2.2979,
+   "height_m": 13.79,
+   "zone": "far_belt"
+  },
+  {
+   "species": "Douglas_Fir",
+   "x": -330.64,
+   "y": -54.81,
+   "yaw_deg": 303.9,
+   "scale": 1.7718,
+   "height_m": 10.63,
+   "zone": "far_belt"
+  },
+  {
+   "species": "Red_Maple",
+   "x": -206.77,
+   "y": -321.32,
+   "yaw_deg": 322.9,
+   "scale": 1.327,
+   "height_m": 14.33,
+   "zone": "far_belt"
+  },
+  {
+   "species": "Red_Maple",
+   "x": 369.7,
+   "y": 15.23,
+   "yaw_deg": 178.9,
+   "scale": 0.9975,
+   "height_m": 10.77,
+   "zone": "far_belt"
+  },
+  {
+   "species": "Black_Oak",
+   "x": 348.68,
+   "y": -141.01,
+   "yaw_deg": 115.9,
+   "scale": 0.9943,
+   "height_m": 19.59,
+   "zone": "far_belt"
+  },
+  {
+   "species": "Red_Oak",
+   "x": 328.19,
+   "y": -107.68,
+   "yaw_deg": 162.7,
+   "scale": 0.6589,
+   "height_m": 14.03,
+   "zone": "far_belt"
+  },
+  {
+   "species": "Douglas_Fir",
+   "x": 365.95,
+   "y": -60.84,
+   "yaw_deg": 152.6,
+   "scale": 1.7265,
+   "height_m": 10.36,
+   "zone": "far_belt"
+  },
+  {
+   "species": "Black_Oak",
+   "x": -86.18,
+   "y": -396.58,
+   "yaw_deg": 301.0,
+   "scale": 0.8834,
+   "height_m": 17.4,
+   "zone": "far_belt"
+  },
+  {
+   "species": "Douglas_Fir",
+   "x": -401.89,
+   "y": -159.88,
+   "yaw_deg": 281.8,
+   "scale": 2.4678,
+   "height_m": 14.81,
+   "zone": "far_belt"
+  },
+  {
+   "species": "Black_Oak",
+   "x": 312.33,
+   "y": 181.93,
+   "yaw_deg": 114.0,
+   "scale": 0.6969,
+   "height_m": 13.73,
+   "zone": "far_belt"
+  },
+  {
+   "species": "Black_Oak",
+   "x": 399.97,
+   "y": 68.76,
+   "yaw_deg": 307.0,
+   "scale": 0.7969,
+   "height_m": 15.7,
+   "zone": "far_belt"
+  },
+  {
+   "species": "Douglas_Fir",
+   "x": 308.61,
+   "y": -179.67,
+   "yaw_deg": 37.1,
+   "scale": 1.6791,
+   "height_m": 10.07,
+   "zone": "far_belt"
+  },
+  {
+   "species": "Red_Maple",
+   "x": 364.26,
+   "y": 170.42,
+   "yaw_deg": 148.7,
+   "scale": 1.1182,
+   "height_m": 12.08,
+   "zone": "far_belt"
+  },
+  {
+   "species": "Black_Oak",
+   "x": 274.95,
+   "y": -225.0,
+   "yaw_deg": 275.6,
+   "scale": 0.7816,
+   "height_m": 15.4,
+   "zone": "far_belt"
+  },
+  {
+   "species": "Red_Oak",
+   "x": -376.62,
+   "y": 224.43,
+   "yaw_deg": 4.5,
+   "scale": 0.7667,
+   "height_m": 16.33,
+   "zone": "far_belt"
+  },
+  {
+   "species": "Red_Maple",
+   "x": 391.61,
+   "y": 112.19,
+   "yaw_deg": 231.6,
+   "scale": 1.3411,
+   "height_m": 14.48,
+   "zone": "far_belt"
+  },
+  {
+   "species": "Red_Oak",
+   "x": -366.55,
+   "y": 228.27,
+   "yaw_deg": 275.6,
+   "scale": 0.7117,
+   "height_m": 15.16,
+   "zone": "far_belt"
+  },
+  {
+   "species": "Black_Oak",
+   "x": -319.69,
+   "y": -199.29,
+   "yaw_deg": 69.5,
+   "scale": 0.6461,
+   "height_m": 12.73,
+   "zone": "far_belt"
+  },
+  {
+   "species": "Red_Maple",
+   "x": -415.94,
+   "y": 110.55,
+   "yaw_deg": 277.1,
+   "scale": 1.4583,
+   "height_m": 15.75,
+   "zone": "far_belt"
+  },
+  {
+   "species": "Red_Maple",
+   "x": -2.04,
+   "y": 339.68,
+   "yaw_deg": 254.4,
+   "scale": 1.2248,
+   "height_m": 13.23,
+   "zone": "far_belt"
+  },
+  {
+   "species": "Black_Oak",
+   "x": 362.14,
+   "y": 218.73,
+   "yaw_deg": 289.5,
+   "scale": 0.9241,
+   "height_m": 18.21,
+   "zone": "far_belt"
+  },
+  {
+   "species": "Black_Oak",
+   "x": 322.34,
+   "y": -20.86,
+   "yaw_deg": 42.0,
+   "scale": 0.6477,
+   "height_m": 12.76,
+   "zone": "far_belt"
+  },
+  {
+   "species": "Red_Maple",
+   "x": 25.0,
+   "y": 401.48,
+   "yaw_deg": 250.5,
+   "scale": 1.3652,
+   "height_m": 14.74,
+   "zone": "far_belt"
+  },
+  {
+   "species": "Black_Oak",
+   "x": 240.14,
+   "y": 280.67,
+   "yaw_deg": 274.2,
+   "scale": 1.0097,
+   "height_m": 19.89,
+   "zone": "far_belt"
+  },
+  {
+   "species": "Black_Oak",
+   "x": 430.21,
+   "y": 18.04,
+   "yaw_deg": 105.5,
+   "scale": 0.7654,
+   "height_m": 15.08,
+   "zone": "far_belt"
+  },
+  {
+   "species": "Douglas_Fir",
+   "x": -31.81,
+   "y": -432.54,
+   "yaw_deg": 196.9,
+   "scale": 2.0114,
+   "height_m": 12.07,
+   "zone": "far_belt"
+  },
+  {
+   "species": "Red_Maple",
+   "x": -330.76,
+   "y": 187.64,
+   "yaw_deg": 185.4,
+   "scale": 1.1048,
+   "height_m": 11.93,
+   "zone": "far_belt"
+  },
+  {
+   "species": "Red_Maple",
+   "x": 429.23,
+   "y": 6.69,
+   "yaw_deg": 177.6,
+   "scale": 0.922,
+   "height_m": 9.96,
+   "zone": "far_belt"
+  },
+  {
+   "species": "Red_Maple",
+   "x": 339.92,
+   "y": 114.67,
+   "yaw_deg": 156.3,
+   "scale": 1.3528,
+   "height_m": 14.61,
+   "zone": "far_belt"
+  },
+  {
+   "species": "Red_Maple",
+   "x": 378.0,
+   "y": -28.44,
+   "yaw_deg": 79.6,
+   "scale": 0.9407,
+   "height_m": 10.16,
+   "zone": "far_belt"
+  },
+  {
+   "species": "Black_Oak",
+   "x": -314.47,
+   "y": 290.62,
+   "yaw_deg": 52.8,
+   "scale": 0.8642,
+   "height_m": 17.02,
+   "zone": "far_belt"
+  },
+  {
+   "species": "Black_Oak",
+   "x": 45.41,
+   "y": -326.45,
+   "yaw_deg": 301.3,
+   "scale": 0.8135,
+   "height_m": 16.03,
+   "zone": "far_belt"
+  },
+  {
+   "species": "Douglas_Fir",
+   "x": 180.88,
+   "y": -346.01,
+   "yaw_deg": 339.1,
+   "scale": 1.7294,
+   "height_m": 10.38,
+   "zone": "far_belt"
+  },
+  {
+   "species": "Douglas_Fir",
+   "x": -271.25,
+   "y": -291.15,
+   "yaw_deg": 207.9,
+   "scale": 1.6487,
+   "height_m": 9.89,
+   "zone": "far_belt"
+  },
+  {
+   "species": "Douglas_Fir",
+   "x": 164.08,
+   "y": -364.4,
+   "yaw_deg": 79.5,
+   "scale": 1.4687,
+   "height_m": 8.81,
+   "zone": "far_belt"
+  },
+  {
+   "species": "Black_Oak",
+   "x": 333.48,
+   "y": 14.61,
+   "yaw_deg": 335.3,
+   "scale": 0.8747,
+   "height_m": 17.23,
+   "zone": "far_belt"
+  },
+  {
+   "species": "Red_Maple",
+   "x": 99.64,
+   "y": 323.95,
+   "yaw_deg": 130.7,
+   "scale": 0.911,
+   "height_m": 9.84,
+   "zone": "far_belt"
+  },
+  {
+   "species": "Red_Maple",
+   "x": 339.63,
+   "y": 73.03,
+   "yaw_deg": 20.7,
+   "scale": 1.1738,
+   "height_m": 12.68,
+   "zone": "far_belt"
+  },
+  {
+   "species": "Douglas_Fir",
+   "x": -309.75,
+   "y": -253.5,
+   "yaw_deg": 177.9,
+   "scale": 2.4363,
+   "height_m": 14.62,
+   "zone": "far_belt"
+  },
+  {
+   "species": "Red_Maple",
+   "x": 401.67,
+   "y": 20.05,
+   "yaw_deg": 66.5,
+   "scale": 1.124,
+   "height_m": 12.14,
+   "zone": "far_belt"
+  },
+  {
+   "species": "Douglas_Fir",
+   "x": -128.68,
+   "y": -308.84,
+   "yaw_deg": 345.6,
+   "scale": 2.4544,
+   "height_m": 14.73,
+   "zone": "far_belt"
+  },
+  {
+   "species": "Red_Maple",
+   "x": 296.93,
+   "y": -201.18,
+   "yaw_deg": 129.2,
+   "scale": 1.3201,
+   "height_m": 14.26,
+   "zone": "far_belt"
+  },
+  {
+   "species": "Red_Maple",
+   "x": -338.53,
+   "y": -34.56,
+   "yaw_deg": 75.2,
+   "scale": 1.0141,
+   "height_m": 10.95,
+   "zone": "far_belt"
+  },
+  {
+   "species": "Red_Maple",
+   "x": -362.51,
+   "y": 49.51,
+   "yaw_deg": 206.5,
+   "scale": 1.4244,
+   "height_m": 15.38,
+   "zone": "far_belt"
+  },
+  {
+   "species": "Black_Oak",
+   "x": 29.73,
+   "y": -364.88,
+   "yaw_deg": 215.5,
+   "scale": 0.895,
+   "height_m": 17.63,
+   "zone": "far_belt"
+  },
+  {
+   "species": "Douglas_Fir",
+   "x": -11.3,
+   "y": 385.91,
+   "yaw_deg": 274.9,
+   "scale": 1.678,
+   "height_m": 10.07,
+   "zone": "far_belt"
+  },
+  {
+   "species": "Red_Maple",
+   "x": -417.9,
+   "y": -135.45,
+   "yaw_deg": 199.1,
+   "scale": 0.9155,
+   "height_m": 9.89,
+   "zone": "far_belt"
+  },
+  {
+   "species": "Red_Maple",
+   "x": -270.39,
+   "y": 340.96,
+   "yaw_deg": 253.8,
+   "scale": 0.8742,
+   "height_m": 9.44,
+   "zone": "far_belt"
+  },
+  {
+   "species": "Douglas_Fir",
+   "x": 238.61,
+   "y": 325.26,
+   "yaw_deg": 254.3,
+   "scale": 2.2116,
+   "height_m": 13.27,
+   "zone": "far_belt"
+  },
+  {
+   "species": "Red_Maple",
+   "x": -221.6,
+   "y": 244.44,
+   "yaw_deg": 245.7,
+   "scale": 0.8536,
+   "height_m": 9.22,
+   "zone": "far_belt"
+  },
+  {
+   "species": "Douglas_Fir",
+   "x": -396.62,
+   "y": -178.31,
+   "yaw_deg": 104.5,
+   "scale": 2.0811,
+   "height_m": 12.49,
+   "zone": "far_belt"
+  },
+  {
+   "species": "Douglas_Fir",
+   "x": -261.16,
+   "y": -254.97,
+   "yaw_deg": 267.0,
+   "scale": 1.8863,
+   "height_m": 11.32,
+   "zone": "far_belt"
+  },
+  {
+   "species": "Red_Oak",
+   "x": 200.65,
+   "y": 357.52,
+   "yaw_deg": 172.0,
+   "scale": 0.7166,
+   "height_m": 15.26,
+   "zone": "far_belt"
+  },
+  {
+   "species": "Douglas_Fir",
+   "x": -39.14,
+   "y": -356.75,
+   "yaw_deg": 358.4,
+   "scale": 1.7813,
+   "height_m": 10.69,
+   "zone": "far_belt"
+  },
+  {
+   "species": "Black_Oak",
+   "x": -177.91,
+   "y": -290.12,
+   "yaw_deg": 32.7,
+   "scale": 0.6406,
+   "height_m": 12.62,
+   "zone": "far_belt"
+  },
+  {
+   "species": "Red_Maple",
+   "x": 102.6,
+   "y": 403.6,
+   "yaw_deg": 297.6,
+   "scale": 1.0938,
+   "height_m": 11.81,
+   "zone": "far_belt"
+  },
+  {
+   "species": "Red_Maple",
+   "x": 363.71,
+   "y": -207.61,
+   "yaw_deg": 300.6,
+   "scale": 1.3245,
+   "height_m": 14.3,
+   "zone": "far_belt"
+  },
+  {
+   "species": "Red_Maple",
+   "x": -308.27,
+   "y": -310.06,
+   "yaw_deg": 104.5,
+   "scale": 0.9012,
+   "height_m": 9.73,
+   "zone": "far_belt"
+  },
+  {
+   "species": "Red_Maple",
+   "x": 301.21,
+   "y": 118.05,
+   "yaw_deg": 77.0,
+   "scale": 0.9645,
+   "height_m": 10.42,
+   "zone": "far_belt"
+  },
+  {
+   "species": "Douglas_Fir",
+   "x": -429.92,
+   "y": -78.6,
+   "yaw_deg": 278.6,
+   "scale": 1.7588,
+   "height_m": 10.55,
+   "zone": "far_belt"
+  },
+  {
+   "species": "Black_Oak",
+   "x": 251.48,
+   "y": -344.0,
+   "yaw_deg": 156.0,
+   "scale": 0.9017,
+   "height_m": 17.76,
+   "zone": "far_belt"
+  },
+  {
+   "species": "Douglas_Fir",
+   "x": -218.09,
+   "y": -240.56,
+   "yaw_deg": 6.0,
+   "scale": 1.5411,
+   "height_m": 9.25,
+   "zone": "far_belt"
+  },
+  {
+   "species": "Douglas_Fir",
+   "x": -10.23,
+   "y": 374.42,
+   "yaw_deg": 41.2,
+   "scale": 1.6446,
+   "height_m": 9.87,
+   "zone": "far_belt"
+  },
+  {
+   "species": "Douglas_Fir",
+   "x": -42.49,
+   "y": -392.2,
+   "yaw_deg": 118.9,
+   "scale": 1.3824,
+   "height_m": 8.29,
+   "zone": "far_belt"
+  }
+ ],
+ "paths": [
+  {
+   "width_m": 2.59,
+   "points": [
+    [
+     57.68,
+     -355.55
+    ],
+    [
+     57.24,
+     -351.77
+    ],
+    [
+     56.82,
+     -348.08
+    ],
+    [
+     56.43,
+     -344.5
+    ],
+    [
+     56.05,
+     -341.01
+    ],
+    [
+     55.7,
+     -337.61
+    ],
+    [
+     55.36,
+     -334.31
+    ],
+    [
+     55.04,
+     -331.09
+    ],
+    [
+     54.73,
+     -327.95
+    ],
+    [
+     54.43,
+     -324.9
+    ],
+    [
+     54.15,
+     -321.92
+    ],
+    [
+     53.86,
+     -319.01
+    ],
+    [
+     53.59,
+     -316.18
+    ],
+    [
+     53.32,
+     -313.41
+    ],
+    [
+     53.05,
+     -310.71
+    ],
+    [
+     52.78,
+     -308.07
+    ],
+    [
+     52.5,
+     -305.49
+    ],
+    [
+     52.22,
+     -302.97
+    ],
+    [
+     51.94,
+     -300.5
+    ],
+    [
+     51.64,
+     -298.07
+    ],
+    [
+     51.34,
+     -295.7
+    ],
+    [
+     51.02,
+     -293.36
+    ],
+    [
+     50.69,
+     -291.07
+    ],
+    [
+     50.34,
+     -288.81
+    ],
+    [
+     49.97,
+     -286.59
+    ],
+    [
+     49.59,
+     -284.39
+    ],
+    [
+     49.18,
+     -282.23
+    ],
+    [
+     48.74,
+     -280.09
+    ],
+    [
+     48.28,
+     -277.97
+    ],
+    [
+     47.79,
+     -275.86
+    ],
+    [
+     47.27,
+     -273.78
+    ],
+    [
+     46.71,
+     -271.7
+    ],
+    [
+     46.12,
+     -269.64
+    ],
+    [
+     45.5,
+     -267.58
+    ],
+    [
+     44.83,
+     -265.52
+    ],
+    [
+     44.13,
+     -263.46
+    ],
+    [
+     43.38,
+     -261.4
+    ],
+    [
+     42.59,
+     -259.33
+    ],
+    [
+     41.75,
+     -257.25
+    ],
+    [
+     40.86,
+     -255.16
+    ],
+    [
+     39.93,
+     -253.05
+    ],
+    [
+     38.94,
+     -250.92
+    ],
+    [
+     37.89,
+     -248.77
+    ],
+    [
+     36.79,
+     -246.6
+    ],
+    [
+     35.63,
+     -244.39
+    ],
+    [
+     34.41,
+     -242.16
+    ],
+    [
+     33.12,
+     -239.89
+    ],
+    [
+     31.77,
+     -237.58
+    ],
+    [
+     30.36,
+     -235.23
+    ],
+    [
+     28.87,
+     -232.84
+    ],
+    [
+     27.32,
+     -230.39
+    ],
+    [
+     25.69,
+     -227.9
+    ],
+    [
+     23.99,
+     -225.36
+    ],
+    [
+     22.21,
+     -222.76
+    ],
+    [
+     20.35,
+     -220.1
+    ],
+    [
+     18.42,
+     -217.37
+    ],
+    [
+     16.4,
+     -214.58
+    ],
+    [
+     14.29,
+     -211.73
+    ],
+    [
+     12.1,
+     -208.79
+    ],
+    [
+     9.82,
+     -205.79
+    ],
+    [
+     7.45,
+     -202.7
+    ],
+    [
+     4.9,
+     -199.56
+    ],
+    [
+     2.11,
+     -196.36
+    ],
+    [
+     -0.92,
+     -193.12
+    ],
+    [
+     -4.18,
+     -189.84
+    ],
+    [
+     -7.65,
+     -186.51
+    ],
+    [
+     -11.33,
+     -183.15
+    ],
+    [
+     -15.21,
+     -179.74
+    ],
+    [
+     -19.28,
+     -176.3
+    ],
+    [
+     -23.52,
+     -172.82
+    ],
+    [
+     -27.92,
+     -169.31
+    ],
+    [
+     -32.48,
+     -165.76
+    ],
+    [
+     -37.19,
+     -162.18
+    ],
+    [
+     -42.03,
+     -158.57
+    ],
+    [
+     -46.99,
+     -154.94
+    ],
+    [
+     -52.07,
+     -151.27
+    ],
+    [
+     -57.26,
+     -147.58
+    ],
+    [
+     -62.53,
+     -143.86
+    ],
+    [
+     -67.9,
+     -140.12
+    ],
+    [
+     -73.33,
+     -136.35
+    ],
+    [
+     -78.83,
+     -132.57
+    ],
+    [
+     -84.38,
+     -128.77
+    ],
+    [
+     -89.97,
+     -124.94
+    ],
+    [
+     -95.59,
+     -121.11
+    ],
+    [
+     -101.24,
+     -117.25
+    ],
+    [
+     -106.9,
+     -113.39
+    ],
+    [
+     -112.56,
+     -109.51
+    ],
+    [
+     -118.21,
+     -105.62
+    ],
+    [
+     -123.84,
+     -101.72
+    ],
+    [
+     -129.44,
+     -97.82
+    ],
+    [
+     -135.0,
+     -93.9
+    ],
+    [
+     -140.51,
+     -89.99
+    ],
+    [
+     -145.96,
+     -86.07
+    ],
+    [
+     -151.34,
+     -82.14
+    ],
+    [
+     -156.64,
+     -78.22
+    ],
+    [
+     -161.85,
+     -74.29
+    ],
+    [
+     -166.96,
+     -70.37
+    ],
+    [
+     -171.95,
+     -66.46
+    ],
+    [
+     -176.83,
+     -62.54
+    ],
+    [
+     -181.57,
+     -58.64
+    ],
+    [
+     -186.17,
+     -54.74
+    ],
+    [
+     -190.61,
+     -50.85
+    ],
+    [
+     -194.9,
+     -46.97
+    ],
+    [
+     -199.0,
+     -43.1
+    ],
+    [
+     -202.93,
+     -39.25
+    ],
+    [
+     -206.66,
+     -35.41
+    ],
+    [
+     -210.19,
+     -31.59
+    ],
+    [
+     -213.5,
+     -27.78
+    ],
+    [
+     -216.59,
+     -24.0
+    ],
+    [
+     -219.45,
+     -20.24
+    ],
+    [
+     -222.06,
+     -16.49
+    ],
+    [
+     -224.41,
+     -12.77
+    ],
+    [
+     -226.5,
+     -9.08
+    ],
+    [
+     -228.31,
+     -5.41
+    ],
+    [
+     -229.83,
+     -1.77
+    ],
+    [
+     -231.06,
+     1.84
+    ],
+    [
+     -231.98,
+     5.42
+    ],
+    [
+     -232.59,
+     8.97
+    ],
+    [
+     -232.87,
+     12.48
+    ],
+    [
+     -232.81,
+     15.96
+    ],
+    [
+     -232.4,
+     19.41
+    ],
+    [
+     -231.63,
+     22.83
+    ],
+    [
+     -230.49,
+     26.23
+    ],
+    [
+     -228.99,
+     29.63
+    ],
+    [
+     -227.15,
+     33.01
+    ],
+    [
+     -224.98,
+     36.38
+    ],
+    [
+     -222.49,
+     39.74
+    ],
+    [
+     -219.69,
+     43.09
+    ],
+    [
+     -216.59,
+     46.43
+    ],
+    [
+     -213.2,
+     49.75
+    ],
+    [
+     -209.54,
+     53.07
+    ],
+    [
+     -205.6,
+     56.37
+    ],
+    [
+     -201.42,
+     59.66
+    ],
+    [
+     -196.99,
+     62.95
+    ],
+    [
+     -192.33,
+     66.22
+    ],
+    [
+     -187.46,
+     69.48
+    ],
+    [
+     -182.37,
+     72.73
+    ],
+    [
+     -177.08,
+     75.97
+    ],
+    [
+     -171.61,
+     79.2
+    ],
+    [
+     -165.96,
+     82.43
+    ],
+    [
+     -160.15,
+     85.64
+    ],
+    [
+     -154.19,
+     88.85
+    ],
+    [
+     -148.08,
+     92.04
+    ],
+    [
+     -141.85,
+     95.23
+    ],
+    [
+     -135.49,
+     98.4
+    ],
+    [
+     -129.03,
+     101.57
+    ],
+    [
+     -122.47,
+     104.73
+    ],
+    [
+     -115.83,
+     107.89
+    ],
+    [
+     -109.11,
+     111.03
+    ],
+    [
+     -102.33,
+     114.17
+    ],
+    [
+     -95.49,
+     117.29
+    ],
+    [
+     -88.62,
+     120.42
+    ],
+    [
+     -81.72,
+     123.53
+    ],
+    [
+     -74.8,
+     126.63
+    ],
+    [
+     -67.87,
+     129.73
+    ],
+    [
+     -60.95,
+     132.83
+    ],
+    [
+     -54.04,
+     135.91
+    ],
+    [
+     -47.16,
+     138.99
+    ],
+    [
+     -40.32,
+     142.06
+    ],
+    [
+     -33.53,
+     145.13
+    ],
+    [
+     -26.8,
+     148.19
+    ],
+    [
+     -20.14,
+     151.24
+    ],
+    [
+     -13.57,
+     154.29
+    ],
+    [
+     -7.09,
+     157.33
+    ],
+    [
+     -0.71,
+     160.37
+    ],
+    [
+     5.55,
+     163.4
+    ],
+    [
+     11.68,
+     166.43
+    ],
+    [
+     17.67,
+     169.45
+    ],
+    [
+     23.51,
+     172.47
+    ],
+    [
+     29.18,
+     175.48
+    ],
+    [
+     34.69,
+     178.48
+    ],
+    [
+     40.01,
+     181.49
+    ],
+    [
+     45.13,
+     184.49
+    ],
+    [
+     50.05,
+     187.48
+    ],
+    [
+     54.74,
+     190.47
+    ],
+    [
+     59.21,
+     193.46
+    ],
+    [
+     63.44,
+     196.44
+    ],
+    [
+     67.42,
+     199.42
+    ],
+    [
+     71.13,
+     202.4
+    ],
+    [
+     74.57,
+     205.37
+    ],
+    [
+     77.72,
+     208.34
+    ],
+    [
+     80.64,
+     211.31
+    ],
+    [
+     83.38,
+     214.25
+    ],
+    [
+     85.96,
+     217.18
+    ],
+    [
+     88.37,
+     220.1
+    ],
+    [
+     90.62,
+     223.0
+    ],
+    [
+     92.72,
+     225.89
+    ],
+    [
+     94.67,
+     228.76
+    ],
+    [
+     96.48,
+     231.62
+    ],
+    [
+     98.15,
+     234.47
+    ],
+    [
+     99.69,
+     237.31
+    ],
+    [
+     101.11,
+     240.13
+    ],
+    [
+     102.41,
+     242.95
+    ],
+    [
+     103.59,
+     245.75
+    ],
+    [
+     104.66,
+     248.55
+    ],
+    [
+     105.62,
+     251.34
+    ],
+    [
+     106.49,
+     254.11
+    ],
+    [
+     107.26,
+     256.88
+    ],
+    [
+     107.95,
+     259.65
+    ],
+    [
+     108.55,
+     262.4
+    ],
+    [
+     109.08,
+     265.15
+    ],
+    [
+     109.53,
+     267.89
+    ],
+    [
+     109.91,
+     270.63
+    ],
+    [
+     110.24,
+     273.36
+    ],
+    [
+     110.51,
+     276.09
+    ],
+    [
+     110.73,
+     278.81
+    ],
+    [
+     110.9,
+     281.53
+    ],
+    [
+     111.03,
+     284.25
+    ],
+    [
+     111.13,
+     286.97
+    ],
+    [
+     111.2,
+     289.68
+    ],
+    [
+     111.25,
+     292.39
+    ],
+    [
+     111.28,
+     295.11
+    ],
+    [
+     111.29,
+     297.82
+    ],
+    [
+     111.3,
+     300.53
+    ],
+    [
+     111.31,
+     303.24
+    ],
+    [
+     111.31,
+     305.96
+    ],
+    [
+     111.33,
+     308.67
+    ],
+    [
+     111.36,
+     311.39
+    ],
+    [
+     111.42,
+     314.11
+    ],
+    [
+     111.49,
+     316.84
+    ],
+    [
+     111.6,
+     319.56
+    ],
+    [
+     111.74,
+     322.3
+    ],
+    [
+     111.92,
+     325.03
+    ],
+    [
+     112.15,
+     327.78
+    ],
+    [
+     112.43,
+     330.53
+    ],
+    [
+     112.77,
+     333.28
+    ],
+    [
+     113.17,
+     336.05
+    ],
+    [
+     113.64,
+     338.82
+    ],
+    [
+     114.18,
+     341.6
+    ],
+    [
+     114.8,
+     344.38
+    ],
+    [
+     115.51,
+     347.18
+    ],
+    [
+     116.3,
+     349.99
+    ],
+    [
+     117.19,
+     352.8
+    ],
+    [
+     118.18,
+     355.63
+    ],
+    [
+     119.27,
+     358.47
+    ],
+    [
+     120.48,
+     361.32
+    ],
+    [
+     121.8,
+     364.18
+    ],
+    [
+     123.25,
+     367.06
+    ],
+    [
+     124.82,
+     369.95
+    ],
+    [
+     126.52,
+     372.85
+    ]
+   ]
+  },
+  {
+   "width_m": 2.26,
+   "points": [
+    [
+     -148.05,
+     315.04
+    ],
+    [
+     -146.4,
+     312.09
+    ],
+    [
+     -144.76,
+     309.21
+    ],
+    [
+     -143.12,
+     306.39
+    ],
+    [
+     -141.48,
+     303.62
+    ],
+    [
+     -139.86,
+     300.91
+    ],
+    [
+     -138.24,
+     298.26
+    ],
+    [
+     -136.62,
+     295.65
+    ],
+    [
+     -135.02,
+     293.09
+    ],
+    [
+     -133.43,
+     290.58
+    ],
+    [
+     -131.84,
+     288.11
+    ],
+    [
+     -130.26,
+     285.68
+    ],
+    [
+     -128.7,
+     283.3
+    ],
+    [
+     -127.14,
+     280.95
+    ],
+    [
+     -125.6,
+     278.65
+    ],
+    [
+     -124.07,
+     276.37
+    ],
+    [
+     -122.55,
+     274.13
+    ],
+    [
+     -121.04,
+     271.92
+    ],
+    [
+     -119.55,
+     269.73
+    ],
+    [
+     -118.07,
+     267.57
+    ],
+    [
+     -116.61,
+     265.44
+    ],
+    [
+     -115.16,
+     263.33
+    ],
+    [
+     -113.72,
+     261.24
+    ],
+    [
+     -112.3,
+     259.16
+    ],
+    [
+     -110.9,
+     257.11
+    ],
+    [
+     -109.51,
+     255.06
+    ],
+    [
+     -108.14,
+     253.03
+    ],
+    [
+     -106.79,
+     251.01
+    ],
+    [
+     -105.45,
+     249.0
+    ],
+    [
+     -104.14,
+     246.99
+    ],
+    [
+     -102.84,
+     244.99
+    ],
+    [
+     -101.56,
+     242.99
+    ],
+    [
+     -100.31,
+     240.98
+    ],
+    [
+     -99.07,
+     238.98
+    ],
+    [
+     -97.86,
+     236.97
+    ],
+    [
+     -96.66,
+     234.96
+    ],
+    [
+     -95.49,
+     232.93
+    ],
+    [
+     -94.34,
+     230.9
+    ],
+    [
+     -93.22,
+     228.85
+    ],
+    [
+     -92.11,
+     226.79
+    ],
+    [
+     -91.04,
+     224.72
+    ],
+    [
+     -89.98,
+     222.62
+    ],
+    [
+     -88.95,
+     220.51
+    ],
+    [
+     -87.95,
+     218.37
+    ],
+    [
+     -86.97,
+     216.2
+    ],
+    [
+     -86.02,
+     214.01
+    ],
+    [
+     -85.1,
+     211.79
+    ],
+    [
+     -84.2,
+     209.54
+    ],
+    [
+     -83.33,
+     207.26
+    ],
+    [
+     -82.49,
+     204.94
+    ],
+    [
+     -81.68,
+     202.59
+    ],
+    [
+     -80.9,
+     200.2
+    ],
+    [
+     -80.14,
+     197.76
+    ],
+    [
+     -79.42,
+     195.28
+    ],
+    [
+     -78.73,
+     192.76
+    ],
+    [
+     -78.07,
+     190.19
+    ],
+    [
+     -77.44,
+     187.57
+    ],
+    [
+     -76.85,
+     184.9
+    ],
+    [
+     -76.28,
+     182.18
+    ],
+    [
+     -75.75,
+     179.4
+    ],
+    [
+     -75.26,
+     176.56
+    ],
+    [
+     -74.84,
+     173.67
+    ],
+    [
+     -74.53,
+     170.7
+    ],
+    [
+     -74.33,
+     167.67
+    ],
+    [
+     -74.23,
+     164.58
+    ],
+    [
+     -74.24,
+     161.44
+    ],
+    [
+     -74.33,
+     158.24
+    ],
+    [
+     -74.52,
+     154.98
+    ],
+    [
+     -74.79,
+     151.67
+    ],
+    [
+     -75.15,
+     148.32
+    ],
+    [
+     -75.57,
+     144.92
+    ],
+    [
+     -76.07,
+     141.47
+    ],
+    [
+     -76.64,
+     137.99
+    ],
+    [
+     -77.27,
+     134.47
+    ],
+    [
+     -77.95,
+     130.91
+    ],
+    [
+     -78.69,
+     127.31
+    ],
+    [
+     -79.47,
+     123.69
+    ],
+    [
+     -80.3,
+     120.04
+    ],
+    [
+     -81.17,
+     116.36
+    ],
+    [
+     -82.07,
+     112.66
+    ],
+    [
+     -83.0,
+     108.93
+    ],
+    [
+     -83.95,
+     105.19
+    ],
+    [
+     -84.93,
+     101.44
+    ],
+    [
+     -85.92,
+     97.66
+    ],
+    [
+     -86.92,
+     93.88
+    ],
+    [
+     -87.92,
+     90.09
+    ],
+    [
+     -88.93,
+     86.29
+    ],
+    [
+     -89.93,
+     82.49
+    ],
+    [
+     -90.93,
+     78.69
+    ],
+    [
+     -91.91,
+     74.89
+    ],
+    [
+     -92.87,
+     71.09
+    ],
+    [
+     -93.82,
+     67.3
+    ],
+    [
+     -94.73,
+     63.52
+    ],
+    [
+     -95.62,
+     59.75
+    ],
+    [
+     -96.46,
+     55.99
+    ],
+    [
+     -97.27,
+     52.25
+    ],
+    [
+     -98.03,
+     48.53
+    ],
+    [
+     -98.75,
+     44.83
+    ],
+    [
+     -99.4,
+     41.15
+    ],
+    [
+     -100.0,
+     37.5
+    ],
+    [
+     -100.53,
+     33.87
+    ],
+    [
+     -101.0,
+     30.28
+    ],
+    [
+     -101.39,
+     26.72
+    ],
+    [
+     -101.7,
+     23.2
+    ],
+    [
+     -101.93,
+     19.72
+    ],
+    [
+     -102.08,
+     16.27
+    ],
+    [
+     -102.13,
+     12.87
+    ],
+    [
+     -102.08,
+     9.52
+    ],
+    [
+     -101.94,
+     6.21
+    ],
+    [
+     -101.68,
+     2.96
+    ],
+    [
+     -101.32,
+     -0.25
+    ],
+    [
+     -100.84,
+     -3.39
+    ],
+    [
+     -100.24,
+     -6.48
+    ],
+    [
+     -99.52,
+     -9.51
+    ],
+    [
+     -98.67,
+     -12.47
+    ],
+    [
+     -97.68,
+     -15.37
+    ],
+    [
+     -96.55,
+     -18.2
+    ],
+    [
+     -95.29,
+     -20.96
+    ],
+    [
+     -93.87,
+     -23.64
+    ],
+    [
+     -92.3,
+     -26.25
+    ],
+    [
+     -90.57,
+     -28.79
+    ],
+    [
+     -88.69,
+     -31.24
+    ],
+    [
+     -86.66,
+     -33.62
+    ],
+    [
+     -84.48,
+     -35.93
+    ],
+    [
+     -82.17,
+     -38.17
+    ],
+    [
+     -79.71,
+     -40.34
+    ],
+    [
+     -77.13,
+     -42.44
+    ],
+    [
+     -74.41,
+     -44.48
+    ],
+    [
+     -71.58,
+     -46.46
+    ],
+    [
+     -68.62,
+     -48.39
+    ],
+    [
+     -65.55,
+     -50.25
+    ],
+    [
+     -62.37,
+     -52.06
+    ],
+    [
+     -59.08,
+     -53.83
+    ],
+    [
+     -55.69,
+     -55.54
+    ],
+    [
+     -52.2,
+     -57.2
+    ],
+    [
+     -48.62,
+     -58.82
+    ],
+    [
+     -44.94,
+     -60.4
+    ],
+    [
+     -41.18,
+     -61.94
+    ],
+    [
+     -37.34,
+     -63.44
+    ],
+    [
+     -33.43,
+     -64.9
+    ],
+    [
+     -29.44,
+     -66.33
+    ],
+    [
+     -25.38,
+     -67.73
+    ],
+    [
+     -21.25,
+     -69.1
+    ],
+    [
+     -17.07,
+     -70.45
+    ],
+    [
+     -12.83,
+     -71.77
+    ],
+    [
+     -8.54,
+     -73.06
+    ],
+    [
+     -4.2,
+     -74.34
+    ],
+    [
+     0.19,
+     -75.6
+    ],
+    [
+     4.61,
+     -76.85
+    ],
+    [
+     9.07,
+     -78.09
+    ],
+    [
+     13.55,
+     -79.31
+    ],
+    [
+     18.07,
+     -80.52
+    ],
+    [
+     22.61,
+     -81.73
+    ],
+    [
+     27.16,
+     -82.94
+    ],
+    [
+     31.73,
+     -84.14
+    ],
+    [
+     36.31,
+     -85.35
+    ],
+    [
+     40.89,
+     -86.56
+    ],
+    [
+     45.48,
+     -87.77
+    ],
+    [
+     50.06,
+     -89.0
+    ],
+    [
+     54.63,
+     -90.23
+    ],
+    [
+     59.2,
+     -91.48
+    ],
+    [
+     63.74,
+     -92.74
+    ],
+    [
+     68.27,
+     -94.01
+    ],
+    [
+     72.78,
+     -95.31
+    ],
+    [
+     77.25,
+     -96.63
+    ],
+    [
+     81.69,
+     -97.97
+    ],
+    [
+     86.1,
+     -99.34
+    ],
+    [
+     90.47,
+     -100.73
+    ],
+    [
+     94.79,
+     -102.16
+    ],
+    [
+     99.06,
+     -103.62
+    ],
+    [
+     103.27,
+     -105.12
+    ],
+    [
+     107.43,
+     -106.65
+    ],
+    [
+     111.53,
+     -108.23
+    ],
+    [
+     115.56,
+     -109.84
+    ],
+    [
+     119.52,
+     -111.5
+    ],
+    [
+     123.41,
+     -113.21
+    ],
+    [
+     127.21,
+     -114.96
+    ],
+    [
+     130.94,
+     -116.77
+    ],
+    [
+     134.57,
+     -118.63
+    ],
+    [
+     138.12,
+     -120.55
+    ],
+    [
+     141.56,
+     -122.53
+    ],
+    [
+     144.95,
+     -124.54
+    ],
+    [
+     148.31,
+     -126.58
+    ],
+    [
+     151.64,
+     -128.64
+    ],
+    [
+     154.94,
+     -130.73
+    ],
+    [
+     158.22,
+     -132.83
+    ],
+    [
+     161.47,
+     -134.95
+    ],
+    [
+     164.7,
+     -137.1
+    ],
+    [
+     167.91,
+     -139.26
+    ],
+    [
+     171.09,
+     -141.45
+    ],
+    [
+     174.25,
+     -143.65
+    ],
+    [
+     177.39,
+     -145.88
+    ],
+    [
+     180.51,
+     -148.12
+    ],
+    [
+     183.6,
+     -150.38
+    ],
+    [
+     186.68,
+     -152.65
+    ],
+    [
+     189.74,
+     -154.95
+    ],
+    [
+     192.77,
+     -157.26
+    ],
+    [
+     195.79,
+     -159.58
+    ],
+    [
+     198.8,
+     -161.93
+    ],
+    [
+     201.78,
+     -164.28
+    ],
+    [
+     204.75,
+     -166.66
+    ],
+    [
+     207.7,
+     -169.05
+    ],
+    [
+     210.64,
+     -171.45
+    ],
+    [
+     213.57,
+     -173.86
+    ],
+    [
+     216.48,
+     -176.29
+    ],
+    [
+     219.37,
+     -178.74
+    ],
+    [
+     222.26,
+     -181.19
+    ],
+    [
+     225.13,
+     -183.66
+    ],
+    [
+     227.99,
+     -186.14
+    ],
+    [
+     230.84,
+     -188.63
+    ],
+    [
+     233.68,
+     -191.14
+    ],
+    [
+     236.52,
+     -193.65
+    ],
+    [
+     239.34,
+     -196.18
+    ],
+    [
+     242.15,
+     -198.71
+    ],
+    [
+     244.96,
+     -201.25
+    ],
+    [
+     247.76,
+     -203.81
+    ],
+    [
+     250.55,
+     -206.37
+    ],
+    [
+     253.34,
+     -208.94
+    ],
+    [
+     256.12,
+     -211.52
+    ],
+    [
+     258.9,
+     -214.1
+    ],
+    [
+     261.67,
+     -216.69
+    ],
+    [
+     264.44,
+     -219.29
+    ],
+    [
+     267.21,
+     -221.9
+    ],
+    [
+     269.98,
+     -224.51
+    ],
+    [
+     272.74,
+     -227.13
+    ],
+    [
+     275.51,
+     -229.75
+    ],
+    [
+     278.27,
+     -232.38
+    ],
+    [
+     281.04,
+     -235.01
+    ],
+    [
+     283.8,
+     -237.65
+    ],
+    [
+     286.57,
+     -240.28
+    ],
+    [
+     289.34,
+     -242.93
+    ],
+    [
+     292.11,
+     -245.57
+    ],
+    [
+     294.89,
+     -248.22
+    ],
+    [
+     297.67,
+     -250.87
+    ],
+    [
+     300.46,
+     -253.52
+    ],
+    [
+     303.25,
+     -256.17
+    ],
+    [
+     306.05,
+     -258.82
+    ],
+    [
+     308.85,
+     -261.47
+    ],
+    [
+     311.66,
+     -264.13
+    ],
+    [
+     314.48,
+     -266.78
+    ]
+   ]
+  },
+  {
+   "width_m": 2.65,
+   "points": [
+    [
+     -342.8,
+     -242.93
+    ],
+    [
+     -339.79,
+     -240.88
+    ],
+    [
+     -336.7,
+     -238.8
+    ],
+    [
+     -333.54,
+     -236.69
+    ],
+    [
+     -330.31,
+     -234.57
+    ],
+    [
+     -327.01,
+     -232.42
+    ],
+    [
+     -323.65,
+     -230.25
+    ],
+    [
+     -320.22,
+     -228.06
+    ],
+    [
+     -316.74,
+     -225.84
+    ],
+    [
+     -313.2,
+     -223.62
+    ],
+    [
+     -309.61,
+     -221.37
+    ],
+    [
+     -305.97,
+     -219.1
+    ],
+    [
+     -302.28,
+     -216.82
+    ],
+    [
+     -298.55,
+     -214.53
+    ],
+    [
+     -294.78,
+     -212.22
+    ],
+    [
+     -290.97,
+     -209.9
+    ],
+    [
+     -287.12,
+     -207.57
+    ],
+    [
+     -283.25,
+     -205.23
+    ],
+    [
+     -279.35,
+     -202.88
+    ],
+    [
+     -275.43,
+     -200.51
+    ],
+    [
+     -271.48,
+     -198.15
+    ],
+    [
+     -267.51,
+     -195.77
+    ],
+    [
+     -263.53,
+     -193.39
+    ],
+    [
+     -259.54,
+     -191.0
+    ],
+    [
+     -255.53,
+     -188.61
+    ],
+    [
+     -251.52,
+     -186.22
+    ],
+    [
+     -247.51,
+     -183.82
+    ],
+    [
+     -243.49,
+     -181.43
+    ],
+    [
+     -239.48,
+     -179.03
+    ],
+    [
+     -235.48,
+     -176.64
+    ],
+    [
+     -231.48,
+     -174.25
+    ],
+    [
+     -227.5,
+     -171.86
+    ],
+    [
+     -223.53,
+     -169.47
+    ],
+    [
+     -219.58,
+     -167.09
+    ],
+    [
+     -215.65,
+     -164.72
+    ],
+    [
+     -211.74,
+     -162.35
+    ],
+    [
+     -207.87,
+     -159.99
+    ],
+    [
+     -204.02,
+     -157.64
+    ],
+    [
+     -200.2,
+     -155.3
+    ],
+    [
+     -196.43,
+     -152.97
+    ],
+    [
+     -192.69,
+     -150.66
+    ],
+    [
+     -188.99,
+     -148.35
+    ],
+    [
+     -185.35,
+     -146.06
+    ],
+    [
+     -181.75,
+     -143.79
+    ],
+    [
+     -178.2,
+     -141.53
+    ],
+    [
+     -174.7,
+     -139.29
+    ],
+    [
+     -171.27,
+     -137.06
+    ],
+    [
+     -167.89,
+     -134.86
+    ],
+    [
+     -164.58,
+     -132.67
+    ],
+    [
+     -161.34,
+     -130.51
+    ],
+    [
+     -158.17,
+     -128.36
+    ],
+    [
+     -155.07,
+     -126.24
+    ],
+    [
+     -152.05,
+     -124.15
+    ],
+    [
+     -149.11,
+     -122.07
+    ],
+    [
+     -146.25,
+     -120.03
+    ],
+    [
+     -143.47,
+     -118.01
+    ],
+    [
+     -140.79,
+     -116.02
+    ],
+    [
+     -138.19,
+     -114.05
+    ],
+    [
+     -135.69,
+     -112.12
+    ],
+    [
+     -133.29,
+     -110.22
+    ],
+    [
+     -130.99,
+     -108.35
+    ],
+    [
+     -128.8,
+     -106.52
+    ],
+    [
+     -126.72,
+     -104.75
+    ],
+    [
+     -124.74,
+     -103.04
+    ],
+    [
+     -122.86,
+     -101.38
+    ],
+    [
+     -121.09,
+     -99.77
+    ],
+    [
+     -119.4,
+     -98.21
+    ],
+    [
+     -117.81,
+     -96.69
+    ],
+    [
+     -116.31,
+     -95.22
+    ],
+    [
+     -114.89,
+     -93.79
+    ],
+    [
+     -113.56,
+     -92.39
+    ],
+    [
+     -112.3,
+     -91.04
+    ],
+    [
+     -111.11,
+     -89.72
+    ],
+    [
+     -110.0,
+     -88.42
+    ],
+    [
+     -108.95,
+     -87.16
+    ],
+    [
+     -107.97,
+     -85.93
+    ],
+    [
+     -107.05,
+     -84.72
+    ],
+    [
+     -106.18,
+     -83.53
+    ],
+    [
+     -105.37,
+     -82.36
+    ],
+    [
+     -104.61,
+     -81.21
+    ],
+    [
+     -103.89,
+     -80.08
+    ],
+    [
+     -103.22,
+     -78.96
+    ],
+    [
+     -102.58,
+     -77.84
+    ],
+    [
+     -101.98,
+     -76.74
+    ],
+    [
+     -101.42,
+     -75.64
+    ],
+    [
+     -100.88,
+     -74.55
+    ],
+    [
+     -100.37,
+     -73.46
+    ],
+    [
+     -99.88,
+     -72.36
+    ],
+    [
+     -99.4,
+     -71.27
+    ],
+    [
+     -98.95,
+     -70.17
+    ],
+    [
+     -98.5,
+     -69.05
+    ],
+    [
+     -98.06,
+     -67.93
+    ],
+    [
+     -97.62,
+     -66.8
+    ],
+    [
+     -97.19,
+     -65.65
+    ],
+    [
+     -96.75,
+     -64.48
+    ],
+    [
+     -96.31,
+     -63.3
+    ],
+    [
+     -95.86,
+     -62.09
+    ],
+    [
+     -95.39,
+     -60.86
+    ],
+    [
+     -94.91,
+     -59.6
+    ],
+    [
+     -94.41,
+     -58.31
+    ],
+    [
+     -93.88,
+     -56.99
+    ],
+    [
+     -93.33,
+     -55.63
+    ],
+    [
+     -92.74,
+     -54.24
+    ],
+    [
+     -92.13,
+     -52.81
+    ],
+    [
+     -91.47,
+     -51.34
+    ],
+    [
+     -90.77,
+     -49.83
+    ],
+    [
+     -90.03,
+     -48.27
+    ],
+    [
+     -89.24,
+     -46.66
+    ],
+    [
+     -88.4,
+     -45.0
+    ],
+    [
+     -87.5,
+     -43.29
+    ],
+    [
+     -86.55,
+     -41.53
+    ],
+    [
+     -85.53,
+     -39.71
+    ],
+    [
+     -84.44,
+     -37.83
+    ],
+    [
+     -83.29,
+     -35.88
+    ],
+    [
+     -82.07,
+     -33.88
+    ],
+    [
+     -80.76,
+     -31.8
+    ],
+    [
+     -79.38,
+     -29.66
+    ],
+    [
+     -77.92,
+     -27.44
+    ],
+    [
+     -76.37,
+     -25.16
+    ],
+    [
+     -74.73,
+     -22.79
+    ],
+    [
+     -72.99,
+     -20.35
+    ],
+    [
+     -71.18,
+     -17.82
+    ],
+    [
+     -69.32,
+     -15.2
+    ],
+    [
+     -67.4,
+     -12.5
+    ],
+    [
+     -65.44,
+     -9.72
+    ],
+    [
+     -63.42,
+     -6.85
+    ],
+    [
+     -61.35,
+     -3.91
+    ],
+    [
+     -59.24,
+     -0.89
+    ],
+    [
+     -57.08,
+     2.2
+    ],
+    [
+     -54.88,
+     5.35
+    ],
+    [
+     -52.63,
+     8.57
+    ],
+    [
+     -50.35,
+     11.86
+    ],
+    [
+     -48.02,
+     15.2
+    ],
+    [
+     -45.66,
+     18.6
+    ],
+    [
+     -43.25,
+     22.06
+    ],
+    [
+     -40.82,
+     25.57
+    ],
+    [
+     -38.34,
+     29.12
+    ],
+    [
+     -35.84,
+     32.72
+    ],
+    [
+     -33.3,
+     36.36
+    ],
+    [
+     -30.74,
+     40.05
+    ],
+    [
+     -28.14,
+     43.77
+    ],
+    [
+     -25.52,
+     47.52
+    ],
+    [
+     -22.87,
+     51.3
+    ],
+    [
+     -20.2,
+     55.12
+    ],
+    [
+     -17.51,
+     58.95
+    ],
+    [
+     -14.79,
+     62.81
+    ],
+    [
+     -12.05,
+     66.69
+    ],
+    [
+     -9.3,
+     70.59
+    ],
+    [
+     -6.53,
+     74.5
+    ],
+    [
+     -3.74,
+     78.42
+    ],
+    [
+     -0.93,
+     82.34
+    ],
+    [
+     1.88,
+     86.28
+    ],
+    [
+     4.71,
+     90.21
+    ],
+    [
+     7.55,
+     94.15
+    ],
+    [
+     10.4,
+     98.08
+    ],
+    [
+     13.25,
+     102.0
+    ],
+    [
+     16.11,
+     105.92
+    ],
+    [
+     18.98,
+     109.82
+    ],
+    [
+     21.84,
+     113.71
+    ],
+    [
+     24.71,
+     117.58
+    ],
+    [
+     27.59,
+     121.43
+    ],
+    [
+     30.45,
+     125.25
+    ],
+    [
+     33.32,
+     129.05
+    ],
+    [
+     36.19,
+     132.82
+    ],
+    [
+     39.04,
+     136.55
+    ],
+    [
+     41.89,
+     140.25
+    ],
+    [
+     44.74,
+     143.92
+    ],
+    [
+     47.57,
+     147.54
+    ],
+    [
+     50.39,
+     151.11
+    ],
+    [
+     53.21,
+     154.64
+    ],
+    [
+     56.0,
+     158.12
+    ],
+    [
+     58.78,
+     161.55
+    ],
+    [
+     61.55,
+     164.92
+    ],
+    [
+     64.3,
+     168.24
+    ],
+    [
+     67.03,
+     171.49
+    ],
+    [
+     69.73,
+     174.68
+    ],
+    [
+     72.42,
+     177.8
+    ],
+    [
+     75.08,
+     180.85
+    ],
+    [
+     77.72,
+     183.83
+    ],
+    [
+     80.33,
+     186.73
+    ],
+    [
+     82.91,
+     189.56
+    ],
+    [
+     85.48,
+     192.31
+    ],
+    [
+     88.05,
+     194.99
+    ],
+    [
+     90.63,
+     197.62
+    ],
+    [
+     93.21,
+     200.18
+    ],
+    [
+     95.8,
+     202.69
+    ],
+    [
+     98.39,
+     205.14
+    ],
+    [
+     100.98,
+     207.54
+    ],
+    [
+     103.57,
+     209.89
+    ],
+    [
+     106.17,
+     212.18
+    ],
+    [
+     108.77,
+     214.43
+    ],
+    [
+     111.37,
+     216.64
+    ],
+    [
+     113.97,
+     218.8
+    ],
+    [
+     116.57,
+     220.92
+    ],
+    [
+     119.18,
+     223.01
+    ],
+    [
+     121.78,
+     225.05
+    ],
+    [
+     124.39,
+     227.06
+    ],
+    [
+     126.99,
+     229.04
+    ],
+    [
+     129.6,
+     230.99
+    ],
+    [
+     132.2,
+     232.91
+    ],
+    [
+     134.81,
+     234.81
+    ],
+    [
+     137.41,
+     236.68
+    ],
+    [
+     140.01,
+     238.53
+    ],
+    [
+     142.61,
+     240.36
+    ],
+    [
+     145.21,
+     242.17
+    ],
+    [
+     147.81,
+     243.97
+    ],
+    [
+     150.4,
+     245.76
+    ],
+    [
+     152.99,
+     247.53
+    ],
+    [
+     155.58,
+     249.29
+    ],
+    [
+     158.16,
+     251.05
+    ],
+    [
+     160.75,
+     252.8
+    ],
+    [
+     163.32,
+     254.55
+    ],
+    [
+     165.9,
+     256.3
+    ],
+    [
+     168.46,
+     258.05
+    ],
+    [
+     171.03,
+     259.81
+    ],
+    [
+     173.59,
+     261.57
+    ],
+    [
+     176.14,
+     263.34
+    ],
+    [
+     178.69,
+     265.12
+    ],
+    [
+     181.23,
+     266.91
+    ],
+    [
+     183.77,
+     268.71
+    ],
+    [
+     186.3,
+     270.54
+    ],
+    [
+     188.83,
+     272.38
+    ],
+    [
+     191.34,
+     274.24
+    ],
+    [
+     193.85,
+     276.12
+    ],
+    [
+     196.36,
+     278.03
+    ],
+    [
+     198.85,
+     279.96
+    ],
+    [
+     201.34,
+     281.93
+    ],
+    [
+     203.82,
+     283.93
+    ],
+    [
+     206.29,
+     285.96
+    ],
+    [
+     208.75,
+     288.02
+    ],
+    [
+     211.2,
+     290.12
+    ],
+    [
+     213.64,
+     292.27
+    ],
+    [
+     216.08,
+     294.45
+    ],
+    [
+     218.5,
+     296.68
+    ],
+    [
+     220.91,
+     298.95
+    ],
+    [
+     223.31,
+     301.28
+    ],
+    [
+     225.71,
+     303.65
+    ],
+    [
+     228.09,
+     306.07
+    ],
+    [
+     230.46,
+     308.56
+    ],
+    [
+     232.81,
+     311.09
+    ]
+   ]
+  }
+ ],
+ "open_lawn_note": "no trees within 35 m of the centre; specimen trees 40-105 m; groves 105-165 m; tree belt 175-300 m with 3 gaps; far belt 320-440 m"
+}

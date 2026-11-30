@@ -1,0 +1,12 @@
+# generated or downloaded (see tools/fetch_assets.ps1); not stored in git
+assets/trees/
+assets/polyhaven/
+assets/park/*.jpg
+data/
+smoke/
+smoke_*/
+cache/
+logs/
+checks/
+checks_*/
+showcase/
