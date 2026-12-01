@@ -11,7 +11,8 @@ def set_sky(cat, el, az, hdri_i=0, rot=0.0):
     L = dict(clear=(1600, 6000, 450), cloudy=(650, 6500, 600), overcast=(120, 7000, 650), dusk=(900, 3100, 230))[cat]
     set_sun(el, az, L[0] * LIGHT_SCALE, L[1]); dome.GetTextureFileAttr().Set(S3 + SKIES[cat][hdri_i % len(SKIES[cat])]); dome.GetIntensityAttr().Set(float(L[2] * LIGHT_SCALE)); dome_rot.Set(float(rot))
 def look(eye, tgt, hfov):
-    set_trees([np.asarray(eye, float)])   # NVIDIA tree models near this camera, proxies elsewhere (as in the sequences)
+    set_trees([dict(eye=np.asarray(eye, float), tgt=np.asarray(tgt, float), hfov=hfov)])   # all trees are NVIDIA models (frustum-culled with TREE_CULL=frustum)
+    if VEG is not None: VEG.place([dict(eye=np.asarray(eye, float), tgt=np.asarray(tgt, float), hfov=hfov)], W, H, seed=1)
     f = 20.955 / 2 / math.tan(math.radians(hfov) / 2); cam0.GetFocalLengthAttr().Set(float(f)); op0.Set(look_at_matrix(np.asarray(eye, float), np.asarray(tgt, float), M))
 def render(warm=6):
     settle(app, 4)
@@ -43,12 +44,12 @@ def show_items(items):
 hide_all(); set_sky("clear", 48, 200, 1, 40)
 ex0 = edge_x(0.0); exm = edge_x(-60.0)
 def at(e, az, el, d=100.0): e = np.asarray(e, float); return e + d * dir_from(el, az)
-shots = [("scene_overview.jpg", (-330, -250, 190), (ex0 - 20, 20, 0), 70, "Overview: dense forest (right) opening onto the large open grass field (left), thin tree lines around the far end of the field; no drones, no distractors."),
-         ("scene_overview_high.jpg", (-160, 0, 520), (-40, 0, 0), 80, "High view over the field towards the forest edge (top of the image = +x, into the forest)."),
-         ("scene_view_horizon_forest_edge.jpg", (exm - 110, -60, 2.0), at((exm - 110, -60, 2.0), 12, 5), 70, "Horizon view from the field (camera 2 m high, 5 deg up) towards the forest edge, as in the `horizon` sequences."),
+shots = [("scene_overview.jpg", (-330, -250, 190), (ex0 - 20, 20, 0), 70, "PREVIEW ONLY (high viewpoint, not a dataset camera). Overview: dense forest (right) opening onto the large open grass field (left), thin tree lines around the far end of the field; no drones, no distractors."),
+         ("scene_overview_high.jpg", (-160, 0, 520), (-40, 0, 0), 80, "PREVIEW ONLY (high viewpoint, not a dataset camera). High view over the field towards the forest edge (top of the image = +x, into the forest)."),
+         ("scene_view_horizon_forest_edge.jpg", (exm - 110, -60, 2.0), at((exm - 110, -60, 2.0), 12, 5), 70, "Horizon view from the field (tripod camera 2 m high, 5 deg up) towards the forest edge, as in the `horizon` sequences."),
          ("scene_view_up.jpg", (ex0 - 70, 0, 1.7), at((ex0 - 70, 0, 1.7), 10, 30), 65, "Up view from the field (camera 1.7 m high, 30 deg up): mostly sky with the forest canopy at the bottom, as in the `up` sequences."),
          ("scene_view_along_edge.jpg", (edge_x(-150.0) - 18, -150, 2.0), (edge_x(0.0) - 8, 0, 9), 70, "Along the forest edge: layered tree line (tall canopy, small trees in front) on the right, the field on the left."),
-         ("scene_view_down.jpg", (-170, -30, 110), (-150, 0, 0), 60, "Down view from 110 m over the open field, as in the `down` sequences (the field is the z = 0 plane)."),
+         ("scene_view_canopy_up.jpg", (edge_x(0.0) + 20, 2, 1.5), at((edge_x(0.0) + 20, 2, 1.5), 40, 65), 75, "Canopy view: tripod camera 1.5 m high, 20 m inside the forest, looking up through the canopy, as in the `canopy` sequences."),
          ("scene_view_inside_edge.jpg", (ex0 + 6, 3, 1.7), at((ex0 + 6, 3, 1.7), 180, 3), 80, "From just inside the forest edge looking out over the field.")]
 for name, e, t, fov, cap in shots:
     look(e, t, fov); img, dep, cg = render(10); save(img, name, cap)

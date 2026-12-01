@@ -7,6 +7,8 @@ plus distractor labels kept apart from the drone labels.
 ## What is in a sequence
 
 A static rig of 4 pinhole cameras (no lens distortion) watching the same drones for 60 frames at 10 fps, 1280 x 720.
+Every camera is stationary for the whole sequence (no camera motion) and stands on the ground on a tripod, 1-2 m above the local ground
+(`CAM_H_MIN` / `CAM_H_MAX`). There are no raised or aerial cameras.
 Every camera folder is also a normal single-camera clip.
 
 | camera | role |
@@ -14,19 +16,36 @@ Every camera folder is also a normal single-camera clip.
 | cam0 | reference |
 | cam1 | same centre as cam0, rotated (pair 0-1 is rotation only: one homography is exact for every pixel) |
 | cam2 | short baseline from cam0, looks at the drones (parallax) |
-| cam3 | wide baseline around the drones (down views also zoom in) |
+| cam3 | wide baseline around the drones (canopy views: another spot in the forest) |
 
 Three view families:
-- Scene: dense forest on the +x side (layered edge: tall canopy plus small trees in front, wavy edge line at x = 20-70 m), open grass field
-  on the -x side (about 430 m deep, thin tree lines at its far end and sides). Cameras stand in the field; up / horizon views mostly face the forest edge.
-  `edge_mode` (meta.json) for up / horizon views: `none`, `along` (swarm flies along the tree line, in front of it) or `out_of` (swarm comes out over the canopy into the field).
-- `up`: cameras 1.5-12 m above the field looking up at drones against the sky, often with the forest canopy at the bottom of the frame.
-- `horizon`: cameras 1.5-6 m above the field, 45-220 m from the forest edge, looking nearly level; forest edge and field in the frame.
-- `down`: cameras above the open field looking down 52-80 deg (ground target at least 95 m from the forest edge); drones between the cameras and the field.
-  The lawn is the plane z = 0, so the ground homography is exact on lawn pixels (trees are not on the plane; use the plane mask).
+- Scene (`forest_field_v3`): dense forest on the +x side (5,240 real NVIDIA tree models of 7 species: Black_Oak, Red_Oak, Sugar_Maple,
+  American_Beech, Eastern_Hemlock, Douglas_Fir, a few Red_Maple; summer foliage; layered edge with small trees in front, wavy edge line at
+  x = 20-70 m) and an unmown meadow on the -x side (about 430 m deep, dense tree lines at its far end and sides). The meadow is 3D grass
+  right up to the tree line (several NVIDIA and Poly Haven grasses, short and tall, 0.2-0.8 m, noise clumping, bare dirt patches, green /
+  yellow / dry tints, wildflowers and weeds, wind sway every frame), taller in the strip in front of the edge, with shrubs at the edge.
+  The field grass fades out 5-15 m into the forest; the forest floor is leaf litter and moss with ferns, litter clusters, dry branches,
+  shrubs, saplings, logs, stumps and rocks. A dirt path crosses the field and continues ~260 m into the forest (trees cleared along it).
+  Flat-horizon skies only (no mountains behind the forest). Grass and undergrowth are scene objects (not labelled; they occlude like trees).
+- `edge_mode` (meta.json): up views `none`, `along` (swarm flies along the tree line, in front of it) or `out_of` (swarm comes out over the
+  canopy into the field); horizon views also `through_trees`; canopy views `none` or `through_trees`.
+  `through_trees`: drones start 8-15 m inside the forest at 1.2-4.7 m and fly out to the field at 3-5 m/s between the trunks, below the crowns
+  (trunk keep-out 0.6 m + 3 % of the tree height, conifers 0.6 m + 15 %, altitude capped below broadleaf crowns; `events` reports the
+  minimum keep-out margin and any drone-frames touching a tree). Canopy `through_trees` cameras stand in the trees and look out
+  towards the field (level to 20 deg up); undergrowth keeps a clear cone between every camera and the drone volume.
+- `up`: tripod cameras in the field looking up 15-60 deg at drones against the sky, often with the forest canopy at the bottom of the frame.
+- `horizon`: tripod cameras in the field, 45-220 m from the forest edge, looking level to oblique (1-25 deg); forest edge and field in the frame.
+- `canopy`: tripod cameras inside the forest (6-40 m behind the edge) looking up 40-85 deg through the canopy (drones above the trees,
+  seen through gaps and leaves), or (`through_trees`) looking out towards the field at drones flying between the trunks.
+- Occlusion: per drone and frame `centre_occluded`, `occluded_by` (drone id, distractor id or 0 = scene), `occluded_by_scene`,
+  `under_canopy` (below the crown top of a tree it is under); per frame `n_in_image`, `n_occluded_by_scene`; summary in meta.json `occlusion`.
+- Alignment / homography cases (no down views any more): pair cam0-cam1 shares one position, so `H_infinity` is exact for every pixel;
+  for the other pairs use the depth-based dense correspondences (`fma_geom.correspondences`). `H_ground_plane` is still written but at
+  ground-level viewpoints it only covers the few grazing ground pixels (use the plane mask).
 
 Drone counts: `sparse` 1-10 (one crossing pair), `medium` 11-50 and `dense` 51-150 (groups, often a scripted split or merge).
-Cameras are placed so that no tree blocks the line of sight from a camera to the drone volume.
+Field cameras are placed so that no tree blocks the line of sight from a camera to the drone volume; forest cameras only keep clear of trunks
+(and of the lower crowns of conifers).
 
 ### Distractors
 
@@ -37,7 +56,7 @@ Cameras are placed so that no tree blocks the line of sight from a camera to the
 | plane | 3 | 2001+ | procedural small civil high-wing plane (about 11 m span) with spinning propeller | 35-62 m/s, 180-850 m away, gentle turns |
 | helicopter | 4 | 3001+ | procedural light civil helicopter (about 10.6 m rotor) with spinning main and tail rotor | hover or 10-35 m/s, 90-520 m away |
 
-Each sequence has a distractor level: `none`, `few` or `many`. Down views get birds only (planes and helicopters would be above the cameras).
+Each sequence has a distractor level: `none`, `few` or `many`.
 Distractors never appear in the drone labels:
 - `masks/` holds drone ids only (distractor pixels are 0 there), `masks_all/` holds drones and distractors.
 - `gt/gt.txt` and `clusters.jsonl` are drones only; distractors are in `gt/gt_distractors.txt` (class column = class_id) and in the
@@ -52,6 +71,9 @@ Every sequence has a sky category and an overlay, logged in `meta.json` -> `ligh
 Fog / haze and rain are added to the rendered image after rendering: fog uses the rendered depth
 (`I = I0 * t + A * (1 - t)`, `t = exp(-3.912 * range / visibility)`, sky pixels use a fixed transmission); rain adds new streaks every frame.
 `rgb/` has the overlay, `rgb_clean/` is the same render without it. Depth, masks and all labels are the same for both.
+
+Forest sequences (every camera inside the forest) use a forest exposure: film ISO 800 instead of 100, an unshadowed ambient sky fill
+(0.5) and indirect diffuse GI. Without it the realtime renderer leaves the forest floor nearly black. Logged in `lighting.exposure`.
 
 ## Folder layout
 
@@ -98,7 +120,11 @@ Same as v1:
 | `tools/gen_fma_v2.py` | renders sequences (Isaac Sim python; reuses `common.py` from the drone kit, read only) |
 | `tools/distractors.py` | builds the bird / plane / helicopter models and plans their motion |
 | `tools/weather.py` | fog / haze / rain overlays |
-| `tools/make_park.py` | makes the forest-field layout (tree positions, forest edge, track) and the ground texture |
+| `tools/make_park.py` | makes the forest-field layout (tree positions, forest edge, dirt path, edge shrubs), the ground texture and the meadow maps |
+| `tools/grass.py` | meadow grass and wildflowers (wind sway), forest-floor undergrowth, edge shrubs, clearance cone |
+| `tools/fetch_vegetation.py`, `tools/fetch_polyhaven_models.py` | download the NVIDIA vegetation and Poly Haven plant models (follow every USD / MDL dependency) |
+| `tools/preview_v3.py` | scene previews from the dataset tripod cameras (run inside gen_fma_v2.py, `SHOW_SCRIPT=preview_v3.py`) |
+| `tools/run_all.sh`, `tools/run_docker.sh`, `VECTOR.md` | Linux / Docker run on the lab GPU machine |
 | `tools/showcase.py`, `tools/showcase_stills.py` | clean stills of the scene, each drone model, each distractor and the weather settings |
 | `tools/run_all.ps1` | runs the generator in chunks; resumable |
 | `tools/make_index.py` | writes splits.json and summary.json |
@@ -124,8 +150,9 @@ See `assets/ASSETS.md` for the full list with links.
 | asset | source | licence |
 |---|---|---|
 | Drone models (cf2x, Isaac Quadcopter, ARL-Robot-1) | NVIDIA Isaac Sim 6.2 content server | NVIDIA Isaac Sim asset terms |
-| Trees: Black_Oak, Red_Oak, Red_Maple, Douglas_Fir (USD, MDL, textures; local copies in assets/trees) | NVIDIA Omniverse content server, Assets/Vegetation/Trees | NVIDIA Omniverse / Isaac Sim asset terms; check them before redistributing the tree files |
-| Proxy trees (far tree lines) | primitives made by the generator | made for this dataset, no restrictions |
+| Trees: Black_Oak, Red_Oak, Red_Maple, Douglas_Fir, American_Beech, Sugar_Maple, Eastern_Hemlock (assets/trees) | NVIDIA Omniverse content server, Assets/Vegetation/Trees | NVIDIA Omniverse / Isaac Sim asset terms; check them before redistributing the files |
+| Grass, shrubs, fern, leaf litter, rocks: Grass_Short_A/B/C, Fountain_Grass_Short, Prairie_Dropseed, Switchgrass, Lupin, Privet, Rhododendron, Japanese_Painted_Fern, fallcluster1, oakfall1, maplefall1, rock_small_01/04/07 (assets/grass) | NVIDIA Omniverse content server, Assets/Vegetation/{Shrub,Plant_Tropical,Debris,Rocks} | NVIDIA Omniverse / Isaac Sim asset terms |
+| Meadow and forest-floor models: grass_medium_01/02, dandelion_01, shrub_sorrel_01, weed_plant_02, nettle_plant, fern_02, moss_01, dead_tree_trunk, tree_stump_01, dry_branches_medium_01, shrub_02, shrub_03, fir_sapling, pine_sapling_small (assets/ph_models) | Poly Haven (polyhaven.com/models) | CC0 |
 | Ground texture photos: aerial_grass_rock, grass_ground, leafy_grass, park_dirt | Poly Haven | CC0 |
 | Sky HDRIs (Poly Haven files hosted on the NVIDIA content server) | Poly Haven | CC0 |
 | Birds, planes, helicopters | primitives made by `tools/distractors.py` | made for this dataset, no restrictions |
@@ -138,5 +165,13 @@ the distractors are procedural instead.
 - Static rigs: the cameras do not move within a sequence. No motion blur, no sensor noise. RGB is JPEG quality 95.
 - Distractor models are simple primitive shapes; at typical distances they are a few to a few dozen pixels, up close they look simple.
 - Fog, haze and rain are image overlays, not rendered volumes; rain streaks are not in depth or masks.
-- Trees and the HDRI horizon are not on the ground plane: use the plane mask before using H_ground_plane.
+- Trees, grass and the HDRI horizon are not on the ground plane: use the plane mask before using H_ground_plane.
+- Grass and undergrowth are placed per sequence only where a camera can see them (frusta, distance bands); a camera of another sequence at
+  the same spot would see different clumps. Beyond 260 m the meadow is the ground texture only.
+- The full scene with instance segmentation needs more than 12 GB of GPU memory: on smaller GPUs use the split passes (`MASK_PASS`, see
+  DATA_COLLECTION.md); masks are identical, the masks pass only drops trees outside every camera frustum.
+- Forest lighting: the ambient fill is not shadowed, so shade under the canopy is flatter than in a real forest.
+- Red_Oak ships autumn (red) foliage; the green-leaf swap (`SUMMER_LEAVES`) does not change it in the render, so Red_Oak is kept rare (1.5 %
+  of the trees, none on the forest edge) and a few red crowns remain in the forest.
+- through_trees drones keep clear of trunks except a few frames in the densest rigs (meta `events`: `drone_frames_touching_a_tree`).
 - Drone and distractor motion is scripted, not flight physics. Clusters are per frame and not linked over time.

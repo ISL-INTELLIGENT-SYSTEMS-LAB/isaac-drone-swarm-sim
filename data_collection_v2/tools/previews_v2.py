@@ -17,7 +17,7 @@ def grid(tiles, cols, w=640):
     return np.vstack([np.hstack(tiles[r * cols:(r + 1) * cols]) for r in range(len(tiles) // cols)])
 # 1) park scene views: clean renders, one per view type x a few sequences
 pick = []
-for v in ("up", "horizon", "down"):
+for v in ("up", "horizon", "canopy"):
     c = [s for s, m in metas.items() if m["view"] == v]
     pick += c[:2]
 tiles = []

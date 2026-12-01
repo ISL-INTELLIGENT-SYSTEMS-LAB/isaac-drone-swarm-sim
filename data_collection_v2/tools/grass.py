@@ -1,0 +1,278 @@
+"""Meadow grass, wildflowers, forest-floor undergrowth and edge shrubs for the forest-field scene. Scene only: not labelled,
+but they occlude like any scene object (occluded_by = 0).
+
+Assets (all real models, no primitives):
+  NVIDIA Omniverse vegetation (assets/grass/, cm units): Grass_Short_A/B/C, Fountain_Grass_Short, Prairie_Dropseed, Switchgrass, Lupin,
+      Privet, Rhododendron, Japanese_Painted_Fern, leaf-litter clusters (fallcluster1, oakfall1, maplefall1), rock_small_01/04/07.
+  Poly Haven CC0 models (assets/ph_models/, metres): grass_medium_01 / _02 (+ dry-tint variants), dandelion_01, shrub_sorrel_01,
+      weed_plant_02, nettle_plant, fern_02, moss_01, dead_tree_trunk (logs), tree_stump_01, dry_branches_medium_01, shrub_02, shrub_03,
+      fir_sapling, pine_sapling_small. Each Poly Haven file holds several variants side by side; every variant is its own prototype.
+
+Meadow (unmown, no lawn): placed per sequence only where a camera can see the ground (union of the camera frusta) in distance bands
+(0-12 m every 0.22 m, 12-40 m every 0.40 m, 40-120 m every 0.8 m, 120-260 m every 1.6 m; beyond: the ground texture). Mix of short
+and tall grasses, random height ~0.2-0.8 m, clumping from a noise density map with bare dirt patches (assets/park/meadow_maps.npz, the
+same map darkens / bares the ground texture), green / yellow / dry-brown tints (Poly Haven dry variants and straw-coloured species,
+following the dryness map), a few wildflowers and weeds. Taller, more mixed grass in the 12 m strip in front of the tree line.
+Into the forest the field grass fades out between 5 and 15 m behind the edge; deeper in only sparse grass in canopy gaps.
+Wind: every meadow clump is tilted about its base each frame (travelling gust wave + flutter).
+Forest floor (within 70 m of a camera): ferns, moss, leaf litter, dry branches, small shrubs, saplings, logs, stumps, rocks,
+on top of the leaf-litter / moss ground texture; plus the edge shrubs of park_layout.json (Privet / Switchgrass).
+Clearance: no undergrowth item inside the central cone (half-angle 0.5 x half the horizontal FOV) between a camera and the drone volume,
+none within 0.8 m of a camera, none on a drone flight path (so foreground clutter stays at the image edges); no plants on the dirt path
+or inside trunks."""
+import os, math, json, numpy as np
+try:
+    from pxr import Usd, UsdGeom, Gf, Vt, Sdf
+except ImportError: Usd = UsdGeom = Gf = Vt = Sdf = None
+
+BANDS = [(0.0, 12.0, 0.22, "near"), (12.0, 40.0, 0.40, "mid"), (40.0, 120.0, 0.8, "far"), (120.0, 260.0, 1.6, "vfar")]
+FOREST_R, FOREST_S = 70.0, 1.0
+# meadow mix: name -> (weights near / mid / far / vfar, height range m, xy-scale mode)   "nvz": NVIDIA flat patch, z stretched to the height
+MEADOW = {
+    "ph:grass_medium_02": ((0.28, 0.26, 0.10, 0.0), (0.25, 0.8), "u"),
+    "ph:grass_medium_01:large": ((0.18, 0.18, 0.0, 0.0), (0.2, 0.6), "u"),
+    "ph:grass_medium_01:medium": ((0.06, 0.0, 0.0, 0.0), (0.15, 0.4), "u"),
+    "nv:Grass_Short_C": ((0.12, 0.0, 0.0, 0.0), (0.15, 0.4), "nvz"),
+    "nv:Grass_Short_B": ((0.08, 0.14, 0.0, 0.0), (0.2, 0.45), "nvz"),
+    "nv:Grass_Short_A": ((0.0, 0.0, 0.30, 0.45), (0.25, 0.5), "nvz"),
+    "nv:Fountain_Grass_Short": ((0.05, 0.10, 0.20, 0.25), (0.4, 0.8), "u"),
+    "nv:Prairie_Dropseed": ((0.05, 0.10, 0.20, 0.30), (0.35, 0.75), "u"),
+    "nv:Switchgrass": ((0.02, 0.06, 0.12, 0.0), (0.6, 1.1), "u"),
+    "ph:dandelion_01": ((0.04, 0.04, 0.0, 0.0), (0.12, 0.35), "u"),
+    "ph:shrub_sorrel_01": ((0.03, 0.02, 0.0, 0.0), (0.1, 0.3), "u"),
+    "ph:weed_plant_02": ((0.03, 0.02, 0.0, 0.0), (0.1, 0.3), "u"),
+    "ph:nettle_plant:tall": ((0.02, 0.02, 0.0, 0.0), (0.4, 0.9), "u"),
+    "nv:Lupin": ((0.02, 0.04, 0.08, 0.0), (0.5, 0.9), "u"),
+}
+DRYABLE = {"grass_medium_01", "grass_medium_02", "nettle_plant"}
+# forest floor: name -> (probability per 1 m cell, height range m, min depth into the forest m, max depth)
+FLOOR = {
+    "ph:fern_02": (0.22, (0.35, 0.8), 2, 1e9), "nv:Japanese_Painted_Fern": (0.08, (0.3, 0.6), 3, 1e9),
+    "ph:moss_01": (0.12, (0.08, 0.2), 6, 1e9), "nv:fallcluster1": (0.05, None, 1, 1e9), "nv:oakfall1": (0.04, None, 1, 1e9), "nv:maplefall1": (0.03, None, 1, 1e9),
+    "ph:dry_branches_medium_01": (0.04, None, 2, 1e9), "ph:shrub_02": (0.012, (0.8, 1.6), 3, 1e9), "ph:shrub_03": (0.02, (0.3, 0.6), 2, 1e9),
+    "nv:Rhododendron": (0.008, (1.0, 1.8), 6, 1e9), "nv:Privet": (0.006, (0.8, 1.6), 3, 60),
+    "ph:fir_sapling": (0.008, (0.8, 2.2), 4, 1e9), "ph:pine_sapling_small": (0.007, (0.8, 2.0), 4, 1e9),
+    "ph:dead_tree_trunk": (0.004, None, 6, 1e9), "ph:tree_stump_01": (0.003, None, 4, 1e9),
+    "nv:rock_small_01": (0.002, None, 3, 1e9), "nv:rock_small_04": (0.002, None, 3, 1e9), "nv:rock_small_07": (0.002, None, 3, 1e9),
+    "ph:nettle_plant:tall": (0.02, (0.4, 0.9), 0, 20),
+}
+SCALE_RANGE = {"ph:dead_tree_trunk": (1.2, 2.2), "ph:tree_stump_01": (0.8, 1.4), "ph:dry_branches_medium_01": (1.0, 2.0),
+               "nv:fallcluster1": (2.0, 4.0), "nv:oakfall1": (2.0, 4.0), "nv:maplefall1": (2.0, 4.0), "nv:rock_small_01": (1.0, 3.0), "nv:rock_small_04": (1.0, 3.0), "nv:rock_small_07": (1.0, 3.0)}
+
+def _np(a, T, dt=np.float32):
+    a = np.ascontiguousarray(a, dt); return T.FromNumpy(a) if hasattr(T, "FromNumpy") else T([tuple(map(float, x)) for x in a])
+def _quath(w, x, y, z):
+    q = np.stack([w, x, y, z], 1)
+    try: return Vt.QuathArray.FromNumpy(np.ascontiguousarray(q, np.float16))
+    except Exception: return Vt.QuathArray([Gf.Quath(float(a), float(b), float(c), float(d)) for a, b, c, d in q])
+
+class Raster:
+    """boolean raster (0.25 m) of keep-out discs: the dirt paths (+15 cm) and the tree trunks."""
+    def __init__(self, half=450.0, res=0.25):
+        self.half, self.res = half, res; self.n = int(2 * half / res); self.m = np.zeros((self.n, self.n), bool)
+    def disc(self, x, y, r):
+        k = int(math.ceil(r / self.res)); j, i = int((x + self.half) / self.res), int((y + self.half) / self.res)
+        if not (k <= i < self.n - k and k <= j < self.n - k): return
+        oy, ox = np.mgrid[-k:k + 1, -k:k + 1]; self.m[i - k:i + k + 1, j - k:j + k + 1] |= np.hypot(ox, oy) * self.res <= r
+    def path(self, p):
+        P = np.asarray(p["points"], float); r = p["width_m"] / 2 + 0.15
+        for a, b in zip(P[:-1], P[1:]):
+            for x, y in np.linspace(a, b, max(2, int(np.linalg.norm(b - a) / 0.2) + 1)): self.disc(x, y, r)
+    def __call__(self, X, Y):
+        j = np.clip(((X + self.half) / self.res).astype(int), 0, self.n - 1); i = np.clip(((Y + self.half) / self.res).astype(int), 0, self.n - 1); return self.m[i, j]
+
+class Maps:
+    """meadow density / dryness / bare maps (0.5 m/px, row 0 = +y); flat defaults if the file is missing."""
+    def __init__(self, path):
+        self.ok = os.path.exists(path)
+        if self.ok:
+            z = np.load(path); self.d, self.dry, self.bare = (z[k].astype(np.float32) for k in ("density", "dry", "bare")); self.n = self.d.shape[0]
+    def at(self, X, Y):
+        if not self.ok: return np.full(len(X), 0.7), np.full(len(X), 0.4), np.zeros(len(X))
+        j = np.clip(((X + 450) / 900 * self.n).astype(int), 0, self.n - 1); i = np.clip(((450 - Y) / 900 * self.n).astype(int), 0, self.n - 1)
+        return self.d[i, j], self.dry[i, j], self.bare[i, j]
+
+class Vegetation:
+    def __init__(self, stage, root_dir, layout, edge_x, field_end, trees_xyh, under_crown=None, seed=3, wind_az_deg=35.0, max_clumps=None):
+        self.stage, self.field_end, self.under_crown = stage, field_end, under_crown
+        self.gdir = os.path.join(root_dir, "assets", "grass"); self.pdir = os.path.join(root_dir, "assets", "ph_models")
+        self.ey = np.asarray(layout["forest_edge"]["y"], float); self.ex = np.asarray(layout["forest_edge"]["x"], float)
+        self.maps = Maps(os.path.join(root_dir, "assets", "park", "meadow_maps.npz"))
+        self.keep_out = Raster()
+        for p in layout.get("paths", []): self.keep_out.path(p)
+        for tx_, ty_, th_ in np.asarray(trees_xyh, float): self.keep_out.disc(tx_, ty_, 0.25 + 0.02 * th_)
+        self.rng = np.random.default_rng(seed); self.n = 0; self.counts = {}; self.max = int(max_clumps or os.environ.get("GRASS_MAX", "250000"))
+        w = math.radians(wind_az_deg); self.wd = np.array([math.cos(w), math.sin(w)]); self._src = {}; self.missing = []
+        # prototypes
+        self.G = UsdGeom.PointInstancer.Define(stage, "/Root/Grass"); self.U = UsdGeom.PointInstancer.Define(stage, "/Root/Undergrowth")
+        self.gp, self.up = [], []          # (key, variant name, dry, native height, half width)
+        self.gkeys = {k: self._protos(k, "/Root/Grass/Prototypes", self.gp, dry=True) for k in MEADOW}
+        self.ukeys = {k: self._protos(k, "/Root/Undergrowth/Prototypes", self.up) for k in list(FLOOR) + ["nv:Switchgrass#edge", "nv:Privet#edge"]}
+        for inst, pl in ((self.G, self.gp), (self.U, self.up)):
+            inst.CreatePrototypesRel().SetTargets([Sdf.Path(p[5]) for p in pl])
+            for a in ("ProtoIndices", "Positions", "Orientations", "Scales"): getattr(inst, f"Create{a}Attr")([])
+        self.layout_ug = layout.get("undergrowth", []); self.n_under = 0
+        if self.missing: print("[grass] missing assets (skipped):", sorted(set(self.missing)))
+
+    def _source(self, f):
+        if f not in self._src:
+            st = Usd.Stage.Open(f); dp = st.GetDefaultPrim() or st.GetPseudoRoot().GetChildren()[0]; bc = UsdGeom.BBoxCache(0, ["default", "render"])
+            kids = {}
+            for c in dp.GetChildren():
+                r = bc.ComputeWorldBound(c).ComputeAlignedRange()
+                if not r.IsEmpty() and c.GetTypeName() in ("Xform", "Mesh", ""): kids[c.GetName()] = (np.array(r.GetMin()), np.array(r.GetMax()))
+            r = bc.ComputeWorldBound(dp).ComputeAlignedRange(); self._src[f] = (dp.GetName(), kids, (np.array(r.GetMin()), np.array(r.GetMax())))
+        return self._src[f]
+
+    def _protos(self, key, base, plist, dry=False):
+        """key 'nv:<name>' (whole file) or 'ph:<id>[:<variant filter>]' (one prototype per variant). Returns prototype indices."""
+        src, name = key.split("#")[0].split(":", 1)[0], key.split("#")[0].split(":", 1)[1]; filt = None
+        if ":" in name: name, filt = name.split(":", 1)
+        out = []
+        if src == "nv":
+            f = os.path.join(self.gdir, name + ".usd")
+            if not os.path.exists(f): self.missing.append(name); return out
+            _, _, (lo, hi) = self._source(f); path = f"{base}/{name}{'_e' if '#' in key else ''}"
+            pr = self.stage.DefinePrim(path, "Xform"); pr.GetReferences().AddReference(f.replace("\\", "/"))
+            out.append(len(plist)); plist.append((key, name, False, float(hi[2] - max(lo[2], 0)), float(max(hi[0] - lo[0], hi[1] - lo[1]) / 2), path))
+            return out
+        variants = [(name, False)] + ([(name, True)] if dry and name in DRYABLE else [])
+        for nm, is_dry in variants:
+            f = os.path.join(self.pdir, nm, f"{nm}_dry.usda" if is_dry else f"{nm}_1k.usdc")
+            if not os.path.exists(f): self.missing.append(os.path.basename(f)); continue
+            dpn, kids, _ = self._source(os.path.join(self.pdir, nm, f"{nm}_1k.usdc"))
+            sel = [k for k in kids if (filt is None or k[len(nm) + 1:].startswith(filt)) and "LOD" not in k.replace("LOD0", "")]
+            for v in sorted(sel)[:int(os.environ.get("PH_VARIANTS", "4"))]:      # a few variants per model (each prototype compiles its own material copy)
+                lo, hi = kids[v]; path = f"{base}/{v}{'_dry' if is_dry else ''}"
+                pr = self.stage.DefinePrim(path, "Xform"); off = UsdGeom.Xform.Define(self.stage, path + "/o")     # offset: variant centre -> origin, base -> z 0
+                off.AddTranslateOp().Set(Gf.Vec3d(-float(lo[0] + hi[0]) / 2, -float(lo[1] + hi[1]) / 2, -float(lo[2])))
+                inner = self.stage.DefinePrim(path + "/o/m", "Xform"); inner.GetReferences().AddReference(f.replace("\\", "/"))
+                for k in kids:
+                    if k != v: self.stage.OverridePrim(path + "/o/m/" + k).SetActive(False)
+                out.append(len(plist)); plist.append((key, v, is_dry, float(hi[2] - lo[2]), float(max(hi[0] - lo[0], hi[1] - lo[1]) / 2), path))
+        return out
+
+    def _visible(self, P, cams, W, H, near_keep=4.0):
+        out = []
+        for c in cams:
+            e = np.asarray(c["eye"], float); f = np.asarray(c["tgt"], float) - e; f /= np.linalg.norm(f)
+            up0 = np.array([0, 0, 1.0]) if abs(f[2]) < 0.995 else np.array([0, 1.0, 0]); r = np.cross(f, up0); r /= np.linalg.norm(r); u = np.cross(r, f)
+            D = np.c_[P[:, 0] - e[0], P[:, 1] - e[1], 0.35 - np.full(len(P), e[2])]; z = D @ f
+            tx = math.tan(math.radians(c["hfov"]) / 2) * 1.08; ty = tx * H / W
+            out.append(((z > 0.05) & (np.abs(D @ r) < tx * z + 0.6) & (np.abs(D @ u) < ty * z + 0.6)) | (np.hypot(D[:, 0], D[:, 1]) < near_keep))
+        return out
+
+    def _grid(self, E, r1, s):
+        lo = np.min(E, 0) - r1; hi = np.max(E, 0) + r1
+        gx = np.arange(math.floor(lo[0] / s), math.ceil(hi[0] / s)) * s; gy = np.arange(math.floor(lo[1] / s), math.ceil(hi[1] / s)) * s
+        if len(gx) * len(gy) > 8e6: return np.zeros(0), np.zeros(0)
+        X, Y = np.meshgrid(gx, gy); X = X.ravel() + self.rng.uniform(-0.48, 0.48, X.size) * s; Y = Y.ravel() + self.rng.uniform(-0.48, 0.48, Y.size) * s
+        k = (np.abs(X) < 448) & (np.abs(Y) < 448); return X[k], Y[k]
+
+    def _pick(self, pidx, n):
+        return np.asarray(pidx)[self.rng.integers(0, len(pidx), n)] if len(pidx) else np.full(n, -1)
+
+    def place(self, cams, W, H, seed=None, drones=None):
+        """cams: dicts with eye, tgt, hfov and optionally aim (drone volume centre). drones: (F, N, 3) positions or None."""
+        if seed is not None: self.rng = np.random.default_rng([int(seed), 77])
+        E = [np.asarray(c["eye"], float)[:2] for c in cams]; self.counts = {}
+        # ---- meadow
+        P_, I_, S_ = [], [], []
+        for bi, (r0, r1, s, nm) in enumerate(BANDS):
+            X, Y = self._grid(E, r1, s)
+            if not len(X): continue
+            ex = np.interp(Y, self.ey, self.ex); dep = X - ex; k = (dep < 1e9) & (X > self.field_end + 3.0); X, Y, ex, dep = X[k], Y[k], ex[k], dep[k]
+            vis = self._visible(np.c_[X, Y], cams, W, H); dmin = np.full(len(X), np.inf)
+            for e, v in zip(E, vis): dmin = np.where(v, np.minimum(dmin, np.hypot(X - e[0], Y - e[1])), dmin)
+            dens, dry, bare = self.maps.at(X, Y)
+            pf = np.where(dep < 5, 1.0, np.where(dep < 15, (15 - dep) / 10, 0.0))      # field grass fades out 5-15 m into the forest
+            if self.under_crown is not None:
+                deep = dep >= 15
+                if deep.any(): gap = ~self.under_crown(X[deep], Y[deep]); pf[deep] = np.where(gap, 0.25, 0.0)   # sparse grass in canopy gaps
+            pf = pf * np.where(dep < 0, np.clip(1.5 * dens, 0, 1) ** 0.7 * (1 - bare), np.clip(dens, 0.3, 1) * 0.8)   # dense meadow, thin in low-density spots, none on bare patches
+            m = (dmin >= r0) & (dmin < r1) & (self.rng.random(len(X)) < pf) & ~self.keep_out(X, Y)
+            X, Y, ex, dep, dens, dry = X[m], Y[m], ex[m], dep[m], dens[m], dry[m]; n = len(X)
+            if not n: self.counts[f"{int(r0)}-{int(r1)}m"] = 0; continue
+            edge = np.clip(1.0 - np.abs(dep) / 12.0, 0, 1) * (dep < 2)                 # unmown strip in front of the tree line: taller
+            keys = list(MEADOW); w = np.array([MEADOW[k][0][bi] for k in keys]); w = w / w.sum(); ki = self.rng.choice(len(keys), n, p=w)
+            I = np.full(n, -1); S = np.zeros((n, 3))
+            for j, key in enumerate(keys):
+                sel = np.nonzero(ki == j)[0]
+                if not len(sel): continue
+                pidx = self.gkeys.get(key, [])
+                if not pidx: continue
+                drys = [p for p in pidx if self.gp[p][2]]; wets = [p for p in pidx if not self.gp[p][2]]
+                use_dry = (self.rng.random(len(sel)) < 0.85 * dry[sel]) & (len(drys) > 0)
+                I[sel] = np.where(use_dry, self._pick(drys, len(sel)) if drys else -1, self._pick(wets or pidx, len(sel)))
+                lo_h, hi_h = MEADOW[key][1]; u = np.clip(0.55 * dens[sel] + 0.45 * self.rng.random(len(sel)), 0, 1)
+                h = (lo_h + (hi_h - lo_h) * u) * (1 + 0.45 * edge[sel]) * (1.0 if bi < 2 else 1.15)
+                nh = np.array([self.gp[p][3] for p in I[sel]])
+                if MEADOW[key][2] == "nvz":
+                    sxy = self.rng.uniform(0.9, 1.6, len(sel)) * (1.0 if bi < 2 else 1.6) / 100.0; S[sel] = np.c_[sxy, sxy, h / nh]
+                else:
+                    sc = h / nh * self.rng.uniform(0.85, 1.15, len(sel)); S[sel] = np.c_[sc, sc, h / nh]
+            ok = I >= 0; self.counts[f"{int(r0)}-{int(r1)}m"] = int(ok.sum())
+            P_.append(np.c_[X, Y, np.zeros(n)][ok]); I_.append(I[ok]); S_.append(S[ok])
+        P = np.vstack(P_) if P_ else np.zeros((0, 3)); I = np.concatenate(I_) if I_ else np.zeros(0, int); S = np.vstack(S_) if S_ else np.zeros((0, 3))
+        if len(P) > self.max: k = np.sort(self.rng.choice(len(P), self.max, replace=False)); P, I, S = P[k], I[k], S[k]
+        self.P, self.I, self.S, self.n = P, I, S, len(P); self.yaw = self.rng.uniform(0, 2 * math.pi, self.n); self.ph = self.rng.uniform(0, 0.8, self.n)
+        self.hgt = S[:, 2] * np.array([self.gp[i][3] for i in I]) if len(I) else np.zeros(0)
+        self.G.GetProtoIndicesAttr().Set(_np(I, Vt.IntArray, np.int32)); self.G.GetPositionsAttr().Set(_np(P, Vt.Vec3fArray)); self.G.GetScalesAttr().Set(_np(S, Vt.Vec3fArray))
+        self.set_time(0.0)
+        # ---- forest floor + edge shrubs (static)
+        X, Y = self._grid(E, FOREST_R, FOREST_S); ex = np.interp(Y, self.ey, self.ex); dep = X - ex
+        vis = self._visible(np.c_[X, Y], cams, W, H, near_keep=6.0); near = np.zeros(len(X), bool)
+        for e, v in zip(E, vis): near |= v & (np.hypot(X - e[0], Y - e[1]) < FOREST_R)
+        k = near & (dep > 0) & ~self.keep_out(X, Y); X, Y, dep = X[k], Y[k], dep[k]
+        UP, UI, US, UY, UH = [], [], [], [], []; keys = list(FLOOR); pr = np.array([FLOOR[q][0] for q in keys])
+        u = self.rng.random(len(X)) * max(1.0, pr.sum()); cum = np.cumsum(pr); ki = np.searchsorted(cum, u)
+        for j, key in enumerate(keys):
+            sel = np.nonzero((ki == j) & (dep >= FLOOR[key][2]) & (dep < FLOOR[key][3]))[0]; pidx = self.ukeys.get(key, [])
+            if not len(sel) or not pidx: continue
+            ii = self._pick(pidx, len(sel)); nh = np.array([self.up[p][3] for p in ii])
+            if FLOOR[key][1] is not None: h = self.rng.uniform(*FLOOR[key][1], len(sel)); sc = h / nh
+            else: a, b = SCALE_RANGE.get(key, (0.9, 1.3)); sc = self.rng.uniform(a, b, len(sel)) * (0.01 if key.startswith("nv:") else 1.0); h = sc * nh
+            UP.append(np.c_[X[sel], Y[sel], np.zeros(len(sel))]); UI.append(ii); US.append(sc); UH.append(h)
+        for ug in self.layout_ug:     # edge shrubs from the layout (all of them; cheap)
+            key = f"nv:{ug['kind']}#edge"; pidx = self.ukeys.get(key, [])
+            if not pidx: continue
+            p = pidx[0]; UP.append(np.array([[ug["x"], ug["y"], 0.0]])); UI.append(np.array([p])); US.append(np.array([ug["height_m"] / self.up[p][3]])); UH.append(np.array([ug["height_m"]]))
+        if UP:
+            UP = np.vstack(UP); UI = np.concatenate(UI); US = np.concatenate(US); UH = np.concatenate(UH)
+            keep = self._clear(UP, UH, np.array([self.up[i][4] for i in UI]) * US, cams, drones)
+            UP, UI, US, UH = UP[keep], UI[keep], US[keep], UH[keep]
+        else: UP, UI, US, UH = np.zeros((0, 3)), np.zeros(0, int), np.zeros(0), np.zeros(0)
+        self.n_under = len(UP); yw = self.rng.uniform(0, 2 * math.pi, self.n_under)
+        self.counts["undergrowth"] = int(self.n_under); self.counts["undergrowth_kinds"] = {}
+        for i in UI: nm_ = self.up[i][0].split("#")[0]; self.counts["undergrowth_kinds"][nm_] = self.counts["undergrowth_kinds"].get(nm_, 0) + 1
+        self.U.GetProtoIndicesAttr().Set(_np(UI, Vt.IntArray, np.int32)); self.U.GetPositionsAttr().Set(_np(UP, Vt.Vec3fArray))
+        self.U.GetScalesAttr().Set(_np(np.repeat(US[:, None], 3, 1), Vt.Vec3fArray)); self.U.GetOrientationsAttr().Set(_quath(np.cos(yw / 2), 0 * yw, 0 * yw, np.sin(yw / 2)))
+        return self.n
+
+    def _clear(self, P, h, rad, cams, drones):
+        """drop undergrowth inside the central camera -> drone-volume cone, next to a camera, or on a drone flight path."""
+        keep = np.ones(len(P), bool)
+        for c in cams:
+            e = np.asarray(c["eye"], float); a = np.asarray(c.get("aim", c["tgt"]), float); v = a - e; L = np.linalg.norm(v); v /= L
+            half = math.radians(0.5 * c["hfov"] / 2)
+            for fz in (0.4, 0.9):
+                Wp = np.c_[P[:, 0] - e[0], P[:, 1] - e[1], fz * h - e[2]]; along = Wp @ v; dist = np.linalg.norm(Wp, axis=1) + 1e-6
+                ang = np.arccos(np.clip(along / dist, -1, 1)); lat = np.sqrt(np.maximum(dist ** 2 - along ** 2, 0))
+                keep &= ~((along > 0) & (along < L) & ((ang < half) | (lat < rad * 0.5) & (ang < 2 * half)))
+            keep &= np.hypot(P[:, 0] - e[0], P[:, 1] - e[1]) > 0.8 + rad * 0.5
+        if drones is not None and len(drones):
+            D = np.asarray(drones, float)[::3].reshape(-1, 3); D = D[D[:, 2] < 6.0]
+            if len(D):
+                for j0 in range(0, len(P), 2000):
+                    Pj = P[j0:j0 + 2000]; d = np.hypot(Pj[:, None, 0] - D[None, :, 0], Pj[:, None, 1] - D[None, :, 1])
+                    hit = (d < 0.6 + rad[j0:j0 + 2000, None]) & (D[None, :, 2] < h[j0:j0 + 2000, None] + 0.6); keep[j0:j0 + 2000] &= ~hit.any(1)
+        return keep
+
+    def set_time(self, t):
+        if not self.n: self.G.GetOrientationsAttr().Set(Vt.QuathArray()); return
+        u = self.P[:, :2] @ self.wd
+        gust = 0.5 + 0.5 * np.sin(2 * math.pi * (u / 7.0 - 0.55 * t) + self.ph)                       # gust wave travelling downwind (~3.9 m/s)
+        flutter = np.sin(2 * math.pi * 1.7 * t + 9.0 * self.ph + u)
+        th = np.radians((2.5 + 9.0 * gust + 1.5 * flutter) * np.clip(0.6 + 0.8 * self.hgt, 0.6, 1.4)); ax, ay = -self.wd[1], self.wd[0]
+        c1, s1 = np.cos(th / 2), np.sin(th / 2); c2, s2 = np.cos(self.yaw / 2), np.sin(self.yaw / 2)
+        self.G.GetOrientationsAttr().Set(_quath(c1 * c2, c2 * ax * s1 + ay * s1 * s2, c2 * ay * s1 - ax * s1 * s2, c1 * s2))

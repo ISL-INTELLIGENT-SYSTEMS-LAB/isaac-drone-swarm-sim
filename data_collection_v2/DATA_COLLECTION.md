@@ -7,14 +7,17 @@ Isaac Sim 6.2. Dataset format and conventions: `README.md`. Asset list and licen
 
 - Windows PC with Isaac Sim 6.2 in a Python environment (the run scripts default to `A:\ISL-Research\isaac-drone-swarm-sim\env\python.exe`; pass `-Python` to change it).
 - The drone kit `ds_tools/common.py` from this repository (found automatically one folder up; or set `REPO_TOOLS`).
-- About 150 MB of disk per 60-frame sequence (54 sequences are about 8 GB), plus about 100 MB of downloaded tree assets.
+- About 150 MB of disk per 60-frame sequence (54 sequences are about 8 GB), plus about 650 MB of downloaded assets (trees, grass, plants).
+- GPU memory: the scene (all real trees, grass) needs about 7.5 GB without segmentation; a single pass with instance segmentation needs
+  more than 12 GB (fits a 24 GB GPU). On 12 GB use `run_all.ps1 -Passes split` (default).
+- Running on the lab Linux GPU machine: see `VECTOR.md` (`tools/run_all.sh`, `tools/run_docker.sh`).
 - Keep a few GB free on the system drive: Isaac Sim caches downloaded sky images there.
 
 ## Steps
 
 ```powershell
 cd data_collection_v2
-.\tools\fetch_assets.ps1                              # trees + Poly Haven textures, then builds assets\park\park_ground.jpg
+.\tools\fetch_assets.ps1                              # trees, grass, plants, Poly Haven textures; builds assets\park\park_ground.jpg + meadow_maps.npz
 .\tools\run_all.ps1 -Frames 8 -Out smoke -End 9      # short test: one sequence per view x density
 python tools\validate.py smoke checks_smoke --previews horizon_medium_00
 python tools\previews_v2.py smoke checks_smoke
@@ -23,11 +26,22 @@ python tools\make_index.py data                       # splits.json, summary.jso
 python tools\validate.py data checks --frames 0,30,-1
 python tools\previews_v2.py data checks
 python tools\showcase.py showcase                    # clean stills: scene, each drone model, each distractor, 8 weather settings (one Isaac process; GPU)
+# scene previews from the dataset's own tripod cameras (field to edge, dirt path, canopy up, in the trees looking out, drones through the trees,
+# grass sway clip, one PREVIEW ONLY overview):
+$env:FMA_SHOWCASE="1"; $env:NCAM="1"; $env:SHOW_W="1280"; $env:SHOW_H="720"; $env:SHOW_SCRIPT="preview_v3.py"; $env:SHOW_OUT="showcase\forest_v3"; python tools\gen_fma_v2.py
 python tools\pick_showcase.py data showcase_picked    # or: stills picked from rendered data (no GPU)
 ```
 
 Useful settings (environment variables): `FRAMES` (60), `SEED` (20261201), `RT` (Replicator subframes, 4), `SEQ_START` / `SEQ_END`,
-`LIGHT_SCALE` (1.0), `NV_RADIUS` (120 m: trees this close to a camera use the NVIDIA models, the rest are proxies), `NV_MAX` (200). `run_all.ps1` sets the first ones from its parameters.
+`LIGHT_SCALE` (1.0), `CAM_H_MIN` / `CAM_H_MAX` (tripod height above the ground, 1.0 / 2.0 m), `GRASS` (1), `GRASS_MAX` (250000),
+`SUMMER_LEAVES` (1: tries green leaves on Red_Oak / Red_Maple; see README limits), `FOREST_ISO` / `FOREST_AMBIENT` / `FOREST_GI`
+(800 / 0.5 / 1: forest-camera exposure), `MASK_PASS` (`same` | `rgb` | `masks`) and `TREE_CULL` (`none` | `frustum`).
+`run_all.ps1` sets the first ones from its parameters (`-Passes single|split`).
+
+Memory fallback (`-Passes split`): pass 1 (`MASK_PASS=rgb`) renders rgb, rgb_clean and depth with every tree and no segmentation into
+`data/<seq>_rgbpass/`; pass 2 (`MASK_PASS=masks`) re-runs the same sequence (same seeds: same cameras, drones, distractors, grass) with
+only the trees inside the camera frusta (exact for masks: a tree outside every frustum cannot cover a pixel), writes masks, masks_all,
+frames.jsonl, gt, poses and meta, runs postprocess and renames the folder to `data/<seq>/`.
 
 ## What to check after a run
 
@@ -35,4 +49,9 @@ Useful settings (environment variables): `FRAMES` (60), `SEED` (20261201), `RT` 
   `mask_values_outside_1..N` 0, `bbox_vs_mask_mismatch` 0.
 - `checks\*.png`: park views, distractor class overlay, weather grid, homography warp checks.
 
-Note: the forest-field version of the scene has not been rendered yet; run the short smoke test first.
+Cameras: every camera is stationary for the whole sequence and on a ground tripod (1-2 m), in the field or inside the forest.
+View families are `up`, `horizon` (level to oblique) and `canopy` (up through the forest canopy). The earlier aerial `down` views were dropped;
+alignment cases use the rotation-only pair cam0-cam1 (same position, exact homography) and the depth-based correspondences for the other pairs.
+Overview images made by the showcase script from a high viewpoint are previews only, not dataset cameras.
+
+Note: the v3 forest-field scene has so far only been rendered as previews (`showcase/forest_v3`); run the short smoke test first.

@@ -1,5 +1,10 @@
 # generated or downloaded (see tools/fetch_assets.ps1); not stored in git
 assets/trees/
+assets/Trees
+assets/grass/
+assets/ph_models/
+assets/park/*.npy
+assets/park/*.npz
 assets/polyhaven/
 assets/park/*.jpg
 data/
