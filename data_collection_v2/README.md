@@ -65,15 +65,16 @@ Field cameras are placed so that no tree blocks the line of sight from a camera 
 | class | class_id | ids | model | motion |
 |---|---|---|---|---|
 | drone | 1 | 1..N | Isaac Sim drone assets | scripted paths, groups, splits / merges |
-| bird | 2 | 1001+ | procedural (body, head, tail, two-part flapping wings); types small_bird, pigeon, crow, gull, hawk with matching size, colour, flap rate | singles and flocks (3-12, loose cloud or V), flapping with gliding spells, hawks may circle |
-| plane | 3 | 2001+ | procedural small civil high-wing plane (about 11 m span) with spinning propeller | 35-62 m/s, 180-850 m away, gentle turns |
-| helicopter | 4 | 3001+ | procedural light civil helicopter (about 10.6 m rotor) with spinning main and tail rotor | hover or 10-35 m/s, 90-520 m away |
+| bird | 2 | 1001+ | procedural (body, head, tail, two-part flapping wings); types small_bird, pigeon, crow, gull, hawk with matching size, colour, flap rate | singles and flocks (3-12, loose cloud or V) at 5-80 m above the ground, flapping with gliding spells, hawks may circle |
+| plane | 3 | 2001+ | procedural small civil high-wing plane (about 11 m span) with spinning propeller | 300-1,500 m above the ground, 50-75 m/s, straight or a gentle bank (at most 3 deg/s); placed in camera 0's view at up to 8 km slant range (typically 2-20 px) |
+| helicopter | 4 | 3001+ | procedural light civil helicopter (about 10.6 m rotor) with spinning main and tail rotor | 150-300 m above the ground, 30-60 m/s (15 %: slow / hovering 0-5 m/s), straight or a gentle turn; up to 2.5 km slant range (typically 5-50 px) |
 
 Each sequence has a distractor level: `none`, `few` or `many`.
 Distractors never appear in the drone labels:
 - `masks/` holds drone ids only (distractor pixels are 0 there), `masks_all/` holds drones and distractors.
 - `gt/gt.txt` and `clusters.jsonl` are drones only; distractors are in `gt/gt_distractors.txt` (class column = class_id) and in the
-  `distractors` lists of frames.jsonl / poses.jsonl / meta.json.
+  `distractors` lists of frames.jsonl / poses.jsonl / meta.json (planes and helicopters also carry `altitude_agl_m`, `slant_range_m`,
+  `speed_mps` in meta.json). Cluster ground truth (clusters_gt.jsonl, cluster_lineage.json) is built from drones only.
 
 ### Weather and lighting
 

@@ -18,6 +18,11 @@ BIRDS = {   # type: span range (m), colours (body, wing) RGB 0-1, flap Hz, glide
 PLANE_COLS = [((0.93, 0.93, 0.93), (0.75, 0.1, 0.1)), ((0.95, 0.95, 0.95), (0.1, 0.2, 0.6)), ((0.92, 0.9, 0.85), (0.15, 0.45, 0.2))]
 HELI_COLS = [((0.8, 0.1, 0.1), (0.9, 0.9, 0.9)), ((0.95, 0.75, 0.1), (0.15, 0.15, 0.15)), ((0.92, 0.92, 0.92), (0.1, 0.3, 0.7)), ((0.2, 0.35, 0.75), (0.9, 0.9, 0.9))]
 
+# altitudes above the (flat) ground, metres; slant range caps from camera 0; speeds m/s
+BIRD_ALT = (5.0, 80.0)                                       # birds: low to mid
+HELI_ALT, HELI_RANGE, HELI_SPEED = (150.0, 300.0), 2500.0, (30.0, 60.0)     # light helicopter (about 110-215 km/h cruise)
+PLANE_ALT, PLANE_RANGE, PLANE_SPEED = (300.0, 1500.0), 8000.0, (50.0, 75.0)  # small plane (about 100-145 kt)
+
 def _mat(stage, path, col, rough=0.6, metal=0.0):
     m = UsdShade.Material.Define(stage, path); sh = UsdShade.Shader.Define(stage, path + "/PBR"); sh.CreateIdAttr("UsdPreviewSurface")
     c = sh.CreateInput("diffuseColor", Sdf.ValueTypeNames.Color3f); c.Set(Gf.Vec3f(*col))
@@ -120,8 +125,25 @@ def plan(level, view, cam0, W, H, F, fps, rng, trees_xyh, tmax_ground):
     t = np.arange(F) / fps; T = F / fps; items = []
     if level == "none": return items
     def pick_uv(margin=0.1): return rng.uniform(margin * W, (1 - margin) * W), rng.uniform(margin * H, (1 - margin) * H)
-    def clamp_alt(P, zmin):
-        P[:, 2] = np.maximum(P[:, 2], zmin); return P
+    def clamp_alt(P, zmin, zmax=BIRD_ALT[1]):
+        P[:, 2] = np.clip(P[:, 2], zmin, zmax); return P
+    def aerial_point(alt_rng, dmax, margin=0.12):
+        """a point at a realistic altitude (flat ground: z = AGL) that cam0 sees at mid-flight: pick a pixel, go along its ray to the
+        altitude; keep it if the slant range is <= dmax, else try a higher pixel row (at most 60 tries; then the top row anyway)."""
+        C = np.asarray(cam0["C"], float)
+        for k in range(60):
+            u, v = pick_uv(margin)
+            if k >= 30: v = margin * H                                      # top row: the steepest ray of the image
+            d = R_T(u, v); alt = float(rng.uniform(*alt_rng))
+            if d[2] > 1e-3 and (alt - C[2]) / d[2] <= dmax: D = (alt - C[2]) / d[2]; return C + d * D, alt, float(D)
+        D = (alt - C[2]) / max(d[2], 1e-3); return C + d * D, alt, float(D)  # camera looks level / down: far away (tiny or out of view)
+    def R_T(u, v): return unit(cam0["R"].T @ np.linalg.solve(cam0["K"], np.array([u, v, 1.0])))
+    def aerial_path(Pm, spd, tm, turn_dps, vz):
+        """constant speed, heading turning at turn_dps (0 = straight; gentle bank), small climb / descent vz m/s; passes Pm at tm."""
+        h0 = rng.uniform(0, 2 * math.pi); w = math.radians(turn_dps); tt = t - tm; h = h0 + w * tt
+        if abs(w) < 1e-6: xy = np.c_[np.cos(h0) * spd * tt, np.sin(h0) * spd * tt]
+        else: xy = np.c_[spd / w * (np.sin(h) - math.sin(h0)), -spd / w * (np.cos(h) - math.cos(h0))]
+        return Pm + np.c_[xy, vz * tt], h0
     # birds: singles and flocks
     ng = (int(rng.integers(1, 3)) if level == "few" else int(rng.integers(2, 5)))
     nb_left = 30; flock_id = 0
@@ -132,7 +154,7 @@ def plan(level, view, cam0, W, H, F, fps, rng, trees_xyh, tmax_ground):
         nb_left -= n; flock_id += 1
         u, v = pick_uv(); D = float(rng.uniform(*B["dist"]))
         if view == "down": D = float(min(D, 0.8 * tmax_ground))
-        Pm = ray_point(cam0, u, v, D); Pm[2] = max(Pm[2], 2.5); tm = float(rng.uniform(0.15, 0.85) * T)
+        Pm = ray_point(cam0, u, v, D); Pm[2] = float(np.clip(Pm[2], BIRD_ALT[0] + 1, BIRD_ALT[1] - 5)); tm = float(rng.uniform(0.15, 0.85) * T)
         spd = float(rng.uniform(*B["speed"])); hd = rng.uniform(0, 2 * math.pi); dz = rng.normal(0, 0.12)
         vel = unit([math.cos(hd), math.sin(hd), dz]) * spd
         span0 = float(rng.uniform(*B["span"])); cols = B["cols"][int(rng.integers(len(B["cols"])))]
@@ -156,7 +178,7 @@ def plan(level, view, cam0, W, H, F, fps, rng, trees_xyh, tmax_ground):
         for k in range(n):
             jit = rng.normal(0, 0.15 * span0 * 3, 3); w2 = rng.uniform(0.5, 1.5); ph2 = rng.uniform(0, 6.28)
             P = base + offs[k][None] + jit[None] * np.sin(w2 * t + ph2)[:, None] + np.c_[np.zeros(F), np.zeros(F), 0.15 * span0 * np.sin(2 * math.pi * 0.7 * t + ph2)]
-            P = clamp_alt(P, 1.5); V = np.gradient(P, 1 / fps, axis=0); Acc = np.gradient(V, 1 / fps, axis=0)
+            P = clamp_alt(P, BIRD_ALT[0]); V = np.gradient(P, 1 / fps, axis=0); Acc = np.gradient(V, 1 / fps, axis=0)
             hz = float(rng.uniform(*B["hz"])); amp = float(rng.uniform(30, 48)); ph = rng.uniform(0, 2 * math.pi)
             # flapping with gliding segments (smooth envelope)
             env = np.ones(F)
@@ -170,26 +192,27 @@ def plan(level, view, cam0, W, H, F, fps, rng, trees_xyh, tmax_ground):
     if view != "down":
         n_pl = int(rng.random() < (0.5 if level == "few" else 0.85)); n_he = int(rng.random() < (0.45 if level == "few" else 0.8))
         if level == "few" and n_pl + n_he == 0 and rng.random() < 0.5: n_pl = 1
-        for k in range(n_pl):
-            u, v = pick_uv(0.15); D = float(rng.uniform(180, 850)); Pm = ray_point(cam0, u, v, D); Pm[2] = max(Pm[2], float(rng.uniform(60, 120)))
-            spd = float(rng.uniform(35, 62)); hd = rng.uniform(0, 2 * math.pi); vel = np.array([math.cos(hd), math.sin(hd), rng.normal(0, 0.03)]) * spd
-            tm = float(rng.uniform(0.2, 0.8) * T); turn = rng.normal(0, 1.5)
-            lat = np.array([-math.sin(hd), math.cos(hd), 0]); P = Pm + vel[None] * (t - tm)[:, None] + 0.5 * turn * lat[None] * ((t - tm) ** 2)[:, None]
+        for k in range(n_pl):     # small plane: 300-1500 m AGL, 50-75 m/s, straight or a gentle bank (<= 3 deg/s, standard rate)
+            Pm, alt, D = aerial_point(PLANE_ALT, PLANE_RANGE)
+            spd = float(rng.uniform(*PLANE_SPEED)); tm = float(rng.uniform(0.2, 0.8) * T)
+            P, hd = aerial_path(Pm, spd, tm, float(np.clip(rng.normal(0, 1.0), -3, 3)) if rng.random() < 0.5 else 0.0, rng.normal(0, 0.6))
             V = np.gradient(P, 1 / fps, axis=0); Acc = np.gradient(V, 1 / fps, axis=0); cols = PLANE_COLS[int(rng.integers(len(PLANE_COLS)))]
             step = float(rng.uniform(27, 80)) * rng.choice([-1, 1]); ph = rng.uniform(0, 360)
-            items.append(dict(cls="plane", type="small_plane", span_m=10.8, scale=1.0, colors=cols, pos=P, quat=attitude(V, Acc, 1.0, 30), anim={"prop": (ph + step * np.arange(F)) % 360}))
-        for k in range(n_he):
-            u, v = pick_uv(0.15); D = float(rng.uniform(90, 520)); Pm = ray_point(cam0, u, v, D); Pm[2] = max(Pm[2], float(rng.uniform(30, 70)))
-            spd = float(rng.choice([rng.uniform(0, 4), rng.uniform(10, 35)], p=[0.25, 0.75])); hd = rng.uniform(0, 2 * math.pi)
-            vel = np.array([math.cos(hd), math.sin(hd), rng.normal(0, 0.05)]) * spd; tm = float(rng.uniform(0.2, 0.8) * T)
-            P = Pm + vel[None] * (t - tm)[:, None] + rng.normal(0, 0.3, 3)[None] * np.sin(0.8 * t + rng.uniform(0, 6))[:, None]
-            V = np.gradient(P, 1 / fps, axis=0); Acc = np.gradient(V, 1 / fps, axis=0); q = attitude(V, Acc, 0.8, 20, fixed_yaw=float(hd))
+            items.append(dict(cls="plane", type="small_plane", span_m=10.8, scale=1.0, colors=cols, pos=P, quat=attitude(V, Acc, 1.0, 30), anim={"prop": (ph + step * np.arange(F)) % 360},
+                              altitude_agl_m=round(alt, 1), slant_range_m=round(D, 1), speed_mps=round(spd, 1)))
+        for k in range(n_he):     # light helicopter: 150-300 m AGL, cruising 30-60 m/s (15 %: slow / hovering 0-5 m/s), straight or gentle turn
+            Pm, alt, D = aerial_point(HELI_ALT, HELI_RANGE)
+            spd = float(rng.uniform(0, 5) if rng.random() < 0.15 else rng.uniform(*HELI_SPEED)); tm = float(rng.uniform(0.2, 0.8) * T)
+            P, hd = aerial_path(Pm, spd, tm, float(np.clip(rng.normal(0, 1.2), -3, 3)) if rng.random() < 0.5 else 0.0, rng.normal(0, 0.4))
+            P = P + rng.normal(0, 0.3, 3)[None] * np.sin(0.8 * t + rng.uniform(0, 6))[:, None]
+            V = np.gradient(P, 1 / fps, axis=0); Acc = np.gradient(V, 1 / fps, axis=0); q = attitude(V, Acc, 0.8, 20, fixed_yaw=float(hd) if spd < 5 else None)
             # helicopters fly nose-down a few degrees
-            nd = math.radians(min(8.0, 0.25 * spd)); qn = np.array([math.cos(nd / 2), 0, math.sin(nd / 2), 0])
+            nd = math.radians(min(8.0, 0.15 * spd)); qn = np.array([math.cos(nd / 2), 0, math.sin(nd / 2), 0])
             q = np.array([qmul(a, qn) for a in q]); cols = HELI_COLS[int(rng.integers(len(HELI_COLS)))]
             step = float(rng.uniform(23, 77)) * rng.choice([-1, 1]); ph = rng.uniform(0, 360)
             items.append(dict(cls="helicopter", type="light_helicopter", span_m=10.6, scale=1.0, colors=cols, pos=P, quat=q,
-                              anim={"rotor": (ph + step * np.arange(F)) % 360, "trotor": (ph * 1.7 + 2.3 * step * np.arange(F)) % 360}))
+                              anim={"rotor": (ph + step * np.arange(F)) % 360, "trotor": (ph * 1.7 + 2.3 * step * np.arange(F)) % 360},
+                              altitude_agl_m=round(alt, 1), slant_range_m=round(D, 1), speed_mps=round(spd, 1)))
     return items
 
 def qmul(a, b):

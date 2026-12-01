@@ -1,5 +1,5 @@
-"""Overlay the cluster ground truth on rendered frames (numpy + Pillow only): per-drone boxes, cluster polygons with their ids,
-and the lineage event of the frame.
+"""Overlay the cluster ground truth on rendered frames (numpy + Pillow only): per-drone boxes (white), cluster polygons with their
+ids, distractor boxes with their class (orange; distractors are never in a cluster) and the lineage event of the frame.
 python tools/preview_clusters.py <seq_dir> [--cam 0] [--frames 1,60,90,150] [--out <dir>] [--clean]
 -> <out>/<seq>_cam<k>_f<frame>.jpg (default out: <seq_dir>/preview_clusters)"""
 import os, sys, json, argparse, colorsys
@@ -31,6 +31,10 @@ def draw(sd, cam, frames, out, clean=False, crop=None):
         for dr in rec["drones"]:
             if dr["bbox_tight"]:
                 x1, y1, x2, y2 = dr["bbox_tight"]; d.rectangle([x1 - 1, y1 - 1, x2 + 1, y2 + 1], outline=(255, 255, 255, 230), width=1)
+        for dx in rec.get("distractors", []):   # distractors: orange boxes + class, never part of a cluster
+            if dx["bbox_tight"]:
+                x1, y1, x2, y2 = dx["bbox_tight"]; d.rectangle([x1 - 3, y1 - 3, x2 + 3, y2 + 3], outline=(255, 140, 0, 230), width=1)
+                d.text((x2 + 5, y1 - 4), dx["class"], fill=(255, 160, 40, 255), font=F2, stroke_width=1, stroke_fill=(0, 0, 0, 255))
         lab = [f"frame {f}", f"clusters {len(cl[f]['clusters'])}", f"stragglers {len(cl[f]['stragglers'])}"]
         for e in evs.get(f, []):
             lab.append(e["event"] + (f" C{e['parent']} -> " + ",".join(f"C{x}" for x in e["children"]) if e["event"] == "split" else f" C{e.get('cluster_id', e.get('child'))}"))

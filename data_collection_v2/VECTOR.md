@@ -22,7 +22,8 @@ nohup ./tools/run_preset.sh small > logs/small.out 2>&1 &
 
 The same through the Isaac Sim container (section 4): `./tools/run_docker.sh test_video`, `./tools/run_docker.sh small`.
 
-Both presets render **distractors** (birds, small planes, helicopters; `few` or `many` per sequence) with their own labels: `masks_all/`
+Both presets render **distractors** (birds 5-80 m above the ground, helicopters 150-300 m, small planes 300-1,500 m, at realistic
+speeds and distances so the aircraft look small; `few` or `many` per sequence) with their own labels: `masks_all/`
 (ids 1001+ bird, 2001+ plane, 3001+ helicopter), `gt/gt_distractors.txt`, and `distractors` in `frames.jsonl`. Distractors are never in
 `masks/`, `gt/gt.txt` or any cluster: cluster polygons, members and lineage are built from drones only (GT_FORMAT.md).
 

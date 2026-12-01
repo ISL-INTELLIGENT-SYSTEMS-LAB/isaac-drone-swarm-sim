@@ -744,6 +744,7 @@ for s in todo:
                 drone_volume_center_m=np.round(rig["Tdr"], 3).tolist(), drone_volume_radius_m=round(rig["R"], 2), ground_plane_z_m=0.0, textured_ground_half_size_m=GROUND_HALF,
                 drones=[{"id": k + 1, "group": int(grp[k]), "model": str(tsel[k]), "model_file": ASSETS[str(tsel[k])][0].split("/")[-1], "license": ASSETS[str(tsel[k])][1], "span_m": round(float(spans[k]), 3), "appearance": short_ap(aps[k])} for k in range(N)],
                 distractors=[{"id": it["id"], "class": it["cls"], "class_id": DX.CLASS_ID[it["cls"]], "type": it["type"], "span_m": it["span_m"], **({"flock": it["flock"], "flock_size": it["flock_size"], "flap_hz": it["flap_hz"], "glides": it["glide"]} if it["cls"] == "bird" else {}),
+                              **{k: it[k] for k in ("altitude_agl_m", "slant_range_m", "speed_mps") if k in it},
                               "colors_rgb": [list(c) for c in it["colors"]]} for it in items],
                 id_scheme={"drone": "1..N (masks, masks_all, gt.txt)", "bird": "1001+", "plane": "2001+", "helicopter": "3001+", "class_id": DX.CLASS_ID, "note": "distractors appear only in masks_all, gt_distractors.txt and the 'distractors' lists"},
                 events=events, lighting=dict(sky=sp["sky"], hdri=sky.split("/")[-1], sun_elevation_deg=round(float(L["el"]), 2), sun_azimuth_deg=round(L["az"], 2), sun_intensity=round(float(L["inten"]), 1),
