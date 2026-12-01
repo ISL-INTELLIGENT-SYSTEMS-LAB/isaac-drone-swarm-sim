@@ -71,7 +71,15 @@ def check_seq(sd, frames_to_check):
         for ln in open(os.path.join(sd, f"cam{i}", "clusters.jsonl")):
             c = json.loads(ln)
             leak["cluster_ids_not_drones"] += sum(1 for cl in c["clusters"] for x in cl["ids"] if not 1 <= x <= N)
-    res["distractor_separation"] = leak; res["n_distractors"] = len(DID)
+    # birds keep >= 15 m (distractors.BIRD_SEP_M) from every drone in 3D, every frame (from poses.jsonl, independent of the plan)
+    leak["bird_drone_pairs_closer_than_15m"] = 0; mind = None
+    if os.path.exists(os.path.join(sd, "poses.jsonl")):
+        for ln in open(os.path.join(sd, "poses.jsonl")):
+            r = json.loads(ln); D_ = np.array([d["pos_m"] for d in r["drones"]], float).reshape(-1, 3)
+            Bp = np.array([d["pos_m"] for d in r["distractors"] if d["class"] == "bird"], float).reshape(-1, 3)
+            if len(D_) and len(Bp):
+                dd = np.linalg.norm(Bp[:, None] - D_[None], axis=2); leak["bird_drone_pairs_closer_than_15m"] += int((dd < 15.0).sum()); mind = float(dd.min()) if mind is None else min(mind, float(dd.min()))
+    res["distractor_separation"] = leak; res["n_distractors"] = len(DID); res["bird_min_drone_distance_m"] = None if mind is None else round(mind, 2)
     import cluster_gt; res["cluster_gt"] = cluster_gt.validate(sd, N)   # tracked clusters: ids, membership, polygons, lineage, scripted split / merge
     res["ids"] = {"mask_values_outside_1..N": bad_vals, "bbox_vs_mask_mismatch": bbox_bad, "centre_in_own_mask": f"{centre_hits}/{centre_tests}"}
     res["projection"] = {"VP_vs_KRt_max_px": round(max(cam_proj_err), 6)}

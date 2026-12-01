@@ -428,6 +428,8 @@ CULL = os.environ.get("TREE_CULL", "frustum" if PASS == "masks" else "none"); NO
 OUT_DIRS = ("rgb", "rgb_clean", "depth") + (() if PASS == "rgb" else ("masks", "masks_all", "gt"))
 def _done(sid): return os.path.exists(os.path.join(OUT, sid, "meta.json"))
 def _rgb_done(sid): return os.path.exists(os.path.join(OUT, sid + "_rgbpass", "rgb_done.json"))
+SKY_OVERRIDE, OVERLAY_OVERRIDE = os.environ.get("SKY_OVERRIDE", ""), os.environ.get("OVERLAY_OVERRIDE", "")   # replace the scheduled sky / weather (check renders)
+assert not SKY_OVERRIDE or SKY_OVERRIDE in SKIES, ("SKY_OVERRIDE must be one of", list(SKIES)); assert not OVERLAY_OVERRIDE or OVERLAY_OVERRIDE in OVERLAYS, ("OVERLAY_OVERRIDE must be one of", OVERLAYS)
 SEQ_IDS = [x for x in os.environ.get("SEQ_IDS", "").split(",") if x]      # explicit list of seq_ids (overrides SEQ_START / SEQ_END)
 _sel = [i for i, s_ in enumerate(SPECS) if s_["seq_id"] in SEQ_IDS] if SEQ_IDS else range(S0, min(S1, len(SPECS)))
 assert not SEQ_IDS or len(_sel) == len(SEQ_IDS), ("unknown seq_id in SEQ_IDS", sorted(set(SEQ_IDS) - {s_["seq_id"] for s_ in SPECS}))
@@ -618,6 +620,8 @@ if SHOWCASE:
     rep.orchestrator.wait_until_complete(); app.close(); sys.exit(0)
 for s in todo:
     sp = SPECS[s]; t0 = time.time(); rng = np.random.default_rng(sp["seed"]); FR = sp.get("frames", FR0)   # horizon_split: FRAMES_SPLIT
+    if SKY_OVERRIDE or OVERLAY_OVERRIDE:   # check renders only (e.g. a clear sky without fog so the distractors are easy to see); recorded in meta
+        sp = dict(sp, sky=SKY_OVERRIDE or sp["sky"], overlay=OVERLAY_OVERRIDE or sp["overlay"], sky_overlay_override=dict(sky=sp["sky"], overlay=sp["overlay"]))
     N = n_drones(sp, rng)
     rig = design_rig(sp, rng); Pos, grp, events = design_motion(sp, rig, N, rng); Vel, yaw, pitch = orientations(Pos); rig["cams"] = rig["cams"][:NCAM]
     tsel = rng.choice(list(MIX), size=N, p=list(MIX.values()))
@@ -640,13 +644,12 @@ for s in todo:
     fx0 = W / 2 / math.tan(math.radians(c0["hfov"]) / 2); K0 = np.array([[fx0, 0, W / 2 - 0.5], [0, fx0, H / 2 - 0.5], [0, 0, 1.0]])
     fwd0 = unit(np.asarray(c0["tgt"]) - np.asarray(c0["eye"])); rt0, up0, _ = basis(fwd0); R0 = np.stack([rt0, -up0, fwd0])     # OpenCV world->cam
     tmax_ground = float(c0["eye"][2] / max(1e-3, -fwd0[2])) if fwd0[2] < -0.05 else 1e4
-    items = DX.plan(sp["distractor_level"], sp["view"], dict(K=K0, R=R0, C=np.asarray(c0["eye"], float)), W, H, FR, FPS, rng, TREES_XYH, tmax_ground)
+    items = DX.plan(sp["distractor_level"], sp["view"], dict(K=K0, R=R0, C=np.asarray(c0["eye"], float)), W, H, FR, FPS, rng, TREES_XYH, tmax_ground, drones=Pos)
     cnt = {"bird": 0, "plane": 0, "helicopter": 0}; dmodels = []; dx2id = {}
-    for cl in DXPOOL:
-        for M_ in DXPOOL[cl]: M_.show(False)
+    DX.release(DXPOOL)
     for it in items:
-        cl = it["cls"]; Mdl = DXPOOL[cl][cnt[cl]]; cnt[cl] += 1; it["id"] = DX.ID_BASE[cl] + cnt[cl]; dx2id[Mdl.path.split("/")[-1]] = it["id"]
-        Mdl.cols[0].Set(Gf.Vec3f(*it["colors"][0])); Mdl.cols[1].Set(Gf.Vec3f(*it["colors"][1])); Mdl.show(True); dmodels.append(Mdl)
+        cl = it["cls"]; Mdl = DX.take(DXPOOL, it); cnt[cl] += 1; it["id"] = DX.ID_BASE[cl] + cnt[cl]; dx2id[Mdl.path.split("/")[-1]] = it["id"]
+        it["model_used"] = Mdl.model; dmodels.append(Mdl)
     DIDS = set(dx2id.values()); ND = len(items)
     sd = os.path.join(OUT, sp["seq_id"]); tmp = sd + ("_rgbpass" if PASS in ("rgb", "masks") else "_tmp")
     if PASS == "masks":
@@ -743,8 +746,9 @@ for s in todo:
                           **{k: round(float(c[k]), 3) for k in ("yaw_deg", "pitch_deg", "baseline_m", "orbit_deg") if k in c}} for i, c in enumerate(rig["cams"])],
                 drone_volume_center_m=np.round(rig["Tdr"], 3).tolist(), drone_volume_radius_m=round(rig["R"], 2), ground_plane_z_m=0.0, textured_ground_half_size_m=GROUND_HALF,
                 drones=[{"id": k + 1, "group": int(grp[k]), "model": str(tsel[k]), "model_file": ASSETS[str(tsel[k])][0].split("/")[-1], "license": ASSETS[str(tsel[k])][1], "span_m": round(float(spans[k]), 3), "appearance": short_ap(aps[k])} for k in range(N)],
-                distractors=[{"id": it["id"], "class": it["cls"], "class_id": DX.CLASS_ID[it["cls"]], "type": it["type"], "span_m": it["span_m"], **({"flock": it["flock"], "flock_size": it["flock_size"], "flap_hz": it["flap_hz"], "glides": it["glide"]} if it["cls"] == "bird" else {}),
-                              **{k: it[k] for k in ("altitude_agl_m", "slant_range_m", "speed_mps") if k in it},
+                distractors=[{"id": it["id"], "class": it["cls"], "class_id": DX.CLASS_ID[it["cls"]], "type": it["type"], "span_m": it["span_m"], **({"flock": it["flock"], "flock_size": it["flock_size"], "flap_hz": it["flap_hz"], "glides": it["glide"], "behaviour": it["behaviour"],
+                                   "model": it["model_used"], "model_license": DX.BIRD_LICENSE.get(it["model_used"], "generated")} if it["cls"] == "bird" else {}),
+                              **{k: it[k] for k in ("altitude_agl_m", "slant_range_m", "speed_mps", "min_drone_sep_m") if k in it},
                               "colors_rgb": [list(c) for c in it["colors"]]} for it in items],
                 id_scheme={"drone": "1..N (masks, masks_all, gt.txt)", "bird": "1001+", "plane": "2001+", "helicopter": "3001+", "class_id": DX.CLASS_ID, "note": "distractors appear only in masks_all, gt_distractors.txt and the 'distractors' lists"},
                 events=events, lighting=dict(sky=sp["sky"], hdri=sky.split("/")[-1], sun_elevation_deg=round(float(L["el"]), 2), sun_azimuth_deg=round(L["az"], 2), sun_intensity=round(float(L["inten"]), 1),

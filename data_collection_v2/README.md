@@ -65,7 +65,7 @@ Field cameras are placed so that no tree blocks the line of sight from a camera 
 | class | class_id | ids | model | motion |
 |---|---|---|---|---|
 | drone | 1 | 1..N | Isaac Sim drone assets | scripted paths, groups, splits / merges |
-| bird | 2 | 1001+ | procedural (body, head, tail, two-part flapping wings); types small_bird, pigeon, crow, gull, hawk with matching size, colour, flap rate | singles and flocks (3-12, loose cloud or V) at 5-80 m above the ground, flapping with gliding spells, hawks may circle |
+| bird | 2 | 1001+ | textured bird meshes with real wing-beat poses (birds/, see birds/NOTICE.md): small birds (meadow pipit, nightingale, ring ouzel; 0.22-0.42 m span, 11-15 Hz), crow (0.85-1.0 m span, 0.45-0.5 m long, 3-4.5 Hz), hawk (procedural, 1.1-1.3 m span, soars) | three behaviours: small flocks crossing the field (5-50 m above the ground, 8-15 m/s), birds flying along the tree tops 1.5-8 m over the crowns, an occasional hawk circling slowly at 40-150 m (6-10 m/s). Small birds flap in bursts (bounding flight), crows flap steadily, hawks mostly glide. Every bird stays at least 15 m (3D) from every drone in every frame and above the tree crowns |
 | plane | 3 | 2001+ | procedural small civil high-wing plane (about 11 m span) with spinning propeller | 300-1,500 m above the ground, 50-75 m/s, straight or a gentle bank (at most 3 deg/s); placed in camera 0's view at up to 8 km slant range (typically 2-20 px) |
 | helicopter | 4 | 3001+ | procedural light civil helicopter (about 10.6 m rotor) with spinning main and tail rotor | 150-300 m above the ground, 30-60 m/s (15 %: slow / hovering 0-5 m/s), straight or a gentle turn; up to 2.5 km slant range (typically 5-50 px) |
 
@@ -136,6 +136,7 @@ Same as v1:
 |---|---|
 | `tools/gen_fma_v2.py` | renders sequences (Isaac Sim python; reuses `common.py` from the drone kit, read only) |
 | `tools/distractors.py` | builds the bird / plane / helicopter models and plans their motion |
+| `tools/bake_birds.py` | downloads the bird models and bakes their wing-beat poses into birds/*.npz (already in git; only to re-bake) |
 | `tools/weather.py` | fog / haze / rain overlays |
 | `tools/make_park.py` | makes the forest-field layout (tree positions, forest edge, dirt path, edge shrubs), the ground masks, the fallback ground texture and the meadow maps |
 | `tools/ground_mdl.py` | the PBR ground material (MDL): six scanned layers, anti-repetition, height blending |
@@ -189,10 +190,12 @@ See `assets/ASSETS.md` for the full list with links.
 | PBR ground scans: sparse_grass, withered_grass, brown_mud_leaves_01, forest_ground_04, forest_leaves_02, forest_leaves_04 (assets/ground) | Poly Haven (polyhaven.com/textures) | CC0 |
 | Ground texture photos (fallback texture only): aerial_grass_rock, grass_ground, leafy_grass, park_dirt | Poly Haven | CC0 |
 | Sky HDRIs (Poly Haven files hosted on the NVIDIA content server) | Poly Haven | CC0 |
-| Birds, planes, helicopters | primitives made by `tools/distractors.py` | made for this dataset, no restrictions |
+| Small birds: meadow pipit, nightingale, ring ouzel (birds/small_*) | GeoBirdModel v2.0.0 (github.com/GeoPressure/GeoBirdModel), baked by tools/bake_birds.py | CC BY 4.0, attribution in birds/NOTICE.md |
+| Crow (birds/crow*) | tevy.dev hooded-crow v1 (geometry and wing-beat animation; plain black material) | CC0 1.0 |
+| Hawk, planes, helicopters | procedural, made by `tools/bake_birds.py` / `tools/distractors.py` | made for this dataset, no restrictions |
 
-No CC BY-NC / ND assets are used. Sketchfab, Quaternius and Kenney models were not used (they need an account or a manual download);
-the distractors are procedural instead.
+No CC BY-NC / ND assets are used. Sketchfab, Quaternius and Kenney models were not used (they need an account or a manual download).
+If you publish the dataset or the repository, keep birds/NOTICE.md with it (CC BY 4.0 attribution for the small-bird models).
 
 ## Limits
 
@@ -201,7 +204,10 @@ the distractors are procedural instead.
 - Cluster splits are detected when the groups are a 10 m gap (or 40 px at 1080p) apart, so the split in clusters_gt comes 1-2.5 s after
   the scripted start of the divergence (both frames are in cluster_lineage.json `scripted_check`).
 - Static rigs: the cameras do not move within a sequence. No motion blur, no sensor noise. RGB is JPEG quality 95.
-- Distractor models are simple primitive shapes; at typical distances they are a few to a few dozen pixels, up close they look simple.
+- Planes and helicopters are simple primitive shapes; at their distances they are a few to a few dozen pixels. The hawk is procedural
+  (no free animated hawk model was found); the crow has the right shape and wing beat but a plain black material (its textures are KTX2,
+  not decoded). Birds do not perch (no folded-wing pose); tree-line birds fly over the crowns. At 10 fps a small bird's 11-15 Hz wing
+  beat is sampled about once per beat, so the wing pose looks random from frame to frame (as a real 10 fps camera would see it).
 - Fog, haze and rain are image overlays, not rendered volumes; rain streaks are not in depth or masks.
 - Trees, grass and the HDRI horizon are not on the ground plane: use the plane mask before using H_ground_plane.
 - Grass and undergrowth are placed per sequence only where a camera can see them (frusta, distance bands); a camera of another sequence at

@@ -23,21 +23,17 @@ def render(warm=6):
     return img, dep, cg
 def save(img, name, caption):
     Image.fromarray(img).save(os.path.join(SHOW, name), quality=92); CAP.append((name, caption)); log("saved", name)
-def bird_item(bt, span, cols, pos, yaw, wing=22.0):
+def bird_item(bt, span, cols, pos, yaw, wing=0.3, model=None):
     q = DX.attitude(np.array([[math.cos(math.radians(yaw)), math.sin(math.radians(yaw)), 0.0]]), np.zeros((1, 3)))
-    return dict(cls="bird", type=bt, span_m=span, colors=cols, pos=np.array([pos]), quat=q, anim={"sh": np.array([wing]), "el": np.array([0.5 * wing - 4])})
+    return dict(cls="bird", type=bt, model=model, span_m=span, colors=cols, pos=np.array([pos]), quat=q, anim={"phase": np.array([wing]), "env": np.array([1.0])})
 def craft_item(cls, cols, pos, yaw, pitch=0.0):
     c, s_ = math.cos(math.radians(yaw)), math.sin(math.radians(yaw)); v = np.array([[c, s_, math.tan(math.radians(pitch))]])
     q = DX.attitude(v, np.zeros((1, 3)))
     an = {"prop": np.array([30.0])} if cls == "plane" else {"rotor": np.array([20.0]), "trotor": np.array([40.0])}
     return dict(cls=cls, type="small_plane" if cls == "plane" else "light_helicopter", span_m=10.8 if cls == "plane" else 10.6, colors=cols, pos=np.array([pos]), quat=q, anim=an)
 def show_items(items):
-    cnt = {"bird": 0, "plane": 0, "helicopter": 0}; ms = []
-    for cl in DXPOOL:
-        for M_ in DXPOOL[cl]: M_.show(False)
-    for it in items:
-        Mdl = DXPOOL[it["cls"]][cnt[it["cls"]]]; cnt[it["cls"]] += 1
-        Mdl.cols[0].Set(Gf.Vec3f(*it["colors"][0])); Mdl.cols[1].Set(Gf.Vec3f(*it["colors"][1])); Mdl.show(True); ms.append(Mdl)
+    ms = []; DX.release(DXPOOL)
+    for it in items: ms.append(DX.take(DXPOOL, it))
     DX.apply_frame(ms, items, 0)
 
 # ---- 1. forest-field scene, nothing in the air
@@ -68,9 +64,10 @@ for k, (tp, label) in enumerate(NAMES.items()):
 # ---- 3. distractors alone
 hide_all(); set_sky("clear", 50, 200, 0, 120)
 for k, (bt, B) in enumerate(DX.BIRDS.items()):
-    span = float(np.mean(B["span"])); D = span / (0.45 * 2 * math.tan(math.radians(8))); P = EYE + FWD * D
-    show_items([bird_item(bt, span, B["cols"][0], P, 60.0, 24.0)]); look(EYE, P, 16); img, dep, cg = render(8)
-    save(img, f"distractor_bird_{bt}.jpg", f"Bird distractor `{bt}` (span {span:.2f} m, flaps {B['hz'][0]}-{B['hz'][1]} Hz, wings shown mid-stroke). Class bird, ids 1001+.")
+    for mdl, sr in B["models"].items():
+        span = float(np.mean(sr)); D = span / (0.45 * 2 * math.tan(math.radians(8))); P = EYE + FWD * D
+        show_items([bird_item(bt, span, B["cols"][0], P, 60.0, 0.3, mdl)]); look(EYE, P, 16); img, dep, cg = render(8)
+        save(img, f"distractor_bird_{mdl}.jpg", f"Bird distractor `{bt}` / `{mdl}` (span {span:.2f} m, flaps {B['hz'][0]}-{B['hz'][1]} Hz, wings shown mid-stroke). Class bird, ids 1001+.")
 for cls, cols, yaw, cap in (("plane", DX.PLANE_COLS[0], 35.0, "Small civil plane distractor (about 11 m span, spinning propeller). Class plane, ids 2001+."),
                             ("helicopter", DX.HELI_COLS[0], 35.0, "Light civil helicopter distractor (10.6 m rotor, spinning main and tail rotors). Class helicopter, ids 3001+.")):
     D = 12.0 / (0.55 * 2 * math.tan(math.radians(12))); P = EYE + FWD * D
@@ -87,14 +84,10 @@ idx = list(dict.fromkeys(idx)); N = len(idx); spans = rng.uniform(0.3, 1.0, N)
 pool.set_appearance(idx, [sample_appearance(rng, CMODE, CSTR, CWEAR) for _ in range(N)])
 c0 = rig["cams"][0]; fwd0 = unit(np.asarray(c0["tgt"]) - np.asarray(c0["eye"])); rt0, up0, _ = basis(fwd0)
 fx0 = W / 2 / math.tan(math.radians(c0["hfov"]) / 2); K0 = np.array([[fx0, 0, W / 2 - 0.5], [0, fx0, H / 2 - 0.5], [0, 0, 1.0]])
-items = DX.plan("many", "horizon", dict(K=K0, R=np.stack([rt0, -up0, fwd0]), C=np.asarray(c0["eye"], float)), W, H, FR, FPS, np.random.default_rng(5), TREES_XYH, 1e4)
+items = DX.plan("many", "horizon", dict(K=K0, R=np.stack([rt0, -up0, fwd0]), C=np.asarray(c0["eye"], float)), W, H, FR, FPS, np.random.default_rng(5), TREES_XYH, 1e4, drones=Pos)
 fr = FR // 2; pool.set(idx, Pos[fr, :N], [quat_from_euler_deg(0, float(pitch_[fr, n]), float(yaw_[fr, n])) for n in range(N)], spans)
-cnt = {"bird": 0, "plane": 0, "helicopter": 0}; ms = []
-for cl in DXPOOL:
-    for M_ in DXPOOL[cl]: M_.show(False)
-for it in items:
-    if cnt[it["cls"]] >= len(DXPOOL[it["cls"]]): continue
-    Mdl = DXPOOL[it["cls"]][cnt[it["cls"]]]; cnt[it["cls"]] += 1; Mdl.cols[0].Set(Gf.Vec3f(*it["colors"][0])); Mdl.cols[1].Set(Gf.Vec3f(*it["colors"][1])); Mdl.show(True); ms.append((Mdl, it))
+ms = []; DX.release(DXPOOL)
+for it in items: ms.append((DX.take(DXPOOL, it), it))
 DX.apply_frame([m for m, _ in ms], [it for _, it in ms], fr)
 set_sky("cloudy", 40, 160, 0, 30); look(c0["eye"], c0["tgt"], c0["hfov"]); img, dep, cg = render(10)
 nb = sum(1 for _, it in ms if it["cls"] == "bird"); npl = sum(1 for _, it in ms if it["cls"] == "plane"); nh = sum(1 for _, it in ms if it["cls"] == "helicopter")

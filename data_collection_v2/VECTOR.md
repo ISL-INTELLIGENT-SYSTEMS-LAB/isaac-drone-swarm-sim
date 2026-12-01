@@ -22,7 +22,8 @@ nohup ./tools/run_preset.sh small > logs/small.out 2>&1 &
 
 The same through the Isaac Sim container (section 4): `./tools/run_docker.sh test_video`, `./tools/run_docker.sh small`.
 
-Both presets render **distractors** (birds 5-80 m above the ground, helicopters 150-300 m, small planes 300-1,500 m, at realistic
+Both presets render **distractors** (birds: small flocks and tree-line birds 5-50 m above the ground, an occasional soaring hawk up to
+150 m, always 15 m or more from every drone; helicopters 150-300 m, small planes 300-1,500 m, at realistic
 speeds and distances so the aircraft look small; `few` or `many` per sequence) with their own labels: `masks_all/`
 (ids 1001+ bird, 2001+ plane, 3001+ helicopter), `gt/gt_distractors.txt`, and `distractors` in `frames.jsonl`. Distractors are never in
 `masks/`, `gt/gt.txt` or any cluster: cluster polygons, members and lineage are built from drones only (GT_FORMAT.md).
@@ -33,7 +34,9 @@ speeds and distances so the aircraft look small; `few` or `many` per sequence) w
 | `small` | train: horizon_split_sparse_00 (clear, no overlay), medium_00 (dusk, fog), dense_00 (overcast), sparse_01 (cloudy, haze), medium_01 (overcast, light rain), dense_02 (clear); val: medium_04 (dusk, haze); test: medium_05 (clear), dense_05 (overcast, heavy rain) | 4 | 150 | 6 / 1 / 2 |
 | `full` | all 72 (54 view-family sequences of 60 frames + 18 horizon_split of 150) | 4 | 60 / 150 | 4 / 1 / 1 per group |
 
-Options for any preset: `OUT=<dir>`, `QUALITY=preview` (fast check render), `SEQ_IDS=<id,id,...>`, `NCAM=1..4`, `FRAMES_SPLIT=<n>`.
+Options for any preset: `OUT=<dir>`, `QUALITY=preview` (fast check render), `SEQ_IDS=<id,id,...>`, `NCAM=1..4`, `FRAMES_SPLIT=<n>`,
+`SKY_OVERRIDE=clear|cloudy|overcast|dusk` and `OVERLAY_OVERRIDE=none|haze|fog|rain_light|rain_heavy` (replace the scheduled sky / weather,
+for check renders; recorded in meta.json `sky_overlay_override`). The bird models are in git (`birds/`, no download step).
 Presets are resumable: run the same command again and finished sequences (`meta.json`) are skipped.
 
 ## 1. One-time setup (copy-paste)
