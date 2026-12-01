@@ -3,8 +3,8 @@ Isaac Sim 6.2 + Replicator. One sequence = one static 4-camera rig x FRAMES time
 Per camera and frame: rgb (with the weather overlay), rgb_clean (same render without overlay), distance_to_image_plane depth,
 masks (drone ids only, 1..N), masks_all (drones 1..N plus distractors: bird 1001+, plane 2001+, helicopter 3001+), camera_params.
 Per frame: 3D pose of every drone and every distractor, occlusion (centre covered by the scene, under a canopy). Pairs / clusters are written by postprocess.py after each sequence.
-env: SEQ_START, SEQ_END, OUT (default <root>/data), FRAMES (60), RT (4), SEED (20261201), REPO_TOOLS (drone kit's common.py; read only),
-CAM_H_MIN / CAM_H_MAX (tripod height, 1.0 / 2.0 m), GRASS (1: 3D grass + undergrowth, 0: ground texture only), GRASS_MAX (250000 clumps).
+env: QUALITY (max | preview, see below), SEQ_START, SEQ_END (72), SEQ_IDS (comma list, overrides the range), NCAM (4), OUT (default <root>/data), FRAMES (60), FRAMES_SPLIT (150, horizon_split), RT (profile), SEED (20261201), REPO_TOOLS (drone kit's common.py; read only),
+CAM_H_MIN / CAM_H_MAX (tripod height, 1.0 / 2.0 m), GRASS (1: 3D grass + undergrowth, 0: ground texture only), GRASS_MAX (profile: 1500000 / 450000 clumps).
 Every tree is a real NVIDIA vegetation model (7 species, PointInstancer). Memory fallback (instance segmentation of ~5k instanced trees
 needs more than 12 GB of GPU memory):
   MASK_PASS=same   (default) one pass, every output (needs a large GPU, e.g. 24 GB)
@@ -24,8 +24,15 @@ REPO_TOOLS = os.environ.get("REPO_TOOLS") or (os.path.join(ROOT, "..", "ds_tools
 sys.path.insert(0, HERE); sys.path.insert(1, REPO_TOOLS)
 from isaacsim import SimulationApp
 SHOWCASE = os.environ.get("FMA_SHOWCASE") == "1"
+# QUALITY=max (default, for the Vector machines): path tracing, 4k ground scans, dense grass out to 450 m, every tree, no culling.
+# QUALITY=preview: RTX real-time renderer, 2k ground scans, preview grass density; only for check images on a 12 GB GPU.
+# Each setting can still be overridden by its own environment variable (RENDERER, RT, PT_SPP, GROUND_RES, GRASS_PROFILE, GRASS_MAX).
+QUALITY = os.environ.get("QUALITY", "max"); assert QUALITY in ("max", "preview"), QUALITY
+PROFILE = dict(max=dict(RENDERER="PathTracing", RT="8", PT_SPP="16", PT_BOUNCES="6", GROUND_RES="4k", GRASS_PROFILE="max", GRASS_MAX="1500000"),
+               preview=dict(RENDERER="RayTracedLighting", RT="4", PT_SPP="16", PT_BOUNCES="4", GROUND_RES="2k", GRASS_PROFILE="preview", GRASS_MAX="450000"))[QUALITY]
+for _k, _v in PROFILE.items(): os.environ.setdefault(_k, _v)
 W, H = (int(os.environ.get("SHOW_W", "1600")), int(os.environ.get("SHOW_H", "900"))) if SHOWCASE else (1280, 720)
-app = SimulationApp({"headless": True, "width": W, "height": H})
+app = SimulationApp({"headless": True, "width": W, "height": H, "renderer": os.environ["RENDERER"]})
 import numpy as np
 from common import ASSETS, make_pool, settle, log, peak, quat_from_euler_deg, sample_appearance, short_ap, open_layer, look_at_matrix, appearance_env, parse_mix
 import omni.usd, omni.replicator.core as rep
@@ -33,9 +40,11 @@ from pxr import Usd, UsdGeom, UsdLux, UsdShade, Gf, Sdf
 from PIL import Image
 import fma_geom as G, weather as WX, distractors as DX
 
-S0, S1 = int(os.environ.get("SEQ_START", "0")), int(os.environ.get("SEQ_END", "54"))
-OUT = os.environ.get("OUT", os.path.join(ROOT, "data")); FR = int(os.environ.get("FRAMES", "60")); RT = int(os.environ.get("RT", "4"))
-SEED = int(os.environ.get("SEED", "20261201")); FPS = 10.0; NCAM = int(os.environ.get("NCAM", "1")) if SHOWCASE else 4; LIGHT_SCALE = float(os.environ.get("LIGHT_SCALE", "1.0"))
+S0, S1 = int(os.environ.get("SEQ_START", "0")), int(os.environ.get("SEQ_END", "72"))
+OUT = os.environ.get("OUT", os.path.join(ROOT, "data")); FR = int(os.environ.get("FRAMES", "60")); RT = int(os.environ["RT"]); FR0 = FR
+FR_SPLIT = int(os.environ.get("FRAMES_SPLIT", "150"))   # horizon_split sequences are longer (approach + split + divergence)
+SEED = int(os.environ.get("SEED", "20261201")); FPS = 10.0; NCAM = min(4, max(1, int(os.environ.get("NCAM", "1" if SHOWCASE else "4")))); LIGHT_SCALE = float(os.environ.get("LIGHT_SCALE", "1.0"))
+# NCAM < 4: only the first NCAM cameras of the rig (same rig and seeds as with 4)
 S3 = "https://omniverse-content-production.s3-us-west-2.amazonaws.com/Assets/Skies/"
 SKIES = {  # sky category -> HDRIs (Poly Haven HDRIs, CC0, hosted on NVIDIA's content server)
     # flat-horizon skies only (no mountains / cliffs / water behind the forest)
@@ -68,7 +77,8 @@ H_MODES = EDGE_MODES + ["through_trees"]   # horizon views also: drones flying o
 C_MODES = ["none", "through_trees"]        # canopy views: looking up through the canopy, or a camera in the trees looking out at drones flying between the trunks
 
 def specs():
-    """54 sequences: view (up / horizon / canopy) x density (sparse / medium / dense) x 6. Index k 0-3 train, 4 val, 5 test."""
+    """72 sequences: view (up / horizon / canopy) x density (sparse / medium / dense) x 6 (indices 0-53), then the headline
+    horizon_split scenario x density x 6 (indices 54-71). Index k 0-3 train, 4 val, 5 test."""
     out = []
     for vi, v in enumerate(VIEWS):
         for di, d in enumerate(DENS):
@@ -78,8 +88,22 @@ def specs():
                 em = C_MODES[(k + di) % 2] if v == "canopy" else (H_MODES[(k + di) % 4] if v == "horizon" else EDGE_MODES[(k + di) % 3])
                 out.append(dict(seq_id=f"{v}_{d}_{k:02d}", view=v, density=d, k=k, split="train" if k < 4 else ("val" if k == 4 else "test"),
                                 sky=sky, overlay=ov, distractor_level=DX_LEVELS[(2 * k + g + 1) % 3], edge_mode=em, seed=SEED + 1000 * g + k))
-    return sorted(out, key=lambda s: (s["k"], VIEWS.index(s["view"]), list(DENS).index(s["density"])))
+    out = sorted(out, key=lambda s: (s["k"], VIEWS.index(s["view"]), list(DENS).index(s["density"])))
+    # horizon_split: a swarm comes in over the horizon (far, low elevation, above the far tree line), approaches the field
+    # cameras, then splits into two groups that diverge. Ground tripod cameras in the open field facing across the field.
+    # Always with distractors (birds / planes / helicopters: few or many), labelled separately (masks_all, gt_distractors.txt).
+    sp2 = []
+    for di, d in enumerate(DENS):
+        for k in range(PER):
+            g = 9 + di; sky = SKY_CATS[(k + 3 * di) % 4]; ov = OVERLAYS[(k + 3 * di) % 6]      # each density cycles all skies and overlays
+            if ov.startswith("rain") and sky in ("clear", "dusk"): sky = "overcast"
+            sp2.append(dict(seq_id=f"horizon_split_{d}_{k:02d}", view="horizon", scenario="horizon_split", density=d, k=k, split="train" if k < 4 else ("val" if k == 4 else "test"),
+                            sky=sky, overlay=ov, distractor_level=("few", "many")[(k + di) % 2], edge_mode="horizon_split", frames=FR_SPLIT, seed=SEED + 1000 * g + k))
+    return out + sorted(sp2, key=lambda s: (s["k"], list(DENS).index(s["density"])))
 SPECS = specs()
+def n_drones(sp, rng):
+    lo, hi = DENS[sp["density"]]; n = int(rng.integers(lo, hi + 1))
+    return max(n, 6) if sp.get("scenario") == "horizon_split" else n   # a split needs at least 3 + 3 drones
 
 def unit(v): v = np.asarray(v, float); return v / np.linalg.norm(v)
 def dir_from(el_deg, az_deg):
@@ -108,6 +132,7 @@ def trunk_clear(p, margin=0.8):
 def design_rig(sp, rng):
     for _ in range(80):
         rig = design_rig_once(sp, rng)
+        if sp.get("edge_mode") == "horizon_split": return rig                  # far swarm: cameras already placed clear of trees
         if sp["view"] == "canopy" or sp.get("edge_mode") == "through_trees":   # in / at the trees: only keep the cameras clear of trunks (occlusion is labelled)
             if all(trunk_clear(c["eye"]) for c in rig["cams"]): return rig
         elif all(tree_clear(c["eye"]) for c in rig["cams"]) and all(sight_clear(np.asarray(c["eye"]), np.asarray(rig["Tdr"])) for c in rig["cams"]): return rig
@@ -119,6 +144,7 @@ def design_rig_once(sp, rng):
     (up / horizon views, mostly facing the forest edge) or inside the forest (canopy views, looking up through the canopy)."""
     hfov = float(rng.uniform(50, 72)); vfov = 2 * math.degrees(math.atan(math.tan(math.radians(hfov) / 2) * H / W))
     view, mode = sp["view"], sp.get("edge_mode", "none"); drift = np.zeros(3)
+    if mode == "horizon_split": return rig_horizon_split(sp, rng, hfov, vfov)
     if mode == "through_trees":   # drones start 8-15 m inside the forest at 1.6-4.5 m and fly out to the field between the trunks
         y0 = float(rng.uniform(-140, 140)); E, tg, nf = edge_frame(y0)
         if view == "canopy":      # camera in the trees, 10-35 m behind the edge, looking out towards the field (level / slightly up)
@@ -183,6 +209,64 @@ def design_rig_once(sp, rng):
     if mode == "through_trees": out["tt_start"] = S
     return out
 
+def rig_horizon_split(sp, rng, hfov, vfov):
+    """Tripods 40-160 m out in the field, facing across it (away from the forest, +-25 deg) towards its far tree line, where the
+    swarm comes in. cam1 = same centre rotated; cam2 / cam3 = tripods 4-15 m / 30-70 m along the field aimed at the split point."""
+    for _ in range(200):
+        y0 = float(rng.uniform(-110, 110)); eye = np.array([edge_x(y0) - float(rng.uniform(40, 160)), y0, tripod(rng)])
+        if tree_clear(eye): break
+    az = 180.0 + float(rng.uniform(-25, 25)); d0 = dir_from(0.0, az)
+    hs = dict(dist0=float(rng.uniform(480, 620)), alt0=float(rng.uniform(40, 70)), speed=float(rng.uniform(22, 30)), lat0=float(rng.uniform(-0.06, 0.06)),
+              head=float(rng.uniform(-6, 6)), fsplit=float(rng.uniform(0.38, 0.5)), vlat=float(rng.uniform(8, 13)), vz=float(rng.uniform(0.5, 2.5)), ratio=float(rng.uniform(0.35, 0.65)))
+    ts = hs["fsplit"] * sp.get("frames", FR) / FPS; dh = rotz(d0, hs["head"])
+    S = eye + d0 * hs["dist0"] + np.array([-d0[1], d0[0], 0.0]) * hs["lat0"] * hs["dist0"]
+    Tdr = S - dh * hs["speed"] * ts; Tdr[2] = hs["alt0"] - 0.25 * hs["speed"] * ts * math.tan(math.radians(2.0))
+    dv = unit(Tdr - eye); el = float(np.clip(math.degrees(math.asin(dv[2])) + float(rng.uniform(-0.1, 0.15)) * vfov / 2, 1.0, 12.0))
+    fwd = dir_from(el, math.degrees(math.atan2(dv[1], dv[0]))); d_dr = float(np.linalg.norm(Tdr - eye)); dist = d_dr
+    R = 0.42 * d_dr * math.tan(math.radians(vfov) / 2)
+    cams = [dict(eye=eye, tgt=eye + fwd * dist, hfov=hfov, role="reference")]
+    yaw = float(rng.choice([-1, 1]) * rng.uniform(8, 20)); pit = float(rng.uniform(1, 4))
+    f1 = rotz(fwd, yaw); rt, up, _ = basis(f1); f1 = unit(f1 + math.tan(math.radians(pit)) * up)
+    cams.append(dict(eye=eye.copy(), tgt=eye + f1 * dist, hfov=hfov, role="same_centre_rotated", yaw_deg=yaw, pitch_deg=pit))
+    rt, up, _ = basis(fwd); flat = unit(fwd * [1, 1, 0])
+    for role, (b0, b1) in (("short_baseline", (4, 15)), ("wide_baseline", (30, 70))):
+        for _ in range(100):
+            b = float(rng.uniform(b0, b1)); e2 = eye + rt * b * float(rng.choice([-1, 1])) + flat * float(rng.uniform(-10, 10)); e2[2] = tripod(rng)
+            if e2[0] < edge_x(float(e2[1])) - 15 and tree_clear(e2): break
+        cams.append(dict(eye=e2, tgt=Tdr + rng.normal(0, 0.1 * R, 3), hfov=hfov * float(rng.uniform(0.85, 1.15)), role=role, baseline_m=round(float(np.linalg.norm(e2 - eye)), 2)))
+    for c in cams: c["focal_mm"] = 20.955 / 2 / math.tan(math.radians(c["hfov"]) / 2)
+    return dict(cams=cams, Tdr=Tdr, R=R, ground_target=eye + fwd * dist, d_dr=d_dr, fwd0=fwd, edge_mode="horizon_split", drift=np.zeros(3),
+                hsplit=dict(hs, start=S.tolist(), dir=dh.tolist()))
+
+def horizon_split(sp, rig, N, rng, t):
+    """One swarm enters over the horizon (480-620 m out, 40-70 m up: about 4-8 deg elevation, above the far tree line), flies at
+    the cameras at 22-30 m/s descending gently, then splits into two groups (35-65 % / rest, by lateral position) that diverge
+    sideways at 8-13 m/s (one climbing a little, one descending). The split starts at the scripted frame with a 1.5 s smooth ramp."""
+    hs = rig["hsplit"]; F = len(t); dh = np.asarray(hs["dir"], float); lat = np.array([-dh[1], dh[0], 0.0]); S = np.asarray(hs["start"], float)
+    spacing = float(rng.uniform(*{"sparse": (2.5, 4.0), "medium": (3.0, 5.0), "dense": (2.2, 4.0)}[sp["density"]])); r_s = spacing * N ** (1 / 3) * 0.8
+    off = poisson_offsets(rng, N, r_s, 0.8 * spacing) * [1.0, 1.0, 0.45]   # compact formation: every drone within a few m of a neighbour
+    C = S[None] - dh[None] * hs["speed"] * t[:, None]; C[:, 2] = hs["alt0"] - 0.25 * hs["speed"] * t * math.tan(math.radians(2.0))
+    side = off @ lat; order = np.argsort(side); na = min(max(int(round(hs["ratio"] * N)), 3), N - 3)
+    A = np.zeros(N, bool); A[order[:na]] = True                        # group a = one lateral side of the swarm, group b = the other
+    fs = int(round(hs["fsplit"] * F)); ts = fs / FPS; ramp = 1.5
+    u = np.clip((t - ts) / ramp, 0, 1); tau = np.where(u < 1, ramp * (u ** 3 - 0.5 * u ** 4), np.maximum(t - ts, 0) - 0.5 * ramp)   # integral of smoothstep speed
+    jit = rng.normal(0, 0.05 * spacing, (N, 3)); ph = rng.uniform(0, 6.28, (N, 1))
+    Pos = C[:, None] + off[None] + jit[None] * np.sin(1.3 * t[:, None, None] + ph[None])
+    dA = -lat * hs["vlat"] + np.array([0, 0, hs["vz"]]); dB = lat * hs["vlat"] - np.array([0, 0, 0.6 * hs["vz"]])
+    Pos[:, A] += tau[:, None, None] * dA[None, None]; Pos[:, ~A] += tau[:, None, None] * dB[None, None]; Pos[..., 2] = np.maximum(Pos[..., 2], 20.0)
+    for f in range(F):   # no physical overlaps
+        P = Pos[f]
+        for _ in range(8):
+            D = P[:, None] - P[None]; d = np.linalg.norm(D, axis=2) + np.eye(N) * 1e9; m = d < 1.1
+            if not m.any(): break
+            P += (np.where(m, (1.1 - d) / d, 0.0)[..., None] * D).sum(1) * 0.5
+        Pos[f] = P
+    ev = [dict(type="horizon_split", split_frame=fs + 1, divergence_ramp_s=ramp, start_distance_m=round(hs["dist0"], 1), start_altitude_m=round(hs["alt0"], 1),
+               approach_speed_mps=round(hs["speed"], 2), lateral_speed_mps=round(hs["vlat"], 2), spacing_m=round(spacing, 2),
+               group_a_ids=[int(i) + 1 for i in np.nonzero(A)[0]], group_b_ids=[int(i) + 1 for i in np.nonzero(~A)[0]],
+               note="one swarm (all ids) until split_frame (1-based), then groups a and b diverge sideways")]
+    return Pos, np.where(A, 1, 2), ev
+
 def poisson_offsets(rng, n, radius, dmin, tries=40):
     pts = []
     while len(pts) < n:
@@ -197,11 +281,12 @@ def poisson_offsets(rng, n, radius, dmin, tries=40):
 
 def design_motion(sp, rig, N, rng):
     """Plain-Python trajectories (metres, world). Returns Pos (F,N,3), group (N,), events list."""
-    F = FR; t = np.arange(F) / FPS; Tc = rig["Tdr"]; R = rig["R"]; rt, up, fwd = basis(rig["fwd0"])
+    F = sp.get("frames", FR); t = np.arange(F) / FPS; Tc = rig["Tdr"]; R = rig["R"]; rt, up, fwd = basis(rig["fwd0"])
     def in_vol(): return Tc + rng.uniform(-1, 1) * R * rt + rng.uniform(-1, 1) * 0.6 * R * up + rng.uniform(-0.5, 0.5) * R * fwd
     def rand_vel(scale): d = unit(rng.normal(0, 1, 3) * [1, 1, 0.35]); return d * scale * float(rng.uniform(0.5, 1.0))
     span_t = F / FPS; Pos = np.zeros((F, N, 3)); grp = np.zeros(N, int); events = []
     if rig.get("edge_mode") == "through_trees": return through_trees(sp, rig, N, rng, t)
+    if rig.get("edge_mode") == "horizon_split": return horizon_split(sp, rig, N, rng, t)
     if sp["density"] == "sparse":
         for n in range(N):
             p0 = in_vol(); v = rand_vel(0.8 * R / span_t); w = rng.uniform(0.3, 1.2); A = rng.normal(0, 0.03 * R, 3)
@@ -343,7 +428,10 @@ CULL = os.environ.get("TREE_CULL", "frustum" if PASS == "masks" else "none"); NO
 OUT_DIRS = ("rgb", "rgb_clean", "depth") + (() if PASS == "rgb" else ("masks", "masks_all", "gt"))
 def _done(sid): return os.path.exists(os.path.join(OUT, sid, "meta.json"))
 def _rgb_done(sid): return os.path.exists(os.path.join(OUT, sid + "_rgbpass", "rgb_done.json"))
-todo = [] if SHOWCASE else [s for s in range(S0, min(S1, len(SPECS))) if not _done(SPECS[s]["seq_id"]) and
+SEQ_IDS = [x for x in os.environ.get("SEQ_IDS", "").split(",") if x]      # explicit list of seq_ids (overrides SEQ_START / SEQ_END)
+_sel = [i for i, s_ in enumerate(SPECS) if s_["seq_id"] in SEQ_IDS] if SEQ_IDS else range(S0, min(S1, len(SPECS)))
+assert not SEQ_IDS or len(_sel) == len(SEQ_IDS), ("unknown seq_id in SEQ_IDS", sorted(set(SEQ_IDS) - {s_["seq_id"] for s_ in SPECS}))
+todo = [] if SHOWCASE else [s for s in _sel if not _done(SPECS[s]["seq_id"]) and
                             (PASS == "same" or (PASS == "rgb" and not _rgb_done(SPECS[s]["seq_id"])) or (PASS == "masks" and _rgb_done(SPECS[s]["seq_id"])))]
 if not SHOWCASE:
     log("seqs", S0, S1, "pass", PASS, "tree cull", CULL, "todo", [SPECS[s]["seq_id"] for s in todo])
@@ -371,7 +459,20 @@ def preview_mat(path, tex=None, color=(0.4, 0.38, 0.33)):
         sh.CreateInput("diffuseColor", Sdf.ValueTypeNames.Color3f).ConnectToSource(tx.ConnectableAPI(), "rgb")
     else: sh.CreateInput("diffuseColor", Sdf.ValueTypeNames.Color3f).Set(Gf.Vec3f(*color))
     mat.CreateSurfaceOutput().ConnectToSource(sh.ConnectableAPI(), "surface"); return mat, fin
-gmat, gtex = preview_mat("/Root/Looks/Ground", os.path.join(PARKDIR, "park_ground.jpg").replace("\\", "/"))
+# ground: GROUND_MAT=pbr (default) blends six CC0 PBR scans in an MDL material (tools/ground_mdl.py, textures from fetch_ground_textures.py,
+# masks from make_park.py); GROUND_MAT=preview is the old single 8192 px colour texture (no normal / roughness maps).
+GROUND_MAT = os.environ.get("GROUND_MAT", "pbr"); GROUND_RES = os.environ["GROUND_RES"]; gtex = None
+if GROUND_MAT == "pbr":
+    import ground_mdl
+    _mdl, _miss = ground_mdl.write_mdl(os.path.join(ROOT, "assets", "ground"), GROUND_RES)
+    for _alt in [r_ for r_ in ("4k", "2k") if r_ != GROUND_RES]:     # the other resolution if only that one was fetched
+        if not _miss: break
+        log("ground: no", GROUND_RES, "scans, trying", _alt); _mdl, _miss2 = ground_mdl.write_mdl(os.path.join(ROOT, "assets", "ground"), _alt)
+        if not _miss2: GROUND_RES, _miss = _alt, []
+    if _miss: log("ground: missing", _miss, "-> run tools/fetch_ground_textures.py and make_park.py; using GROUND_MAT=preview"); GROUND_MAT = "preview"
+    else: gmat = ground_mdl.bind_material(stage, "/Root/Looks/GroundPBR", _mdl); log("ground: PBR material", _mdl, GROUND_RES)
+if GROUND_MAT != "pbr":
+    gmat, gtex = preview_mat("/Root/Looks/Ground", os.path.join(PARKDIR, "park_ground.jpg").replace("\\", "/"))
 omat, _ = preview_mat("/Root/Looks/Outer", None, (0.22, 0.27, 0.15))
 GROUND_HALF = 450.0
 ground_plane("/Root/Ground/Textured", GROUND_HALF, 0.0, 1.0, gmat)
@@ -442,12 +543,24 @@ import carb
 _CS = carb.settings.get_settings()
 _D0 = dict(amb=_CS.get("/rtx/sceneDb/ambientLightIntensity"), gi=_CS.get("/rtx/indirectDiffuse/enabled"))
 print("rtx defaults", _D0, flush=True)
+PT = os.environ["RENDERER"] == "PathTracing"
+def set_render_quality():
+    """QUALITY=max: path tracing (sun + sky light, multi-bounce GI, soft shadows), PT_SPP samples per subframe x RT subframes per
+    frame, PT_BOUNCES bounces, denoiser on. QUALITY=preview: the RTX real-time renderer (RayTracedLighting).
+    The path-tracing carb keys are the documented Kit RTX settings; check them on a new Isaac release (see VECTOR.md)."""
+    if not PT: return dict(renderer="RayTracedLighting", rt_subframes=RT)
+    spp, bounces = int(os.environ["PT_SPP"]), int(os.environ["PT_BOUNCES"])
+    _CS.set_string("/rtx/rendermode", "PathTracing"); _CS.set_int("/rtx/pathtracing/spp", spp); _CS.set_int("/rtx/pathtracing/totalSpp", spp * RT)
+    _CS.set_int("/rtx/pathtracing/maxBounces", bounces); _CS.set_int("/rtx/pathtracing/maxSpecularAndTransmissionBounces", bounces)
+    _CS.set_bool("/rtx/pathtracing/optixDenoiser/enabled", os.environ.get("PT_DENOISE", "1") == "1")
+    return dict(renderer="PathTracing", spp_per_subframe=spp, rt_subframes=RT, samples_per_pixel=spp * RT, max_bounces=bounces, denoiser=os.environ.get("PT_DENOISE", "1") == "1")
+RENDER_INFO = dict(quality=QUALITY, **set_render_quality()); print("render", RENDER_INFO, flush=True)
 def set_exposure(forest):
     """under the canopy the realtime renderer is far darker than reality (opaque leaf cards, little multi-bounce light), so forest sequences
     (all cameras in the forest) get a higher film ISO, indirect diffuse GI and an ambient sky fill. Field sequences keep the fixed exposure.
     FOREST_ISO / FOREST_AMBIENT / FOREST_GI override the defaults; the values used go into meta lighting.exposure."""
     iso = float(os.environ.get("FOREST_ISO", "800")) if forest else 100.0
-    amb = float(os.environ.get("FOREST_AMBIENT", "0.5")) if forest else float(_D0["amb"] or 0.0)
+    amb = float(os.environ.get("FOREST_AMBIENT", "0.0" if PT else "0.5")) if forest else float(_D0["amb"] or 0.0)   # path tracing has real GI: no fill
     gi = (os.environ.get("FOREST_GI", "1") == "1") if forest else bool(_D0["gi"])
     _CS.set_bool("/rtx/post/histogram/enabled", False); _CS.set_float("/rtx/post/tonemap/filmIso", iso)
     _CS.set_float("/rtx/sceneDb/ambientLightIntensity", amb); _CS.set_bool("/rtx/indirectDiffuse/enabled", bool(gi))
@@ -504,9 +617,9 @@ if SHOWCASE:
     _ss = os.path.join(HERE, os.environ.get("SHOW_SCRIPT", "showcase_stills.py")); exec(compile(open(_ss).read(), _ss, "exec"))
     rep.orchestrator.wait_until_complete(); app.close(); sys.exit(0)
 for s in todo:
-    sp = SPECS[s]; t0 = time.time(); rng = np.random.default_rng(sp["seed"])
-    lo, hi = DENS[sp["density"]]; N = int(rng.integers(lo, hi + 1))
-    rig = design_rig(sp, rng); Pos, grp, events = design_motion(sp, rig, N, rng); Vel, yaw, pitch = orientations(Pos)
+    sp = SPECS[s]; t0 = time.time(); rng = np.random.default_rng(sp["seed"]); FR = sp.get("frames", FR0)   # horizon_split: FRAMES_SPLIT
+    N = n_drones(sp, rng)
+    rig = design_rig(sp, rng); Pos, grp, events = design_motion(sp, rig, N, rng); Vel, yaw, pitch = orientations(Pos); rig["cams"] = rig["cams"][:NCAM]
     tsel = rng.choice(list(MIX), size=N, p=list(MIX.values()))
     from common import fit_types
     tsel = fit_types(tsel, by_type); used = {k: 0 for k in by_type}; idx = []
@@ -637,7 +750,7 @@ for s in todo:
                                               sun_color_temp_k=round(float(L["ct"]), 0), dome_intensity=round(float(L["dome"]), 1), dome_rotation_deg=round(L["dome_rot"], 2),
                                               exposure=dict(EXPO, forest_cameras=bool(FOREST_EXP))),
                 weather=dict(wx, airlight_rgb=np.round(AIR, 1).tolist(), applied_to="rgb only (rgb_clean = same render without overlay); depth, masks and labels are unchanged"),
-                scene=dict(name="forest_field_v3", ground="park_ground.jpg (z = 0 plane, +-450 m; grass field, forest-floor litter, dirt path)", layout="assets/park/park_layout.json",
+                scene=dict(name="forest_field_v4", ground=(f"PBR blend of 6 CC0 Poly Haven scans ({GROUND_RES}; tools/ground_mdl.py), z = 0 plane, +-450 m" if GROUND_MAT == "pbr" else "park_ground.jpg (z = 0 plane, +-450 m)"), layout="assets/park/park_layout.json",
                            trees=len(TREE_USE), trees_rendered=len(TREE_ON), tree_models="NVIDIA vegetation models for every tree (7 species, PointInstancer)", tree_cull=CULL,
                            grass_clumps=VEG.n if VEG else 0, vegetation_counts=VEG.counts if VEG else {}, undergrowth=VEG.n_under if VEG else 0,
                            grass="unmown meadow: NVIDIA + Poly Haven grasses, wildflowers, noise clumping, bare patches, per-frame wind sway (not labelled)",
@@ -650,7 +763,7 @@ for s in todo:
                 visible_per_camera={f"cam{i}": dict(min=int(nvis[i].min()), median=float(np.median(nvis[i])), max=int(nvis[i].max())) for i in range(NCAM)},
                 distractors_visible_per_camera={f"cam{i}": dict(min=int(nvisd[i].min()), median=float(np.median(nvisd[i])), max=int(nvisd[i].max())) for i in range(NCAM)},
                 render_seconds=round(time.time() - t0 + (prev["render_seconds"] if PASS == "masks" else 0.0), 1), render_passes=("rgb + masks (separate)" if PASS == "masks" else "single"),
-                rt_subframes=RT, pinhole="USD camera, no distortion", seed=sp["seed"])
+                rt_subframes=RT, render=RENDER_INFO, pinhole="USD camera, no distortion", seed=sp["seed"])
     json.dump(meta, open(os.path.join(tmp, "meta_pending.json"), "w"), indent=1)
     if PASS == "masks": os.remove(os.path.join(tmp, "rgb_done.json"))
     if os.path.exists(sd): shutil.rmtree(sd)

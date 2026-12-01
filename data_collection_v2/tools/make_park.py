@@ -68,12 +68,13 @@ scatter("edge_understory", (-10, 85), (-B, B), lambda x, y: -3 <= x - edge(y) < 
 scatter("edge_outlier", (-60, 70), (-B, B), lambda x, y: -30 <= x - edge(y) < -5 and rng.random() < 0.25, 0.02)
 scatter("field_far_line", (-B, FIELD_END), (-B, B), lambda x, y: True, 0.15)
 scatter("field_far_line", (FIELD_END, 70), (-B, B), lambda x, y: abs(y) > 405 and x - edge(y) < 0, 0.15)
-# undergrowth at the forest edge (NVIDIA shrub / tall grass models): privet shrubs at the tree line, switchgrass clumps just in front of it
+# undergrowth at the forest edge (NVIDIA shrub / tall grass models): a thin band at the tree line only (privet just inside it, a few
+# switchgrass clumps right at it), nothing out in the open field
 undergrowth = []; ugrid = {}
 def unear(x, y, d):
     i, j = int(x // 2), int(y // 2)
     return any((x - a) ** 2 + (y - b) ** 2 < d * d for ii in range(i - 2, i + 3) for jj in range(j - 2, j + 3) for (a, b) in ugrid.get((ii, jj), ()))
-for kind, (d0, d1), dmin, (h0, h1), n in (("Privet", (-4, 8), 3.6, (0.9, 2.2), 20000), ("Switchgrass", (-12, 1), 1.6, (0.8, 1.6), 36000)):
+for kind, (d0, d1), dmin, (h0, h1), n in (("Privet", (0, 8), 4.5, (0.9, 2.0), 9000), ("Switchgrass", (-1.5, 2.5), 3.0, (0.6, 1.1), 7000)):
     for _ in range(n):
         y = rng.uniform(-B, B); x = float(edge(y)) + rng.uniform(d0, d1)
         if path_dist(x, y) < PATH_W / 2 + 0.8 or unear(x, y, dmin) or near(x, y, 1.2): continue
@@ -137,7 +138,9 @@ ys, xs = np.mgrid[0:S, 0:S].astype(np.float32); X = -HALF + (xs + 0.5) * PX; Y =
 DEPTH = X - edge(Y)                                                         # >0 inside the forest
 # meadow density (clumping) and bare / dirt patches: no mowing stripes, no mown track (the dirt path is the only track)
 DENS = 1 / (1 + np.exp(-(1.5 * fbm(16, oct=4, seed=32) + 0.8 * fbm(4, oct=3, seed=33) + 0.9)))      # 0 bare .. 1 dense
-bare = np.clip((0.15 - DENS) / 0.07, 0, 1) * (DEPTH < -2)                                              # small, scattered bare dirt patches                                              # bare dirt patches in the field
+bare = np.clip((0.07 - DENS) / 0.04, 0, 1) * (DEPTH < -2)                                              # a few small weedy-dirt spots
+def lowres4(a, n=4096): return cv2.resize(a.astype(np.float32), (n, n), interpolation=cv2.INTER_AREA)
+GM = dict(dry=lowres4(DRY), bare=lowres4(cv2.GaussianBlur(bare.astype(np.float32), (0, 0), 0.25 / PX)))       # masks for the PBR ground material                                              # bare dirt patches in the field
 th = (np.clip(DENS * 1.3, 0, 1) * (DEPTH < -1))[..., None]                                             # green-brown thatch between dense clumps
 img = img * (1 + th * (np.array([0.80, 0.97, 0.78], np.float32) - 1))
 bb = (cv2.GaussianBlur(bare.astype(np.float32), (0, 0), 0.3 / PX) * (0.75 + 0.25 * np.clip(fbm(0.8, oct=2, seed=34), -1, 1)))[..., None]
@@ -154,6 +157,7 @@ for t in trees:
     cv2.circle(lit, c, rad, 1.0, -1)
 lit = cv2.GaussianBlur(lit, (0, 0), 3.0 / PX) * (0.6 + 0.4 * (fbm(8, seed=6) > 0))
 print("litter frac", float((lit > 0.3).mean())); lit = np.clip(lit, 0, 1)[..., None]; img = img * (1 - 0.6 * lit) + D * 0.7 * (0.6 * lit)
+GM["forest"] = lowres4(np.clip((DEPTH - 1.0 + 2.5 * fbm(4.0, oct=3, seed=40)) / 7.0, 0, 1)); GM["lit"] = lowres4(lit[..., 0])
 fl = np.clip((DEPTH - 2) / 10, 0, 1)[..., None]; img = img * (1 - fl) + (0.55 * D + 0.25 * img) * fl     # forest floor: leaf litter, shaded (grass fades 2-12 m in)
 moss = (np.clip(fbm(3.0, oct=3, seed=35) - 0.9, 0, 1) * np.clip((DEPTH - 8) / 10, 0, 1))[..., None]                         # moss patches deeper in the forest
 img = img * (1 - 0.5 * moss) + img * np.array([0.75, 1.15, 0.85], np.float32) * 0.5 * moss
@@ -172,6 +176,8 @@ rut = np.exp(-((dist - 0.5) / 0.16) ** 2) * core
 mid = np.exp(-(dist / 0.18) ** 2) * core * np.clip(0.5 + 0.8 * fbm(2.0, oct=2, seed=23), 0, 1)  # grass tufts in the middle strip
 dirt = D * np.array([0.78, 0.86, 0.95], np.float32) * (1 - 0.18 * rut[..., None]) * (1 + 0.06 * fbm(0.6, oct=2, seed=24))[..., None]
 c = core[..., None]; img = img * (1 - c) + dirt * c; m_ = (0.55 * mid)[..., None]; img = img * (1 - m_) + Ls[1] * 0.9 * m_
+GM["path"] = lowres4(np.clip((PATH_W / 2 + edge_n - dist) / 0.6 + 0.5, 0, 1))                          # worn path, 60 cm soft border
+GM["shoulder"] = lowres4(np.exp(-((dist - PATH_W / 2 - 0.35) / 0.8) ** 2) * np.clip(0.55 + 0.6 * fbm(1.2, oct=3, seed=41), 0, 1))
 np.save(os.path.join(OUT, "path_mask_lowres.npy"), cv2.resize(core, (1024, 1024), interpolation=cv2.INTER_AREA).astype(np.float16))
 del dist, core, rut, mid, dirt, c, m_
 img += np.random.default_rng(7).normal(0, 3, img.shape).astype(np.float32)
@@ -179,3 +185,19 @@ img = np.clip(img, 0, 255).astype(np.uint8)
 cv2.imwrite(os.path.join(OUT, "park_ground.jpg"), img, [cv2.IMWRITE_JPEG_QUALITY, 92])
 cv2.imwrite(os.path.join(OUT, "park_ground_preview.jpg"), cv2.resize(img, (1024, 1024), interpolation=cv2.INTER_AREA))
 print("texture", S, "px", round(PX * 100, 2), "cm/px")
+# ---------------- PBR ground material masks + seamless noise (tools/ground_mdl.py) ----------------
+GDIR = os.path.join(os.path.dirname(os.path.abspath(OUT)), "ground"); os.makedirs(GDIR, exist_ok=True)
+fieldside = np.clip(1 - GM["forest"], 0, 1)
+dirtm = np.clip(np.maximum(GM["bare"], 0.85 * GM["shoulder"]) * (1 - GM["path"]), 0, 1)
+forestm = np.clip(np.maximum(GM["forest"], 0.75 * GM["lit"] * fieldside), 0, 1)
+drym = np.clip(GM["dry"] * 1.1 - 0.15, 0, 1) * fieldside
+mask = np.stack([forestm, dirtm, GM["path"], drym], -1)                                           # BGRA on disk = R path, G dirt, B forest, A dry
+cv2.imwrite(os.path.join(GDIR, "ground_mask.png"), np.clip(mask * 255 + 0.5, 0, 255).astype(np.uint8))
+def seamless(n, cycles, seed):
+    r = np.random.default_rng(seed); F = np.fft.fft2(r.normal(0, 1, (n, n))); k = np.fft.fftfreq(n) * n; K = np.hypot(*np.meshgrid(k, k))
+    g = np.real(np.fft.ifft2(F * np.exp(-(K / cycles) ** 2))); u = np.argsort(np.argsort(g.ravel())).reshape(n, n) / (n * n - 1.0)
+    return u                                                                                     # uniform 0..1, tiles seamlessly
+nz = np.stack([seamless(1024, 4, 52), seamless(1024, 9, 51), seamless(1024, 10, 50), seamless(1024, 8, 53)], -1)   # BGRA: B forest sel, G sel2, R sel1, A macro
+cv2.imwrite(os.path.join(GDIR, "ground_noise.png"), np.clip(nz * 255 + 0.5, 0, 255).astype(np.uint8))
+print("ground masks", os.path.join(GDIR, "ground_mask.png"), "path", round(float((GM["path"] > 0.5).mean()), 5), "dirt", round(float((dirtm > 0.5).mean()), 5),
+      "forest", round(float((forestm > 0.5).mean()), 3), "dry", round(float((drym > 0.5).mean()), 3))

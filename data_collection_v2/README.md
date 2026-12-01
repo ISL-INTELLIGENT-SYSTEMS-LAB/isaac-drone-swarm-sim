@@ -6,7 +6,8 @@ plus distractor labels kept apart from the drone labels.
 
 ## What is in a sequence
 
-A static rig of 4 pinhole cameras (no lens distortion) watching the same drones for 60 frames at 10 fps, 1280 x 720.
+72 sequences: 54 of the three view families below (60 frames each) and 18 of the headline scenario `horizon_split` (150 frames each).
+A static rig of 4 pinhole cameras (no lens distortion) watching the same drones at 10 fps, 1280 x 720.
 Every camera is stationary for the whole sequence (no camera motion) and stands on the ground on a tripod, 1-2 m above the local ground
 (`CAM_H_MIN` / `CAM_H_MAX`). There are no raised or aerial cameras.
 Every camera folder is also a normal single-camera clip.
@@ -18,14 +19,26 @@ Every camera folder is also a normal single-camera clip.
 | cam2 | short baseline from cam0, looks at the drones (parallax) |
 | cam3 | wide baseline around the drones (canopy views: another spot in the forest) |
 
+Headline scenario `horizon_split` (seq_id `horizon_split_<density>_<k>`, sequences 54-71): a swarm (at least 6 drones) enters over the
+horizon, 480-620 m away and 40-70 m up (about 4-8 deg elevation, above the far tree line of the field), flies at the cameras at 22-30 m/s
+descending gently, then at the scripted frame (38-50 % of the clip, 1.5 s smooth ramp) splits by lateral position into two groups
+(35-65 % / rest) that diverge sideways at 8-13 m/s (one climbing, one descending a little). Tripod cameras 40-160 m out in the field face
+across it (away from the forest). Always with distractors (few or many). `meta.json` `events` holds the `horizon_split` event (split frame,
+group a / b ids, speeds); cluster ground truth with lineage is in `cam*/clusters_gt.jsonl` and `cam*/cluster_lineage.json` (GT_FORMAT.md).
+
 Three view families:
-- Scene (`forest_field_v3`): dense forest on the +x side (5,240 real NVIDIA tree models of 7 species: Black_Oak, Red_Oak, Sugar_Maple,
+- Scene (`forest_field_v4`): dense forest on the +x side (5,240 real NVIDIA tree models of 7 species: Black_Oak, Red_Oak, Sugar_Maple,
   American_Beech, Eastern_Hemlock, Douglas_Fir, a few Red_Maple; summer foliage; layered edge with small trees in front, wavy edge line at
-  x = 20-70 m) and an unmown meadow on the -x side (about 430 m deep, dense tree lines at its far end and sides). The meadow is 3D grass
-  right up to the tree line (several NVIDIA and Poly Haven grasses, short and tall, 0.2-0.8 m, noise clumping, bare dirt patches, green /
-  yellow / dry tints, wildflowers and weeds, wind sway every frame), taller in the strip in front of the edge, with shrubs at the edge.
-  The field grass fades out 5-15 m into the forest; the forest floor is leaf litter and moss with ferns, litter clusters, dry branches,
-  shrubs, saplings, logs, stumps and rocks. A dirt path crosses the field and continues ~260 m into the forest (trees cleared along it).
+  x = 20-70 m) and a short wild meadow on the -x side (about 430 m deep, dense tree lines at its far end and sides). The meadow is dense,
+  continuous 3D grass right up to the tree line: ankle to shin height (about 0.1-0.45 m, uneven tops), NVIDIA short-grass patches and
+  Poly Haven grass clumps, green and dry blades following a dryness map, wind sway every frame. No
+  shrubs or tall grass in the open field: only a thin undergrowth band at the tree line (privet just inside it, a few switchgrass clumps).
+  The ground is a PBR material blending six CC0 Poly Haven scans (albedo, normal, roughness, height; tools/ground_mdl.py): meadow soil,
+  dry thatch, weedy dirt, a worn trail scan for the dirt path, and leaf litter / needles on the forest floor, each sampled twice with a
+  noise switch so the tiles do not repeat, blended by height maps so the transitions are soft and irregular.
+  The field grass fades out 5-15 m into the forest; the forest floor has ferns, moss, litter clusters, dry branches, shrubs, saplings,
+  logs, stumps and rocks. A dirt path crosses the field and continues ~260 m into the forest (trees cleared along it); along the path the
+  grass thins and shortens over about 1.2 m onto weedy shoulders.
   Flat-horizon skies only (no mountains behind the forest). Grass and undergrowth are scene objects (not labelled; they occlude like trees).
 - `edge_mode` (meta.json): up views `none`, `along` (swarm flies along the tree line, in front of it) or `out_of` (swarm comes out over the
   canopy into the field); horizon views also `through_trees`; canopy views `none` or `through_trees`.
@@ -78,7 +91,7 @@ Forest sequences (every camera inside the forest) use a forest exposure: film IS
 ## Folder layout
 
 ```
-data/<seq_id>/                     seq_id = <view>_<density>_<k>, e.g. horizon_dense_03
+data/<seq_id>/                     seq_id = <view>_<density>_<k>, e.g. horizon_dense_03, or horizon_split_<density>_<k>
   meta.json                        cameras, drones, distractors, id scheme, events, lighting, weather, split
   poses.jsonl                      per frame: 3D pose of every drone and every distractor
   pairs.json                       per ordered camera pair: H_ground_plane, H_infinity, relation, measured overlap
@@ -92,7 +105,10 @@ data/<seq_id>/                     seq_id = <view>_<density>_<k>, e.g. horizon_d
                                    per distractor the same box fields plus class
   cam<i>/gt/gt.txt                 MOT format, drones only: frame,id,x,y,w,h,1,1,1 (visibility column is not measured)
   cam<i>/gt/gt_distractors.txt     MOT format, distractors: frame,id,x,y,w,h,1,class_id,1
-  cam<i>/clusters.jsonl            per frame: clusters of projected drone centres (DBSCAN, 40 px at 1080p scaled to 720p, >= 3 drones)
+  cam<i>/clusters.jsonl            per frame: raw clusters of projected drone centres (DBSCAN, 40 px at 1080p, >= 3 drones; not tracked, v2 format)
+  cam<i>/clusters_gt.jsonl         per frame: tracked clusters: cluster_id, polygon_px, centroid_px, area_px, bbox_px, member_ids, count (GT_FORMAT.md)
+  cam<i>/cluster_lineage.json      cluster lives and events birth / split / merge / regroup / death with frames; check against the scripted events
+  cam<i>/gt/gt_clusters.txt        MOT format, clusters: frame,cluster_id,x,y,w,h,1,1,1 (box of the cluster polygon)
   cam<i>/seqinfo.ini               MOT-style sequence info
 splits.json, summary.json          train / val / test by sequence (never by frame); one summary row per sequence
 assets/                            park layout and ground texture, tree assets, asset list (assets/ASSETS.md)
@@ -120,24 +136,40 @@ Same as v1:
 | `tools/gen_fma_v2.py` | renders sequences (Isaac Sim python; reuses `common.py` from the drone kit, read only) |
 | `tools/distractors.py` | builds the bird / plane / helicopter models and plans their motion |
 | `tools/weather.py` | fog / haze / rain overlays |
-| `tools/make_park.py` | makes the forest-field layout (tree positions, forest edge, dirt path, edge shrubs), the ground texture and the meadow maps |
+| `tools/make_park.py` | makes the forest-field layout (tree positions, forest edge, dirt path, edge shrubs), the ground masks, the fallback ground texture and the meadow maps |
+| `tools/ground_mdl.py` | the PBR ground material (MDL): six scanned layers, anti-repetition, height blending |
+| `tools/fetch_ground_textures.py` | downloads the CC0 ground scans (2k default, 4k option) |
 | `tools/grass.py` | meadow grass and wildflowers (wind sway), forest-floor undergrowth, edge shrubs, clearance cone |
 | `tools/fetch_vegetation.py`, `tools/fetch_polyhaven_models.py` | download the NVIDIA vegetation and Poly Haven plant models (follow every USD / MDL dependency) |
 | `tools/preview_v3.py` | scene previews from the dataset tripod cameras (run inside gen_fma_v2.py, `SHOW_SCRIPT=preview_v3.py`) |
-| `tools/run_all.sh`, `tools/run_docker.sh`, `VECTOR.md` | Linux / Docker run on the lab GPU machine |
+| `tools/run_all.sh`, `tools/run_docker.sh`, `VECTOR.md` | Linux / Docker run on the lab GPU machine (headless) |
 | `tools/showcase.py`, `tools/showcase_stills.py` | clean stills of the scene, each drone model, each distractor and the weather settings |
 | `tools/run_all.ps1` | runs the generator in chunks; resumable |
 | `tools/make_index.py` | writes splits.json and summary.json |
-| `tools/postprocess.py` | writes pairs.json and clusters.jsonl for a sequence (run automatically) |
+| `tools/postprocess.py` | writes pairs.json, clusters.jsonl and (via cluster_gt.py) the tracked cluster GT for a sequence (run automatically) |
+| `tools/cluster_gt.py` | tracked cluster ground truth: polygons, ids, lineage, check against the scripted split / merge (GT_FORMAT.md) |
+| `tools/preview_clusters.py`, `tools/make_video.py` | GT overlay images (boxes, cluster polygons, ids) and mp4 videos (plain and with GT) |
+| `tools/run_preset.sh` | one-command presets: `test_video`, `small`, `full` (VECTOR.md) |
 | `tools/fma_geom.py` | camera maths: K/R/t, homographies, dense correspondences, plane mask, DBSCAN |
 | `tools/validate.py` | checks a data folder (including that distractors never reach drone labels) and writes previews |
 | `tools/previews_v2.py` | park views, distractor overlay and weather grid previews |
 
+## Quality profiles
+
+`QUALITY=max` is the default and is meant for the Vector machines (Linux, large GPUs): RTX path tracing (sun + sky light with multi-bounce
+GI and soft shadows; 16 samples per subframe x 8 subframes = 128 spp per frame, 6 bounces, denoiser), 4k PBR ground scans, meadow grass in
+denser bands out to 450 m (up to 1.5 M clumps), every tree (5,240, 7 species, real NVIDIA models, no stand-ins), no culling.
+`QUALITY=preview` lowers settings only so a 12 GB GPU can render check images: RTX real-time renderer (RayTracedLighting), 4 subframes
+(16 for stills), 2k ground scans, lighter grass bands to 260 m (up to 450 k clumps). Every setting can be overridden on its own
+(`RENDERER`, `RT`, `PT_SPP`, `PT_BOUNCES`, `PT_DENOISE`, `GROUND_RES`, `GRASS_PROFILE`, `GRASS_MAX`). meta.json `render` records what was used.
+
 ## Running
+
+Linux / Vector: see VECTOR.md (one-command presets `test_video`, `small`, `full`). Windows:
 
 ```powershell
 cd A:\ISL-Research\fma_dataset_v2
-.\tools\run_all.ps1                                  # all 54 sequences -> data\ (skips finished ones)
+.\tools\run_all.ps1                                  # all 72 sequences -> data\ (skips finished ones)
 .\tools\run_all.ps1 -Frames 8 -Out smoke -End 9      # quick test
 python tools\validate.py data checks --previews horizon_medium_00
 python tools\previews_v2.py data checks
@@ -152,8 +184,9 @@ See `assets/ASSETS.md` for the full list with links.
 | Drone models (cf2x, Isaac Quadcopter, ARL-Robot-1) | NVIDIA Isaac Sim 6.2 content server | NVIDIA Isaac Sim asset terms |
 | Trees: Black_Oak, Red_Oak, Red_Maple, Douglas_Fir, American_Beech, Sugar_Maple, Eastern_Hemlock (assets/trees) | NVIDIA Omniverse content server, Assets/Vegetation/Trees | NVIDIA Omniverse / Isaac Sim asset terms; check them before redistributing the files |
 | Grass, shrubs, fern, leaf litter, rocks: Grass_Short_A/B/C, Fountain_Grass_Short, Prairie_Dropseed, Switchgrass, Lupin, Privet, Rhododendron, Japanese_Painted_Fern, fallcluster1, oakfall1, maplefall1, rock_small_01/04/07 (assets/grass) | NVIDIA Omniverse content server, Assets/Vegetation/{Shrub,Plant_Tropical,Debris,Rocks} | NVIDIA Omniverse / Isaac Sim asset terms |
-| Meadow and forest-floor models: grass_medium_01/02, dandelion_01, shrub_sorrel_01, weed_plant_02, nettle_plant, fern_02, moss_01, dead_tree_trunk, tree_stump_01, dry_branches_medium_01, shrub_02, shrub_03, fir_sapling, pine_sapling_small (assets/ph_models) | Poly Haven (polyhaven.com/models) | CC0 |
-| Ground texture photos: aerial_grass_rock, grass_ground, leafy_grass, park_dirt | Poly Haven | CC0 |
+| Meadow and forest-floor models: grass_medium_01/02, dandelion_01, shrub_sorrel_01, weed_plant_02, nettle_plant, fern_02, moss_01, dead_tree_trunk, tree_stump_01, dry_branches_medium_01, shrub_02, shrub_03, fir_sapling, pine_sapling_small (assets/ph_models; dandelion_01, shrub_sorrel_01 and weed_plant_02 are downloaded but not placed: their leaves render black) | Poly Haven (polyhaven.com/models) | CC0 |
+| PBR ground scans: sparse_grass, withered_grass, brown_mud_leaves_01, forest_ground_04, forest_leaves_02, forest_leaves_04 (assets/ground) | Poly Haven (polyhaven.com/textures) | CC0 |
+| Ground texture photos (fallback texture only): aerial_grass_rock, grass_ground, leafy_grass, park_dirt | Poly Haven | CC0 |
 | Sky HDRIs (Poly Haven files hosted on the NVIDIA content server) | Poly Haven | CC0 |
 | Birds, planes, helicopters | primitives made by `tools/distractors.py` | made for this dataset, no restrictions |
 
@@ -162,12 +195,17 @@ the distractors are procedural instead.
 
 ## Limits
 
+- The path-tracing profile (QUALITY=max) has not been rendered on the 12 GB PC (every preview so far used QUALITY=preview); check one
+  frame on the Vector first (VECTOR.md step 2).
+- Cluster splits are detected when the groups are a 10 m gap (or 40 px at 1080p) apart, so the split in clusters_gt comes 1-2.5 s after
+  the scripted start of the divergence (both frames are in cluster_lineage.json `scripted_check`).
 - Static rigs: the cameras do not move within a sequence. No motion blur, no sensor noise. RGB is JPEG quality 95.
 - Distractor models are simple primitive shapes; at typical distances they are a few to a few dozen pixels, up close they look simple.
 - Fog, haze and rain are image overlays, not rendered volumes; rain streaks are not in depth or masks.
 - Trees, grass and the HDRI horizon are not on the ground plane: use the plane mask before using H_ground_plane.
 - Grass and undergrowth are placed per sequence only where a camera can see them (frusta, distance bands); a camera of another sequence at
-  the same spot would see different clumps. Beyond 260 m the meadow is the ground texture only.
+  the same spot would see different clumps. Beyond 260 m the meadow is the PBR ground only (no 3D blades).
+- The ground is a flat plane (z = 0); unevenness is only in the normal maps and the grass heights, not in the geometry.
 - The full scene with instance segmentation needs more than 12 GB of GPU memory: on smaller GPUs use the split passes (`MASK_PASS`, see
   DATA_COLLECTION.md); masks are identical, the masks pass only drops trees outside every camera frustum.
 - Forest lighting: the ambient fill is not shadowed, so shade under the canopy is flatter than in a real forest.

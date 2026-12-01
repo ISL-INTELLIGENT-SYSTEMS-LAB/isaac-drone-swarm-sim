@@ -1,7 +1,7 @@
 # Runs gen_fma_v2.py in chunks (one Isaac Sim process per chunk). Resumable: finished sequences (meta.json) are skipped.
 # -Passes single : one pass with every output (needs a large GPU with all trees, e.g. 24 GB)
 # -Passes split  : rgb pass (MASK_PASS=rgb, no segmentation) then masks pass (MASK_PASS=masks, frustum-culled trees); for 12 GB GPUs
-param([int]$Start = 0, [int]$End = 54, [int]$Chunk = 6, [int]$Frames = 60, [string]$Out = "data", [ValidateSet("single", "split")][string]$Passes = "split",
+param([int]$Start = 0, [int]$End = 72, [int]$Chunk = 6, [int]$Frames = 60, [string]$Out = "data", [ValidateSet("single", "split")][string]$Passes = "split",
       [string]$Python = "A:\ISL-Research\isaac-drone-swarm-sim\env\python.exe")
 $Root = Split-Path -Parent $PSScriptRoot
 $env:OMNI_KIT_ACCEPT_EULA = "YES"; $env:PYTHONDONTWRITEBYTECODE = "1"; $env:FRAMES = "$Frames"

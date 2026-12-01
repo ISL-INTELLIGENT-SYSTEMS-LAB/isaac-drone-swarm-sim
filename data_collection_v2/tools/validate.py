@@ -72,6 +72,7 @@ def check_seq(sd, frames_to_check):
             c = json.loads(ln)
             leak["cluster_ids_not_drones"] += sum(1 for cl in c["clusters"] for x in cl["ids"] if not 1 <= x <= N)
     res["distractor_separation"] = leak; res["n_distractors"] = len(DID)
+    import cluster_gt; res["cluster_gt"] = cluster_gt.validate(sd, N)   # tracked clusters: ids, membership, polygons, lineage, scripted split / merge
     res["ids"] = {"mask_values_outside_1..N": bad_vals, "bbox_vs_mask_mismatch": bbox_bad, "centre_in_own_mask": f"{centre_hits}/{centre_tests}"}
     res["projection"] = {"VP_vs_KRt_max_px": round(max(cam_proj_err), 6)}
     # pairs

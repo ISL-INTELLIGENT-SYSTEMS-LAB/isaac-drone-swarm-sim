@@ -8,11 +8,12 @@ Assets (all real models, no primitives):
       weed_plant_02, nettle_plant, fern_02, moss_01, dead_tree_trunk (logs), tree_stump_01, dry_branches_medium_01, shrub_02, shrub_03,
       fir_sapling, pine_sapling_small. Each Poly Haven file holds several variants side by side; every variant is its own prototype.
 
-Meadow (unmown, no lawn): placed per sequence only where a camera can see the ground (union of the camera frusta) in distance bands
-(0-12 m every 0.22 m, 12-40 m every 0.40 m, 40-120 m every 0.8 m, 120-260 m every 1.6 m; beyond: the ground texture). Mix of short
-and tall grasses, random height ~0.2-0.8 m, clumping from a noise density map with bare dirt patches (assets/park/meadow_maps.npz, the
-same map darkens / bares the ground texture), green / yellow / dry-brown tints (Poly Haven dry variants and straw-coloured species,
-following the dryness map), a few wildflowers and weeds. Taller, more mixed grass in the 12 m strip in front of the tree line.
+Meadow (short wild meadow, ankle to shin, no lawn, no shrubs or tall grass out in the field): placed per sequence only where a
+camera can see the ground (union of the camera frusta) in distance bands (0-12 m every 0.13 m, 12-40 m every 0.22 m, 40-120 m every
+0.45 m, 120-260 m every 0.9 m; beyond: the PBR ground). Dense and continuous: NVIDIA short-grass patches mixed with Poly Haven grass
+clumps near their native size (0.1-0.45 m, log-normal height jitter so the top is uneven), green and dry-tint variants following the
+dryness map (dandelion_01 / weed_plant_02 / shrub_sorrel_01 render black leaves in RTX, so they are not used); only rare small weedy-dirt spots (assets/park/meadow_maps.npz). Along the dirt path the
+grass thins and shortens over 1.2 m onto a weedy-dirt shoulder (no hard cut). Slightly taller right at the tree line.
 Into the forest the field grass fades out between 5 and 15 m behind the edge; deeper in only sparse grass in canopy gaps.
 Wind: every meadow clump is tilted about its base each frame (travelling gust wave + flutter).
 Forest floor (within 70 m of a camera): ferns, moss, leaf litter, dry branches, small shrubs, saplings, logs, stumps, rocks,
@@ -25,25 +26,25 @@ try:
     from pxr import Usd, UsdGeom, Gf, Vt, Sdf
 except ImportError: Usd = UsdGeom = Gf = Vt = Sdf = None
 
-BANDS = [(0.0, 12.0, 0.22, "near"), (12.0, 40.0, 0.40, "mid"), (40.0, 120.0, 0.8, "far"), (120.0, 260.0, 1.6, "vfar")]
+# distance bands (from the nearest camera that sees the point): (r0, r1, grid spacing m, name). GRASS_PROFILE=max (default, Vector
+# machines): denser and out to 450 m (the far tree line); GRASS_PROFILE=preview: lighter, to 260 m (12 GB GPU check images).
+BANDS_MAX = [(0.0, 15.0, 0.10, "near"), (15.0, 50.0, 0.17, "mid"), (50.0, 150.0, 0.34, "far"), (150.0, 450.0, 0.70, "vfar")]
+BANDS_PREVIEW = [(0.0, 12.0, 0.13, "near"), (12.0, 40.0, 0.22, "mid"), (40.0, 120.0, 0.45, "far"), (120.0, 260.0, 0.9, "vfar")]
+BANDS = BANDS_PREVIEW if os.environ.get("GRASS_PROFILE", "max") == "preview" else BANDS_MAX
 FOREST_R, FOREST_S = 70.0, 1.0
-# meadow mix: name -> (weights near / mid / far / vfar, height range m, xy-scale mode)   "nvz": NVIDIA flat patch, z stretched to the height
-MEADOW = {
-    "ph:grass_medium_02": ((0.28, 0.26, 0.10, 0.0), (0.25, 0.8), "u"),
-    "ph:grass_medium_01:large": ((0.18, 0.18, 0.0, 0.0), (0.2, 0.6), "u"),
-    "ph:grass_medium_01:medium": ((0.06, 0.0, 0.0, 0.0), (0.15, 0.4), "u"),
-    "nv:Grass_Short_C": ((0.12, 0.0, 0.0, 0.0), (0.15, 0.4), "nvz"),
-    "nv:Grass_Short_B": ((0.08, 0.14, 0.0, 0.0), (0.2, 0.45), "nvz"),
-    "nv:Grass_Short_A": ((0.0, 0.0, 0.30, 0.45), (0.25, 0.5), "nvz"),
-    "nv:Fountain_Grass_Short": ((0.05, 0.10, 0.20, 0.25), (0.4, 0.8), "u"),
-    "nv:Prairie_Dropseed": ((0.05, 0.10, 0.20, 0.30), (0.35, 0.75), "u"),
-    "nv:Switchgrass": ((0.02, 0.06, 0.12, 0.0), (0.6, 1.1), "u"),
-    "ph:dandelion_01": ((0.04, 0.04, 0.0, 0.0), (0.12, 0.35), "u"),
-    "ph:shrub_sorrel_01": ((0.03, 0.02, 0.0, 0.0), (0.1, 0.3), "u"),
-    "ph:weed_plant_02": ((0.03, 0.02, 0.0, 0.0), (0.1, 0.3), "u"),
-    "ph:nettle_plant:tall": ((0.02, 0.02, 0.0, 0.0), (0.4, 0.9), "u"),
-    "nv:Lupin": ((0.02, 0.04, 0.08, 0.0), (0.5, 0.9), "u"),
+# short wild meadow (ankle to shin): name -> (weights near / mid / far / vfar, height range m, xy-scale mode)
+#   "nvz": NVIDIA short-grass patch, z stretched to the height; "u": Poly Haven clump scaled about its native size (0.15-0.3 m wide)
+# no shrubs, no tall grasses in the open field (those are only in the thin band at the tree line and in the forest)
+MEADOW = {   # NVIDIA short-grass patches (kept small near the camera so their edges do not read as slabs) + Poly Haven clumps
+    "nv:Grass_Short_B": ((0.16, 0.20, 0.34, 0.45), (0.16, 0.36), "nvz"),
+    "nv:Grass_Short_C": ((0.16, 0.12, 0.0, 0.0), (0.14, 0.30), "nvz"),
+    "nv:Grass_Short_A": ((0.0, 0.0, 0.26, 0.45), (0.16, 0.34), "nvz"),
+    "ph:grass_medium_01:tall": ((0.18, 0.16, 0.12, 0.0), (0.22, 0.46), "u"),
+    "ph:grass_medium_01:mid": ((0.16, 0.14, 0.08, 0.0), (0.15, 0.32), "u"),
+    "ph:grass_medium_01:small": ((0.08, 0.05, 0.0, 0.0), (0.10, 0.22), "u"),
+    "ph:grass_medium_02": ((0.18, 0.22, 0.20, 0.10), (0.18, 0.42), "u"),
 }
+NVZ_XY = {"nv:Grass_Short_B": (0.5, 0.9)}   # xy scale range near the camera (default 0.9-1.6; x1.6 beyond 40 m)
 DRYABLE = {"grass_medium_01", "grass_medium_02", "nettle_plant"}
 # forest floor: name -> (probability per 1 m cell, height range m, min depth into the forest m, max depth)
 FLOOR = {
@@ -54,7 +55,7 @@ FLOOR = {
     "ph:fir_sapling": (0.008, (0.8, 2.2), 4, 1e9), "ph:pine_sapling_small": (0.007, (0.8, 2.0), 4, 1e9),
     "ph:dead_tree_trunk": (0.004, None, 6, 1e9), "ph:tree_stump_01": (0.003, None, 4, 1e9),
     "nv:rock_small_01": (0.002, None, 3, 1e9), "nv:rock_small_04": (0.002, None, 3, 1e9), "nv:rock_small_07": (0.002, None, 3, 1e9),
-    "ph:nettle_plant:tall": (0.02, (0.4, 0.9), 0, 20),
+    "ph:nettle_plant:tall": (0.02, (0.4, 0.9), 2, 20),
 }
 SCALE_RANGE = {"ph:dead_tree_trunk": (1.2, 2.2), "ph:tree_stump_01": (0.8, 1.4), "ph:dry_branches_medium_01": (1.0, 2.0),
                "nv:fallcluster1": (2.0, 4.0), "nv:oakfall1": (2.0, 4.0), "nv:maplefall1": (2.0, 4.0), "nv:rock_small_01": (1.0, 3.0), "nv:rock_small_04": (1.0, 3.0), "nv:rock_small_07": (1.0, 3.0)}
@@ -69,15 +70,29 @@ def _quath(w, x, y, z):
 class Raster:
     """boolean raster (0.25 m) of keep-out discs: the dirt paths (+15 cm) and the tree trunks."""
     def __init__(self, half=450.0, res=0.25):
-        self.half, self.res = half, res; self.n = int(2 * half / res); self.m = np.zeros((self.n, self.n), bool)
+        self.half, self.res = half, res; self.n = int(2 * half / res); self.m = np.zeros((self.n, self.n), bool); self.pts = []; self._pd = None
     def disc(self, x, y, r):
         k = int(math.ceil(r / self.res)); j, i = int((x + self.half) / self.res), int((y + self.half) / self.res)
         if not (k <= i < self.n - k and k <= j < self.n - k): return
         oy, ox = np.mgrid[-k:k + 1, -k:k + 1]; self.m[i - k:i + k + 1, j - k:j + k + 1] |= np.hypot(ox, oy) * self.res <= r
     def path(self, p):
-        P = np.asarray(p["points"], float); r = p["width_m"] / 2 + 0.15
+        P = np.asarray(p["points"], float); r = p["width_m"] / 2                                # no grass on the path; the shoulder beyond it is thinned grass
+        self.pts.append(P[np.r_[True, np.linalg.norm(np.diff(P, axis=0), axis=1) > 0]])
         for a, b in zip(P[:-1], P[1:]):
             for x, y in np.linspace(a, b, max(2, int(np.linalg.norm(b - a) / 0.2) + 1)): self.disc(x, y, r)
+    def path_d(self, X, Y):
+        """distance (m) to the nearest path centre line (0.25 m raster, computed once)."""
+        if not self.pts: return np.full(len(X), 1e3)
+        if self._pd is None:                                    # stamp exact distances within 3 m of the centre line (no cv2 needed)
+            self._pd = np.full((self.n, self.n), 3.0, np.float32); k = int(3.0 / self.res); oy, ox = np.mgrid[-k:k + 1, -k:k + 1]
+            for P in self.pts:
+                for a, b in zip(P[:-1], P[1:]):
+                    for x, y in np.linspace(a, b, max(2, int(np.linalg.norm(b - a) / 0.1) + 1)):
+                        j, i = int((x + self.half) / self.res), int((y + self.half) / self.res)
+                        if not (k <= i < self.n - k and k <= j < self.n - k): continue
+                        cx, cy = (j + ox + 0.5) * self.res - self.half, (i + oy + 0.5) * self.res - self.half
+                        w = self._pd[i - k:i + k + 1, j - k:j + k + 1]; np.minimum(w, np.hypot(cx - x, cy - y), out=w)
+        j = np.clip(((X + self.half) / self.res).astype(int), 0, self.n - 1); i = np.clip(((Y + self.half) / self.res).astype(int), 0, self.n - 1); return self._pd[i, j]
     def __call__(self, X, Y):
         j = np.clip(((X + self.half) / self.res).astype(int), 0, self.n - 1); i = np.clip(((Y + self.half) / self.res).astype(int), 0, self.n - 1); return self.m[i, j]
 
@@ -100,8 +115,9 @@ class Vegetation:
         self.maps = Maps(os.path.join(root_dir, "assets", "park", "meadow_maps.npz"))
         self.keep_out = Raster()
         for p in layout.get("paths", []): self.keep_out.path(p)
+        self.path_core = min([p["width_m"] / 2 for p in layout.get("paths", [])] or [0.0])
         for tx_, ty_, th_ in np.asarray(trees_xyh, float): self.keep_out.disc(tx_, ty_, 0.25 + 0.02 * th_)
-        self.rng = np.random.default_rng(seed); self.n = 0; self.counts = {}; self.max = int(max_clumps or os.environ.get("GRASS_MAX", "250000"))
+        self.rng = np.random.default_rng(seed); self.n = 0; self.counts = {}; self.max = int(max_clumps or os.environ.get("GRASS_MAX", "1500000"))
         w = math.radians(wind_az_deg); self.wd = np.array([math.cos(w), math.sin(w)]); self._src = {}; self.missing = []
         # prototypes
         self.G = UsdGeom.PointInstancer.Define(stage, "/Root/Grass"); self.U = UsdGeom.PointInstancer.Define(stage, "/Root/Undergrowth")
@@ -189,11 +205,12 @@ class Vegetation:
             if self.under_crown is not None:
                 deep = dep >= 15
                 if deep.any(): gap = ~self.under_crown(X[deep], Y[deep]); pf[deep] = np.where(gap, 0.25, 0.0)   # sparse grass in canopy gaps
-            pf = pf * np.where(dep < 0, np.clip(1.5 * dens, 0, 1) ** 0.7 * (1 - bare), np.clip(dens, 0.3, 1) * 0.8)   # dense meadow, thin in low-density spots, none on bare patches
+            pd = self.keep_out.path_d(X, Y); pr_ = np.clip((pd - self.path_core) / 1.2, 0.08, 1.0)          # path shoulder: grass thins and shortens over 1.2 m
+            pf = pf * np.where(dep < 0, (0.82 + 0.18 * np.clip(dens, 0, 1)) * (1 - bare), np.clip(dens, 0.3, 1) * 0.8) * pr_   # dense continuous meadow
             m = (dmin >= r0) & (dmin < r1) & (self.rng.random(len(X)) < pf) & ~self.keep_out(X, Y)
-            X, Y, ex, dep, dens, dry = X[m], Y[m], ex[m], dep[m], dens[m], dry[m]; n = len(X)
+            X, Y, ex, dep, dens, dry, pr_ = X[m], Y[m], ex[m], dep[m], dens[m], dry[m], pr_[m]; n = len(X)
             if not n: self.counts[f"{int(r0)}-{int(r1)}m"] = 0; continue
-            edge = np.clip(1.0 - np.abs(dep) / 12.0, 0, 1) * (dep < 2)                 # unmown strip in front of the tree line: taller
+            edge = np.clip(1.0 - np.abs(dep) / 6.0, 0, 1) * (dep < 2)                  # a little taller right at the tree line
             keys = list(MEADOW); w = np.array([MEADOW[k][0][bi] for k in keys]); w = w / w.sum(); ki = self.rng.choice(len(keys), n, p=w)
             I = np.full(n, -1); S = np.zeros((n, 3))
             for j, key in enumerate(keys):
@@ -205,12 +222,13 @@ class Vegetation:
                 use_dry = (self.rng.random(len(sel)) < 0.85 * dry[sel]) & (len(drys) > 0)
                 I[sel] = np.where(use_dry, self._pick(drys, len(sel)) if drys else -1, self._pick(wets or pidx, len(sel)))
                 lo_h, hi_h = MEADOW[key][1]; u = np.clip(0.55 * dens[sel] + 0.45 * self.rng.random(len(sel)), 0, 1)
-                h = (lo_h + (hi_h - lo_h) * u) * (1 + 0.45 * edge[sel]) * (1.0 if bi < 2 else 1.15)
+                h = (lo_h + (hi_h - lo_h) * u) * (1 + 0.25 * edge[sel]) * (0.35 + 0.65 * pr_[sel]) * np.exp(self.rng.normal(0, 0.12, len(sel)))   # uneven heights
                 nh = np.array([self.gp[p][3] for p in I[sel]])
                 if MEADOW[key][2] == "nvz":
-                    sxy = self.rng.uniform(0.9, 1.6, len(sel)) * (1.0 if bi < 2 else 1.6) / 100.0; S[sel] = np.c_[sxy, sxy, h / nh]
+                    xa, xb = NVZ_XY.get(key, (0.9, 1.6)) if bi < 2 else (0.9, 1.6)
+                    sxy = self.rng.uniform(xa, xb, len(sel)) * (1.0 if bi < 2 else 1.6) / 100.0; S[sel] = np.c_[sxy, sxy, h / nh]
                 else:
-                    sc = h / nh * self.rng.uniform(0.85, 1.15, len(sel)); S[sel] = np.c_[sc, sc, h / nh]
+                    sc = h / nh * self.rng.uniform(1.0, 1.45, len(sel)); S[sel] = np.c_[sc, sc, h / nh]          # a bit wider: fuller clumps
             ok = I >= 0; self.counts[f"{int(r0)}-{int(r1)}m"] = int(ok.sum())
             P_.append(np.c_[X, Y, np.zeros(n)][ok]); I_.append(I[ok]); S_.append(S[ok])
         P = np.vstack(P_) if P_ else np.zeros((0, 3)); I = np.concatenate(I_) if I_ else np.zeros(0, int); S = np.vstack(S_) if S_ else np.zeros((0, 3))

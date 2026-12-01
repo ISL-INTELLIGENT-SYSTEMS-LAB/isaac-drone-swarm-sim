@@ -1,5 +1,6 @@
 """Per-sequence ground truth derived from the rendered data (numpy + Pillow only; runs inside or outside Isaac Sim).
-python postprocess.py <seq_dir> [...]   -> <seq>/pairs.json and <seq>/cam*/clusters.jsonl"""
+python postprocess.py <seq_dir> [...]   -> <seq>/pairs.json, <seq>/cam*/clusters.jsonl (raw per-frame groups, kept for v2 compatibility)
+and the tracked cluster ground truth of cluster_gt.py: <seq>/cam*/clusters_gt.jsonl, cluster_lineage.json, gt/gt_clusters.txt"""
 import os, sys, json, itertools
 import numpy as np
 HERE = os.path.dirname(os.path.abspath(__file__)); sys.path.insert(0, HERE)
@@ -50,7 +51,8 @@ def run(sd):
                                "bbox_px": np.round([q[:, 0].min(), q[:, 1].min(), q[:, 0].max(), q[:, 1].max()], 1).tolist()})
                 f.write(json.dumps({"frame": fr["frame"], "rule": {"eps_px": round(eps, 3), "min_drones": CLUSTER_MIN, "points": "projected 3D drone centres inside the image"},
                                     "n_in_image": len(ds), "clusters": cl, "stragglers": [ds[k]["id"] for k in np.nonzero(lab == -1)[0]]}, separators=(",", ":")) + "\n")
-    return {"pairs": len(pairs), "static": static}
+    import cluster_gt
+    return {"pairs": len(pairs), "static": static, "cluster_gt": cluster_gt.run(sd)}
 
 if __name__ == "__main__":
     for sd in sys.argv[1:]: print(sd, run(sd))

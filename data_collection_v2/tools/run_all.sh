@@ -1,11 +1,11 @@
 #!/usr/bin/env bash
 # Linux version of run_all.ps1: runs gen_fma_v2.py in chunks (one Isaac Sim process per chunk). Resumable.
-#   PY=<isaac python> START=0 END=54 CHUNK=6 FRAMES=60 OUT=data PASSES=single|split ./tools/run_all.sh
+#   PY=<isaac python> START=0 END=72 CHUNK=6 FRAMES=60 OUT=data PASSES=single|split ./tools/run_all.sh
 # PASSES=single : one pass per chunk with every output (needs ~16+ GB GPU memory with all trees; fine on 24 GB, see VECTOR.md)
 # PASSES=split  : per chunk an rgb pass (MASK_PASS=rgb) then a masks pass (MASK_PASS=masks, frustum-culled trees)
 set -uo pipefail
 PY=${PY:-python}; HERE=$(cd "$(dirname "$0")" && pwd); ROOT=$(dirname "$HERE")
-START=${START:-0}; END=${END:-54}; CHUNK=${CHUNK:-6}; PASSES=${PASSES:-single}
+START=${START:-0}; END=${END:-72}; CHUNK=${CHUNK:-6}; PASSES=${PASSES:-single}
 export OMNI_KIT_ACCEPT_EULA=YES PYTHONDONTWRITEBYTECODE=1 FRAMES=${FRAMES:-60}
 OUT=${OUT:-data}; case "$OUT" in /*) ;; *) OUT="$ROOT/$OUT";; esac; export OUT
 mkdir -p "$ROOT/logs"
