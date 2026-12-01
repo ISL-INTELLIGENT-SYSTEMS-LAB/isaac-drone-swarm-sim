@@ -3,7 +3,7 @@ Isaac Sim 6.2 + Replicator. One sequence = one static 4-camera rig x FRAMES time
 Per camera and frame: rgb (with the weather overlay), rgb_clean (same render without overlay), distance_to_image_plane depth,
 masks (drone ids only, 1..N), masks_all (drones 1..N plus distractors: bird 1001+, plane 2001+, helicopter 3001+), camera_params.
 Per frame: 3D pose of every drone and every distractor, occlusion (centre covered by the scene, under a canopy). Pairs / clusters are written by postprocess.py after each sequence.
-env: QUALITY (max | preview, see below), SEQ_START, SEQ_END (72), SEQ_IDS (comma list, overrides the range), NCAM (4), OUT (default <root>/data), FRAMES (60), FRAMES_SPLIT (150, horizon_split), RT (profile), SEED (20261201), REPO_TOOLS (drone kit's common.py; read only),
+env: QUALITY (max | preview, see below), SEQ_START, SEQ_END (72), SEQ_IDS (comma list, overrides the range), PATTERN, CAMS (field|trees|mixed), VIEW, DENSITY, WEATHER, OVERLAY, DISTRACTORS, NCAM (4), OUT (default <root>/data), FRAMES (60), FRAMES_SPLIT (150, horizon_split), RT (profile), SEED (20261201), REPO_TOOLS (drone kit's common.py; read only),
 CAM_H_MIN / CAM_H_MAX (tripod height, 1.0 / 2.0 m), GRASS (1: 3D grass + undergrowth, 0: ground texture only), GRASS_MAX (profile: 1500000 / 450000 clumps).
 Every tree is a real NVIDIA vegetation model (7 species, PointInstancer). Memory fallback (instance segmentation of ~5k instanced trees
 needs more than 12 GB of GPU memory):
@@ -34,6 +34,8 @@ for _k, _v in PROFILE.items(): os.environ.setdefault(_k, _v)
 W, H = (int(os.environ.get("SHOW_W", "1600")), int(os.environ.get("SHOW_H", "900"))) if SHOWCASE else (1280, 720)
 app = SimulationApp({"headless": True, "width": W, "height": H, "renderer": os.environ["RENDERER"]})
 import numpy as np
+
+import fma_catalog as CAT
 from common import ASSETS, make_pool, settle, log, peak, quat_from_euler_deg, sample_appearance, short_ap, open_layer, look_at_matrix, appearance_env, parse_mix
 import omni.usd, omni.replicator.core as rep
 from pxr import Usd, UsdGeom, UsdLux, UsdShade, Gf, Sdf
@@ -53,8 +55,8 @@ SKIES = {  # sky category -> HDRIs (Poly Haven HDRIs, CC0, hosted on NVIDIA's co
     "overcast": ["Storm/approaching_storm_4k.hdr", "Cloudy/evening_road_01_4k.hdr"],
     "dusk": ["Clear/kloppenheim_02_4k.hdr", "Evening/evening_road_01_4k.hdr"],
 }
-SKY_CATS = list(SKIES); OVERLAYS = ["none", "haze", "none", "fog", "rain_light", "rain_heavy"]; DX_LEVELS = ["none", "few", "many"]
-VIEWS = ["up", "horizon", "canopy"]; DENS = {"sparse": (1, 10), "medium": (11, 50), "dense": (51, 150)}; PER = 6
+SKY_CATS, OVERLAYS, DX_LEVELS = CAT.SKY_CATS, CAT.OVERLAYS, CAT.DX_LEVELS
+VIEWS, DENS, PER = CAT.VIEWS, CAT.DENS, CAT.PER
 PARK = json.load(open(os.path.join(ROOT, "assets", "park", "park_layout.json")))
 TREES_XYH = np.array([[t["x"], t["y"], t["height_m"]] for t in PARK["trees"]])
 CONIFERS = {"Douglas_Fir", "Eastern_Hemlock"}; TREE_CON = np.array([t["species"] in CONIFERS for t in PARK["trees"]])
@@ -72,35 +74,8 @@ for tx_, ty_, th_ in TREES_XYH:
 def top_at(P):
     P = np.asarray(P, float); j = np.clip((P[..., 0] + 450).astype(int), 0, 899); i = np.clip((P[..., 1] + 450).astype(int), 0, 899); return TOP[i, j]
 CAM_H = (float(os.environ.get("CAM_H_MIN", "1.0")), float(os.environ.get("CAM_H_MAX", "2.0")))   # tripod height above the local ground (m)
-EDGE_MODES = ["none", "along", "out_of"]   # up views: drones anywhere, flying along the forest edge, or coming out over the forest
-H_MODES = EDGE_MODES + ["through_trees"]   # horizon views also: drones flying out of the forest between the trunks, below the crowns
-C_MODES = ["none", "through_trees"]        # canopy views: looking up through the canopy, or a camera in the trees looking out at drones flying between the trunks
-
-def specs():
-    """72 sequences: view (up / horizon / canopy) x density (sparse / medium / dense) x 6 (indices 0-53), then the headline
-    horizon_split scenario x density x 6 (indices 54-71). Index k 0-3 train, 4 val, 5 test."""
-    out = []
-    for vi, v in enumerate(VIEWS):
-        for di, d in enumerate(DENS):
-            for k in range(PER):
-                g = vi * 3 + di; sky = SKY_CATS[(k + g) % 4]; ov = OVERLAYS[(k + 2 * g) % 6]
-                if ov.startswith("rain") and sky == "clear": sky = "overcast"
-                em = C_MODES[(k + di) % 2] if v == "canopy" else (H_MODES[(k + di) % 4] if v == "horizon" else EDGE_MODES[(k + di) % 3])
-                out.append(dict(seq_id=f"{v}_{d}_{k:02d}", view=v, density=d, k=k, split="train" if k < 4 else ("val" if k == 4 else "test"),
-                                sky=sky, overlay=ov, distractor_level=DX_LEVELS[(2 * k + g + 1) % 3], edge_mode=em, seed=SEED + 1000 * g + k))
-    out = sorted(out, key=lambda s: (s["k"], VIEWS.index(s["view"]), list(DENS).index(s["density"])))
-    # horizon_split: a swarm comes in over the horizon (far, low elevation, above the far tree line), approaches the field
-    # cameras, then splits into two groups that diverge. Ground tripod cameras in the open field facing across the field.
-    # Always with distractors (birds / planes / helicopters: few or many), labelled separately (masks_all, gt_distractors.txt).
-    sp2 = []
-    for di, d in enumerate(DENS):
-        for k in range(PER):
-            g = 9 + di; sky = SKY_CATS[(k + 3 * di) % 4]; ov = OVERLAYS[(k + 3 * di) % 6]      # each density cycles all skies and overlays
-            if ov.startswith("rain") and sky in ("clear", "dusk"): sky = "overcast"
-            sp2.append(dict(seq_id=f"horizon_split_{d}_{k:02d}", view="horizon", scenario="horizon_split", density=d, k=k, split="train" if k < 4 else ("val" if k == 4 else "test"),
-                            sky=sky, overlay=ov, distractor_level=("few", "many")[(k + di) % 2], edge_mode="horizon_split", frames=FR_SPLIT, seed=SEED + 1000 * g + k))
-    return out + sorted(sp2, key=lambda s: (s["k"], list(DENS).index(s["density"])))
-SPECS = specs()
+EDGE_MODES, H_MODES, C_MODES = CAT.EDGE_MODES, CAT.H_MODES, CAT.C_MODES   # used by the catalog; kept here as names for docs / debug
+SPECS = CAT.specs(SEED, FR_SPLIT)   # 72 sequences (tools/fma_catalog.py): view x density x 6, then horizon_split x density x 6
 def n_drones(sp, rng):
     lo, hi = DENS[sp["density"]]; n = int(rng.integers(lo, hi + 1))
     return max(n, 6) if sp.get("scenario") == "horizon_split" else n   # a split needs at least 3 + 3 drones
@@ -428,11 +403,24 @@ CULL = os.environ.get("TREE_CULL", "frustum" if PASS == "masks" else "none"); NO
 OUT_DIRS = ("rgb", "rgb_clean", "depth") + (() if PASS == "rgb" else ("masks", "masks_all", "gt"))
 def _done(sid): return os.path.exists(os.path.join(OUT, sid, "meta.json"))
 def _rgb_done(sid): return os.path.exists(os.path.join(OUT, sid + "_rgbpass", "rgb_done.json"))
-SKY_OVERRIDE, OVERLAY_OVERRIDE = os.environ.get("SKY_OVERRIDE", ""), os.environ.get("OVERLAY_OVERRIDE", "")   # replace the scheduled sky / weather (check renders)
-assert not SKY_OVERRIDE or SKY_OVERRIDE in SKIES, ("SKY_OVERRIDE must be one of", list(SKIES)); assert not OVERLAY_OVERRIDE or OVERLAY_OVERRIDE in OVERLAYS, ("OVERLAY_OVERRIDE must be one of", OVERLAYS)
+# WEATHER / OVERLAY / SKY_OVERRIDE / OVERLAY_OVERRIDE replace the scheduled sky and overlay (recorded in meta).
+# PATTERN / CAMS / VIEW / DENSITY / SPLIT select sequences (with SEQ_IDS if set, otherwise the SEQ_START/SEQ_END range).
+_w_sky, _w_ov = CAT.parse_weather(os.environ.get("WEATHER", ""))
+SKY_OVERRIDE = os.environ.get("SKY_OVERRIDE", "") or _w_sky
+OVERLAY_OVERRIDE = os.environ.get("OVERLAY_OVERRIDE", "") or os.environ.get("OVERLAY", "") or _w_ov
+if OVERLAY_OVERRIDE == "rain": OVERLAY_OVERRIDE = "rain_light"
+assert not SKY_OVERRIDE or SKY_OVERRIDE in SKIES, ("SKY_OVERRIDE / WEATHER sky must be one of", list(SKIES))
+assert not OVERLAY_OVERRIDE or OVERLAY_OVERRIDE in CAT.OVERLAY_NAMES, ("OVERLAY / WEATHER overlay must be one of", CAT.OVERLAY_NAMES)
+DISTRACTORS = os.environ.get("DISTRACTORS", "") or os.environ.get("DX_OVERRIDE", "")
 SEQ_IDS = [x for x in os.environ.get("SEQ_IDS", "").split(",") if x]      # explicit list of seq_ids (overrides SEQ_START / SEQ_END)
-_sel = [i for i, s_ in enumerate(SPECS) if s_["seq_id"] in SEQ_IDS] if SEQ_IDS else range(S0, min(S1, len(SPECS)))
+_sel = [i for i, s_ in enumerate(SPECS) if s_["seq_id"] in SEQ_IDS] if SEQ_IDS else list(range(S0, min(S1, len(SPECS))))
 assert not SEQ_IDS or len(_sel) == len(SEQ_IDS), ("unknown seq_id in SEQ_IDS", sorted(set(SEQ_IDS) - {s_["seq_id"] for s_ in SPECS}))
+_filt = CAT.filters_from_env()
+if CAT.has_select(_filt):
+    _keep = {s_["seq_id"] for s_ in CAT.select(SPECS, pattern=_filt["pattern"] or None, cams=_filt["cams"] or None,
+                                               view=_filt["view"] or None, density=_filt["density"] or None, split=_filt["split"] or None)}
+    _sel = [i for i in _sel if SPECS[i]["seq_id"] in _keep]
+    if not _sel: raise SystemExit("no sequences match PATTERN / CAMS / VIEW / DENSITY / SPLIT; run: ./tools/run_preset.sh list")
 todo = [] if SHOWCASE else [s for s in _sel if not _done(SPECS[s]["seq_id"]) and
                             (PASS == "same" or (PASS == "rgb" and not _rgb_done(SPECS[s]["seq_id"])) or (PASS == "masks" and _rgb_done(SPECS[s]["seq_id"])))]
 if not SHOWCASE:
@@ -620,8 +608,8 @@ if SHOWCASE:
     rep.orchestrator.wait_until_complete(); app.close(); sys.exit(0)
 for s in todo:
     sp = SPECS[s]; t0 = time.time(); rng = np.random.default_rng(sp["seed"]); FR = sp.get("frames", FR0)   # horizon_split: FRAMES_SPLIT
-    if SKY_OVERRIDE or OVERLAY_OVERRIDE:   # check renders only (e.g. a clear sky without fog so the distractors are easy to see); recorded in meta
-        sp = dict(sp, sky=SKY_OVERRIDE or sp["sky"], overlay=OVERLAY_OVERRIDE or sp["overlay"], sky_overlay_override=dict(sky=sp["sky"], overlay=sp["overlay"]))
+    if SKY_OVERRIDE or OVERLAY_OVERRIDE or DISTRACTORS:
+        sp = CAT.apply_overrides(sp, weather=f"{SKY_OVERRIDE},{OVERLAY_OVERRIDE}".strip(","), overlay=OVERLAY_OVERRIDE, distractors=DISTRACTORS)
     N = n_drones(sp, rng)
     rig = design_rig(sp, rng); Pos, grp, events = design_motion(sp, rig, N, rng); Vel, yaw, pitch = orientations(Pos); rig["cams"] = rig["cams"][:NCAM]
     tsel = rng.choice(list(MIX), size=N, p=list(MIX.values()))

@@ -151,7 +151,8 @@ Same as v1:
 | `tools/postprocess.py` | writes pairs.json, clusters.jsonl and (via cluster_gt.py) the tracked cluster GT for a sequence (run automatically) |
 | `tools/cluster_gt.py` | tracked cluster ground truth: polygons, ids, lineage, check against the scripted split / merge (GT_FORMAT.md) |
 | `tools/preview_clusters.py`, `tools/make_video.py` | GT overlay images (boxes, cluster polygons, ids) and mp4 videos (plain and with GT) |
-| `tools/run_preset.sh` | one-command presets: `test_video`, `small`, `full` (VECTOR.md) |
+| `tools/run_preset.sh` | one-command presets: `list`, `test_video` (varied weather / patterns / field+trees cameras), `small`, `full`, `run` (VECTOR.md) |
+| `tools/fma_catalog.py` | lists weather, swarm patterns, camera rigs and the 72 sequences (no Isaac needed) |
 | `tools/fma_geom.py` | camera maths: K/R/t, homographies, dense correspondences, plane mask, DBSCAN |
 | `tools/validate.py` | checks a data folder (including that distractors never reach drone labels) and writes previews |
 | `tools/previews_v2.py` | park views, distractor overlay and weather grid previews |
@@ -167,7 +168,7 @@ denser bands out to 450 m (up to 1.5 M clumps), every tree (5,240, 7 species, re
 
 ## Running
 
-Linux / Vector: see VECTOR.md (one-command presets `test_video`, `small`, `full`). Windows:
+Linux / Vector: see VECTOR.md (copy-paste at the top: setup, varied test, small dataset, and picking weather / pattern / camera rig). Windows:
 
 ```powershell
 cd A:\ISL-Research\fma_dataset_v2

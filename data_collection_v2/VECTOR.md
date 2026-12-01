@@ -3,41 +3,95 @@
 No GUI is needed anywhere: every command below runs over SSH. Items marked **(check)** have not been tried on the Vector machines yet;
 confirm them on the first run. Everything else was run on the Windows PC (same code, `QUALITY=preview`) or is plain shell.
 
-## Quick start: the two presets
+## Copy-paste (after the one-time setup in section 1)
 
-After the one-time setup (section 1), from `data_collection_v2/`:
+From `data_collection_v2/`. `PY` is Isaac Sim's `python.sh` (section 1). Outputs land under `out/` unless you set `OUT=`.
 
 ```bash
-# test video: horizon_split_medium_05 (clear sky, few distractors), camera 0, 150 frames, QUALITY=max
-./tools/run_preset.sh test_video
-#   -> out/test_video/horizon_split_medium_05_cam0.mp4      the rendered video
-#      out/test_video/horizon_split_medium_05_cam0_gt.mp4   same frames with the GT drawn (drone boxes, cluster polygons + ids, split event)
-#      out/test_video/horizon_split_medium_05/              full GT: masks, masks_all, gt.txt, gt_distractors.txt, clusters_gt.jsonl, cluster_lineage.json, ...
+# 0. what you can run (no Isaac needed): weather, swarm patterns, camera rigs, all 72 sequences
+./tools/run_preset.sh list
+#    PATTERN=through_trees CAMS=trees ./tools/run_preset.sh list    # the same, filtered
 
-# small dataset: 9 horizon_split sequences (sparse / medium / dense, varied sky, weather and camera rigs), 4 cameras each,
-# train 6 / val 1 / test 2 by sequence, full individual + cluster GT
+# 1. varied test (field + in-trees cameras, several weathers and swarm patterns, distractors on)
+#    4 sequences, 2 cameras, 40 frames (80 for horizon_split), QUALITY=max
+#    -> out/test_video/<seq>/...                  full GT (masks, masks_all, gt.txt, gt_distractors.txt, clusters, lineage)
+#       out/test_video/<seq>_cam0.mp4             rendered video
+#       out/test_video/<seq>_cam0_gt.mp4          same frames with the GT drawn
+#       out/test_video/checks/validation.json
+./tools/run_preset.sh test_video
+
+# 2. small dataset (11 sequences, 4 cameras, full length, train 7 / val 2 / test 2, distractors on)
+#    -> out/small/<seq>/..., out/small/splits.json, out/small/summary.json, out/small/checks/validation.json
 nohup ./tools/run_preset.sh small > logs/small.out 2>&1 &
-#   -> out/small/<seq_id>/..., out/small/splits.json, out/small/summary.json, out/small/checks/validation.json
+
+# 3. pick weather, pattern and camera rig yourself (first matching sequence, or ALL=1 for every match)
+#    -> out/run/<seq>/...  and  out/run/<seq>_cam0.mp4  (plus _gt.mp4)
+WEATHER=fog PATTERN=horizon_split CAMS=field ./tools/run_preset.sh run
+WEATHER=clear,fog PATTERN=through_trees CAMS=trees ./tools/run_preset.sh run
+PATTERN=groups CAMS=mixed ALL=1 DENSITY=medium ./tools/run_preset.sh run
+WEATHER=overcast,rain_heavy SEQ_IDS=horizon_medium_00 ./tools/run_preset.sh run
+
+# fast check of the install (preview renderer, same test)
+QUALITY=preview OUT=out/check ./tools/run_preset.sh test_video
 ```
 
-The same through the Isaac Sim container (section 4): `./tools/run_docker.sh test_video`, `./tools/run_docker.sh small`.
+The same through the Isaac Sim container (section 4): `./tools/run_docker.sh test_video`, `./tools/run_docker.sh small`,
+`./tools/run_docker.sh run`, `./tools/run_docker.sh list`.
 
-Both presets render **distractors** (birds: small flocks and tree-line birds 5-50 m above the ground, an occasional soaring hawk up to
-150 m, always 15 m or more from every drone; helicopters 150-300 m, small planes 300-1,500 m, at realistic
-speeds and distances so the aircraft look small; `few` or `many` per sequence) with their own labels: `masks_all/`
-(ids 1001+ bird, 2001+ plane, 3001+ helicopter), `gt/gt_distractors.txt`, and `distractors` in `frames.jsonl`. Distractors are never in
-`masks/`, `gt/gt.txt` or any cluster: cluster polygons, members and lineage are built from drones only (GT_FORMAT.md).
+Distractors (birds: small flocks and tree-line birds 5-50 m above the ground, an occasional soaring hawk up to 150 m,
+always 15 m or more from every drone; helicopters 150-300 m, small planes 300-1,500 m) are on in `test_video`, `small`
+and `run` (`few` or `many`). They have their own labels: `masks_all/` (ids 1001+ bird, 2001+ plane, 3001+ helicopter),
+`gt/gt_distractors.txt`, and `distractors` in `frames.jsonl`. They are never in `masks/`, `gt/gt.txt` or any cluster
+(GT_FORMAT.md). Set `DISTRACTORS=none` to turn them off.
 
-| preset | sequences | cameras | frames | split |
-|---|---|---|---|---|
-| `test_video` | horizon_split_medium_05 | cam0 | 150 | (test clip) |
-| `small` | train: horizon_split_sparse_00 (clear, no overlay), medium_00 (dusk, fog), dense_00 (overcast), sparse_01 (cloudy, haze), medium_01 (overcast, light rain), dense_02 (clear); val: medium_04 (dusk, haze); test: medium_05 (clear), dense_05 (overcast, heavy rain) | 4 | 150 | 6 / 1 / 2 |
-| `full` | all 72 (54 view-family sequences of 60 frames + 18 horizon_split of 150) | 4 | 60 / 150 | 4 / 1 / 1 per group |
+### Varied test (`test_video`) — 4 sequences, 2 cameras, 40 or 80 frames
 
-Options for any preset: `OUT=<dir>`, `QUALITY=preview` (fast check render), `SEQ_IDS=<id,id,...>`, `NCAM=1..4`, `FRAMES_SPLIT=<n>`,
-`SKY_OVERRIDE=clear|cloudy|overcast|dusk` and `OVERLAY_OVERRIDE=none|haze|fog|rain_light|rain_heavy` (replace the scheduled sky / weather,
-for check renders; recorded in meta.json `sky_overlay_override`). The bird models are in git (`birds/`, no download step).
-Presets are resumable: run the same command again and finished sequences (`meta.json`) are skipped.
+| sequence | split | pattern | cameras | sky | overlay | density |
+|---|---|---|---|---|---|---|
+| horizon_split_medium_05 | (clip) | horizon_split | field (across the field, pitch 1-12 deg) | clear | none | medium |
+| horizon_medium_01 | (clip) | out_of | field (facing the forest, pitch 1-25 deg) | cloudy | fog | medium |
+| canopy_medium_00 | (clip) | through_trees | in the trees, looking out (pitch -5 to 20 deg) | dusk | none | medium |
+| up_medium_01 | (clip) | out_of | field, looking up (pitch 15-60 deg) | overcast | fog | medium |
+
+### Small dataset (`small`) — 11 sequences, 4 cameras, 60 or 150 frames, train 7 / val 2 / test 2
+
+| sequence | split | pattern | cameras | sky | overlay | density |
+|---|---|---|---|---|---|---|
+| horizon_split_sparse_00 | train | horizon_split | field | clear | none | sparse |
+| horizon_medium_00 | train | along | field | clear | none | medium |
+| horizon_medium_01 | train | out_of | field | cloudy | fog | medium |
+| horizon_dense_01 | train | through_trees | field (facing drones coming out of the trees) | overcast | rain_heavy | dense |
+| up_sparse_00 | train | groups | field, looking up | clear | none | sparse |
+| canopy_medium_00 | train | through_trees | in the trees, looking out | dusk | none | medium |
+| canopy_medium_01 | train | groups | in the trees, looking up through the canopy | clear | fog | medium |
+| horizon_split_medium_04 | val | horizon_split | field | dusk | haze | medium |
+| canopy_medium_04 | val | through_trees | in the trees, looking out | dusk | none | medium |
+| horizon_split_medium_05 | test | horizon_split | field | clear | none | medium |
+| canopy_sparse_05 | test | through_trees | in the trees, looking out | dusk | rain_heavy | sparse |
+
+`full` is all 72 sequences (54 view-family of 60 frames + 18 horizon_split of 150), 4 cameras.
+
+Options: `OUT=<dir>`, `QUALITY=preview`, `SEQ_IDS=<id,id,...>`, `NCAM=1..4`, `FRAMES`, `FRAMES_SPLIT`,
+`WEATHER=clear|cloudy|overcast|dusk|none|haze|fog|rain|rain_light|rain_heavy` or a pair `WEATHER=clear,fog`,
+`OVERLAY=...`, `PATTERN=horizon_split|through_trees|along|out_of|groups`, `CAMS=field|trees|mixed`,
+`VIEW=up|horizon|canopy`, `DENSITY=sparse|medium|dense`, `DISTRACTORS=on|few|many|none`, `ALL=1`.
+`SKY_OVERRIDE` / `OVERLAY_OVERRIDE` still work (same as `WEATHER`). Overrides are recorded in `meta.json`.
+The bird models are in git (`birds/`, no download step). Presets are resumable: run the same command again
+and finished sequences (`meta.json`) are skipped.
+
+What the options mean (also printed by `./tools/run_preset.sh list`):
+
+- **Weather.** Sky (HDRI + sun): `clear`, `cloudy`, `overcast`, `dusk`. Overlay (on `rgb` only, not `rgb_clean`, depth or masks):
+  `none`, `haze`, `fog`, `rain_light`, `rain_heavy`.
+- **Patterns.** `horizon_split`: a swarm comes in over the far horizon, approaches, then splits in two.
+  `through_trees`: drones fly out of the forest between the trunks, below the crowns.
+  `along`: drones move along the forest edge. `out_of`: drones start above the canopy and fly out over the field.
+  `groups`: a volume in front of the cameras; groups may split, merge, or stay.
+- **Cameras.** Every camera is a static 1-2 m tripod. `field`: in the open field (up, horizon, and horizon_split views;
+  headings and pitches vary — up looks 15-60 deg up, horizon 1-25 deg, horizon_split 1-12 deg across the field).
+  `trees`: inside the forest, clear of trunks (canopy views; looking up 40-85 deg, or out toward the field at -5 to +20 deg).
+  Each sequence has four cameras: cam0 reference, cam1 the same tripod rotated (different heading and pitch),
+  cam2 a short baseline, cam3 a wide baseline (in canopy: another spot still in the trees).
 
 ## 1. One-time setup (copy-paste)
 
@@ -61,16 +115,17 @@ mkdir -p logs out
 ```bash
 nvidia-smi                                                         # GPU visible, driver loaded
 QUALITY=preview OUT=out/check ./tools/run_preset.sh test_video      # fast renderer: checks the install, assets, GT and mp4 path
-QUALITY=max FRAMES_SPLIT=10 OUT=out/check_max ./tools/run_preset.sh test_video   # path tracing on 10 frames (check, see below)
+QUALITY=max FRAMES=8 FRAMES_SPLIT=8 OUT=out/check_max ./tools/run_preset.sh test_video   # path tracing on a few frames (check, see below)
 ```
 
 What to look at:
 1. `logs/preset_test_video.log`: `render {...}` line shows the profile (`PathTracing` with 128 spp for max), `ground: PBR material ... 4k`,
    `grass clumps`, `trees rendered 5240 of 5240`, and `DONE ... sec ... vram peak <MB>` (seconds and GPU memory for the sequence).
-2. `out/check/checks/validation.json`: `cluster_gt.problems` all 0, `cluster_gt.scripted_check` status `ok`; `distractor_separation`
-   all 0 (distractors never in drone labels); `ids` / `projection` as in earlier runs.
+2. `out/check/checks/validation.json`: `cluster_gt.problems` all 0; `distractor_separation` all 0 (distractors never in drone labels);
+   `ids` / `projection` as in earlier runs. For the horizon_split clip, `cluster_gt.scripted_check` status `ok`.
 3. Open `out/check/horizon_split_medium_05_cam0_gt.mp4`: one cluster polygon comes in over the far tree line, then splits into two
-   (new ids, `split C1 -> C2,C3` shown on the split frame), drone boxes in white.
+   (new ids, `split C1 -> C2,C3` shown on the split frame), drone boxes in white. The other three clips show a field camera in fog,
+   an in-trees camera looking out at dusk, and a field camera looking up under overcast + fog.
 4. `out/check_max/...cam0.mp4`: path-traced frames are noise-free (denoiser on) and the shadows are soft. **(check)**: the path-tracing
    settings (`/rtx/rendermode` PathTracing, `/rtx/pathtracing/spp`, `totalSpp`, `maxBounces`, `optixDenoiser`) are the documented Kit RTX
    settings but have not been rendered on this scene yet; if frames look noisy raise `PT_SPP` (e.g. 32) or `RT`, if a frame takes too long
@@ -95,6 +150,7 @@ container installation guide). Needs the NVIDIA container toolkit (check with `d
 docker pull nvcr.io/nvidia/isaac-sim:6.2.0           # (check) whether this machine needs `docker login nvcr.io` first
 ./tools/run_docker.sh test_video
 ./tools/run_docker.sh small
+./tools/run_docker.sh run                            # same WEATHER / PATTERN / CAMS as above
 ./tools/run_docker.sh                                # no argument: tools/run_all.sh (full run, START / END / PASSES as above)
 ```
 
@@ -109,7 +165,7 @@ $PY tools/make_index.py data && $PY tools/validate.py data checks --frames 0,30,
 du -sh data                                  # about 150-200 MB per 60-frame sequence, 400-500 MB per horizon_split sequence (check)
 ```
 
-Copy `data/` (or `out/small/`) with `rsync -a --partial` or an SFTP client. Do not copy `cache/` (USD stage cache) or `logs/`.
+Copy `data/` (or `out/small/` or `out/test_video/`) with `rsync -a --partial` or an SFTP client. Do not copy `cache/` (USD stage cache) or `logs/`.
 
 ## Settings
 
@@ -126,6 +182,9 @@ Copy `data/` (or `out/small/`) with `rsync -a --partial` or an SFTP client. Do n
 | `TREE_CULL` | `none` (`frustum` in the masks pass) | render only the trees that can appear in a camera |
 | `GROUND_MAT` | `pbr` | `pbr`: six scanned PBR layers; `preview`: the old single colour texture |
 | `SEQ_IDS`, `SEQ_START`, `SEQ_END` | all 72 | which sequences |
+| `PATTERN`, `CAMS`, `VIEW`, `DENSITY` | (unset) | select sequences (`./tools/run_preset.sh list`) |
+| `WEATHER`, `OVERLAY`, `SKY_OVERRIDE`, `OVERLAY_OVERRIDE` | scheduled | replace the scheduled sky / overlay |
+| `DISTRACTORS` | scheduled (`on` in test_video / small / run) | `on` / `few` / `many` / `none` |
 | `NCAM` | `4` | cameras per sequence (the first NCAM of the same rig) |
-| `FRAMES`, `FRAMES_SPLIT` | `60`, `150` | frames per view-family / horizon_split sequence |
+| `FRAMES`, `FRAMES_SPLIT` | `60`, `150` | frames per view-family / horizon_split sequence (`test_video` uses 40 / 80) |
 | `SEED`, `CAM_H_MIN`, `CAM_H_MAX`, `FOREST_ISO`, `FOREST_AMBIENT`, `FOREST_GI` | see `DATA_COLLECTION.md` | |
