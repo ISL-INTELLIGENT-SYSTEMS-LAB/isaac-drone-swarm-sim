@@ -123,6 +123,14 @@ checks/                            validation.json and preview images
 
 Ids are the same in every camera and frame of a sequence.
 
+## Interim cluster ID rule (split)
+
+On a split (one parent cluster becoming *k* child pieces), the larger child by drone / member count inherits the parent's `cluster_id`. The other piece or pieces get new ids from the camera's monotonic counter (ids are never reused). If two or more children are tied for the largest count, the parent id goes to the tied piece whose centroid is closest to the parent's centroid in the previous frame; if still tied, the lowest child index in that frame is used. The parent's life record continues (no `end_frame` at the split); the split event records `kept_id`. A merge or regroup still ends the parent ids and issues a new id for each child.
+
+Both the cluster GT (`cam*/clusters_gt.jsonl`, `cluster_lineage.json`, `gt/gt_clusters.txt`) and the individual-drone GT (`cam*/gt/gt.txt`, `frames.jsonl` boxes, masks) are always exported for every frame, regardless of cluster size. `SWITCH_COUNT` (20) in `tools/cluster_gt.py` is reserved for the training/detection pipeline and is not used by the GT export.
+
+Interim rule, to be confirmed with Dr. B at Monday's meeting.
+
 ## Conventions
 
 Same as v1:

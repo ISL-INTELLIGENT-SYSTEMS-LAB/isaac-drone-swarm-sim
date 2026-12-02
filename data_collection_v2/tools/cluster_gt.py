@@ -7,6 +7,8 @@ Per camera, from cam*/frames.jsonl (projected 3D drone centres, depth, tight box
   cam*/cluster_lineage.json   every cluster's life (start / end frame, parents, children) and the events birth / split / merge / death,
                               plus the check against the scripted split / merge frames
   cam*/gt/gt_clusters.txt     MOT-style lines frame,cluster_id,x,y,w,h,1,1,1 (box of the cluster polygon)
+Both this cluster GT and the individual-drone GT (cam*/gt/gt.txt, frames.jsonl bbox_tight, masks) are always written
+for every frame, regardless of cluster size. SWITCH_COUNT is reserved for the training/detection pipeline and is not used here.
 Rules (all in cluster_lineage.json "rules"; see GT_FORMAT.md):
   points      every drone whose 3D centre projects inside the image (depth > 0), occluded or not
   link        drones i, j are linked when their image distance < eps_ij = max(EPS_1080 * H / 1080, fx * GAP_M / max(depth_i, depth_j))
@@ -18,12 +20,15 @@ Rules (all in cluster_lineage.json "rules"; see GT_FORMAT.md):
               spanning tree of the members, morphological closing, outer contour, Douglas-Peucker with DP_PX (2 px)
   tracking    frame f-1 -> f: clusters overlap when they share >= OVERLAP of the smaller member set; per connected group of the
               overlap graph: 1 -> 1 continue (same id), 1 -> k split, k -> 1 merge, k -> m regroup, 0 -> 1 birth, 1 -> 0 death.
-              A split / merge / regroup ends the parent ids and creates new child ids. Ids are monotonic per camera, never reused."""
+              A split keeps the parent id on the largest child (by member count; ties: closest centroid to the parent in the
+              previous frame, then lowest child index) and gives new ids to the other children; the parent's life continues.
+              A merge or regroup ends the parent ids and creates new child ids. Ids are monotonic per camera, never reused."""
 import os, sys, json
 import numpy as np
 from PIL import Image, ImageDraw, ImageFilter
 
 EPS_1080 = 40.0; GAP_M = 10.0; MIN_COUNT = 3; MIN_AREA_720 = 20.0; HYST = 3; R_MIN_720 = 3.0; DP_PX = 2.0; OVERLAP = 0.3; CLOSE_720 = 5
+SWITCH_COUNT = 20  # reserved for the training/detection pipeline; not used by the GT export
 
 def _cc(adj):
     """connected components of a boolean adjacency matrix -> label per node."""
@@ -140,12 +145,33 @@ def run_camera(frames, W, H, events, n_drones):
             P_ = [i for i in range(np_) if lab[i] == g]; C_ = [j for j in range(nc) if lab[np_ + j] == g]
             pids = [prev[i]["id"] for i in P_]
             if len(P_) == 1 and len(C_) == 1: clus[C_[0]]["id"] = pids[0]; continue
+            if len(P_) == 1 and len(C_) >= 2:   # split: the largest child keeps the parent id; the parent's life continues
+                parent = pids[0]; pC = prev[P_[0]]["C"].mean(0)
+                counts = {j: len(clus[j]["members"]) for j in C_}; mx = max(counts.values())
+                tied = [j for j in C_ if counts[j] == mx]; tie_break = None
+                if len(tied) == 1: keep_j = tied[0]
+                else:
+                    dist = {j: float(np.linalg.norm(clus[j]["C"].mean(0) - pC)) for j in tied}; md = min(dist.values())
+                    closest = [j for j in tied if abs(dist[j] - md) <= 1e-9]
+                    if len(closest) == 1: keep_j = closest[0]; tie_break = "closest_centroid"
+                    else: keep_j = min(closest); tie_break = "lowest_index"   # still tied: lowest index in this frame's cluster list
+                clus[keep_j]["id"] = parent
+                for j in C_:
+                    if j == keep_j: continue
+                    nid += 1; clus[j]["id"] = nid
+                    life[nid] = dict(cluster_id=nid, start_frame=fo, end_frame=None, parents=[parent], children=[], end_reason=None)
+                new_ids = [clus[j]["id"] for j in C_ if j != keep_j]
+                cids = [parent] + new_ids
+                seen_ch = life[parent].get("children", []); life[parent]["children"] = list(dict.fromkeys(seen_ch + new_ids))
+                ev.append(dict(event="split", frame=fo, parent=parent, children=cids, kept_id=parent, **({} if tie_break is None else {"tie_break": tie_break})))
+                continue
+            # merge, regroup, birth, death: new ids for every child; parent ids end (unchanged)
             for j in C_: nid += 1; clus[j]["id"] = nid; life[nid] = dict(cluster_id=nid, start_frame=fo, end_frame=None, parents=pids, children=[], end_reason=None)
             cids = [clus[j]["id"] for j in C_]
-            for p in pids: life[p]["children"] = cids
+            if C_:
+                for p in pids: life[p]["children"] = cids   # do not clear children on a later death (a split may already have recorded them)
             if not P_: ev.append(dict(event="birth", frame=fo, cluster_id=cids[0], reason="sequence_start" if f == 0 else "appeared"))
             elif not C_: ev.append(dict(event="death", frame=fo, cluster_id=pids[0], last_frame=frames[f - 1]["frame"]))
-            elif len(P_) == 1: ev.append(dict(event="split", frame=fo, parent=pids[0], children=cids))
             elif len(C_) == 1: ev.append(dict(event="merge", frame=fo, parents=pids, child=cids[0]))
             else: ev.append(dict(event="regroup", frame=fo, parents=pids, children=cids))
             for p in pids: life[p]["end_frame"] = frames[f - 1]["frame"]; life[p]["end_reason"] = ev[-1]["event"]
@@ -199,7 +225,7 @@ def run(sd):
             for o in out: f.write(json.dumps(o, separators=(",", ":")) + "\n")
         json.dump(dict(rules=dict(points="3D drone centres projecting inside the image (occluded included)", eps_px=f"max({EPS_1080} * H / 1080, fx * {GAP_M} m / max depth)",
                                   hysteresis_frames=HYST, min_count=MIN_COUNT, min_area_px=round(MIN_AREA_720 * (H / 720) ** 2, 1), polygon_dp_px=DP_PX, overlap=OVERLAP,
-                                  ids="monotonic per camera from 1, never reused; split / merge / regroup end the parents and create new ids", frames="1-based, as frames.jsonl"),
+                                  ids="monotonic per camera from 1, never reused; a split keeps the parent id on the largest child (ties: closest centroid, then lowest index) and the parent life continues; a merge or regroup ends the parents and creates new ids", frames="1-based, as frames.jsonl"),
                        events=ev, clusters=[life[k] for k in sorted(life)], scripted_check=chk), open(os.path.join(cd, "cluster_lineage.json"), "w"), indent=1)
         os.makedirs(os.path.join(cd, "gt"), exist_ok=True)
         with open(os.path.join(cd, "gt", "gt_clusters.txt"), "w") as f:

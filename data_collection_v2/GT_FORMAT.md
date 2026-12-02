@@ -4,6 +4,13 @@ Everything is per sequence `data/<seq_id>/` and per camera `cam<i>/`. Frames are
 style ((0, 0) = centre of the top-left pixel). Drone ids 1..N are the same in every camera and frame of a sequence. Distractors (birds
 1001+, planes 2001+, helicopters 3001+) are labelled separately and are never members of a cluster.
 
+Both outputs are always written for every frame, regardless of how many drones are in a cluster:
+
+- (a) swarm-level cluster GT: `clusters_gt.jsonl`, `cluster_lineage.json`, `gt/gt_clusters.txt` (polygons, centroids, stable cluster ids, split/merge lineage);
+- (b) individual drone ids and bounding boxes: `gt/gt.txt`, `frames.jsonl` (`bbox_tight` and related fields), and the instance masks.
+
+A `SWITCH_COUNT` constant (20) is reserved in `tools/cluster_gt.py` for the training/detection pipeline; it is not used by the GT export and does not change which files or fields are written.
+
 ## Individual drones (unchanged from v2)
 
 | file | content |
@@ -40,18 +47,22 @@ style ((0, 0) = centre of the top-left pixel). Drone ids 1..N are the same in ev
 ```json
 {"rules": {...},
  "events": [{"event": "birth", "frame": 1, "cluster_id": 1, "reason": "sequence_start"},
-            {"event": "split", "frame": 84, "parent": 1, "children": [2, 3]},
-            {"event": "death", "frame": 141, "cluster_id": 3, "last_frame": 140}],
- "clusters": [{"cluster_id": 1, "start_frame": 1, "end_frame": 83, "parents": [], "children": [2, 3], "end_reason": "split", "max_count": 37}, ...],
+            {"event": "split", "frame": 84, "parent": 1, "children": [1, 2], "kept_id": 1},
+            {"event": "death", "frame": 141, "cluster_id": 2, "last_frame": 140}],
+ "clusters": [{"cluster_id": 1, "start_frame": 1, "end_frame": 150, "parents": [], "children": [2], "end_reason": "sequence_end", "max_count": 37}, ...],
  "scripted_check": [{"scripted": "horizon_split", "scripted_frame": 68, "detected_frame": 84, "lag_frames": 16, "member_jaccard": 1.0, "status": "ok"}]}
 ```
 
 Events: `birth` (a new cluster with no predecessor: `sequence_start` or `appeared`), `split` (1 -> k), `merge` (k -> 1),
 `regroup` (k -> m at once), `death` (no successor; `frame` = first frame without it). For split / merge / regroup `frame` is the first
-frame of the children; the parents end on the frame before.
+frame of the children (for a split, of the new ids). A merge or regroup ends the parent ids on the frame before. A split does not
+end the parent: the largest child keeps that id (`kept_id` in the event; the parent's life continues with no `end_frame` at the split).
+If two or more children are tied for the largest count, the parent id goes to the tied piece whose centroid is closest to the parent's
+centroid in the previous frame; if still tied, the lowest child index in that frame is used and the event records `tie_break`
+(`closest_centroid` or `lowest_index`).
 
-Ids: monotonic per camera starting at 1, never reused. A split, merge or regroup ends the parent ids and creates new child ids; only a
-1 -> 1 continuation keeps an id.
+Ids: monotonic per camera starting at 1, never reused. A merge or regroup ends the parent ids and creates new child ids. A split keeps
+the parent id on the largest child and issues new ids only to the other children. A 1 -> 1 continuation also keeps the id.
 
 ### Rules (values in `rules`)
 
