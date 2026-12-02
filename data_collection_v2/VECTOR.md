@@ -193,4 +193,5 @@ Copy `data/` (or `out/small/` or `out/test_video/`) with `rsync -a --partial` or
 | `DISTRACTORS` | scheduled (`on` in test_video / small / run) | `on` / `few` / `many` / `none` |
 | `NCAM` | `4` | cameras per sequence (the first NCAM of the same rig) |
 | `FRAMES`, `FRAMES_SPLIT` | `60`, `150` | frames per view-family / horizon_split sequence (`test_video` uses 40 / 80) |
+| `N_DRONES` | (unset) | exact drone count for every rendered sequence, 1-999. Unset keeps the density ranges (sparse 1-10, medium 11-50, dense 51-150). 999 is the limit of this build because drone instance ids are 1-999 and distractors use 1001+. Not yet tried on the Vector above 150 |
 | `SEED`, `CAM_H_MIN`, `CAM_H_MAX`, `FOREST_ISO`, `FOREST_AMBIENT`, `FOREST_GI` | see `DATA_COLLECTION.md` | |

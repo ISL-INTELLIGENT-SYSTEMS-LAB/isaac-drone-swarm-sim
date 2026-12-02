@@ -23,7 +23,7 @@ Rules (all in cluster_lineage.json "rules"; see GT_FORMAT.md):
               A split keeps the parent id on the largest child (by member count; ties: closest centroid to the parent in the
               previous frame, then lowest child index) and gives new ids to the other children; the parent's life continues.
               A merge or regroup ends the parent ids and creates new child ids. Ids are monotonic per camera, never reused."""
-import os, sys, json
+import os, sys, json, itertools
 import numpy as np
 from PIL import Image, ImageDraw, ImageFilter
 
@@ -190,27 +190,32 @@ def check(out, ev, events):
     def jac(a, b): a, b = set(a), set(b); return len(a & b) / max(1, len(a | b))
     for e in events:
         if e["type"] in ("horizon_split", "split"):
-            f0 = e.get("split_frame", e.get("start_frame")); ga, gb = e.get("group_a_ids", e.get("part_a")), e.get("group_b_ids", e.get("part_b")); kind = ("split", "regroup")
-        elif e["type"] == "merge": f0 = e["frame"]; ga, gb = e["ids_a"], e["ids_b"]; kind = ("merge", "regroup")
+            f0 = e.get("split_frame", e.get("start_frame"))
+            groups = [g for g in (e.get("group_a_ids", e.get("part_a")), e.get("group_b_ids", e.get("part_b")), e.get("group_c_ids", e.get("part_c"))) if g]
+            kind = ("split", "regroup")
+        elif e["type"] == "merge":
+            f0 = e["frame"]; groups = [g for g in (e.get("ids_a"), e.get("ids_b")) if g]; kind = ("merge", "regroup")
         else: continue
         r = dict(scripted=e["type"], scripted_frame=f0, detected_frame=None, lag_frames=None, status="not_resolved")
         cand = [x for x in ev if x["event"] in kind and x["frame"] >= f0 - 2 * HYST]
         best = None
         for x in cand:
             fr = byf[x["frame"]]["clusters"]
-            if kind[0] == "split":   # best assignment of two child clusters to the scripted groups a / b
+            if kind[0] == "split":   # best assignment of child clusters to the scripted groups (2-way or 3-way)
                 sets = [c["member_ids"] for c in fr if c["cluster_id"] in x.get("children", [])]
-                if len(sets) < 2: continue
-                sc = max(min(jac(sets[i], ga), jac(sets[j], gb)) for i in range(len(sets)) for j in range(len(sets)) if i != j)
-            else:                    # the merged cluster should hold both scripted groups
+                if len(sets) < len(groups): continue
+                sc = 0.0
+                # try every injection of groups onto distinct detected pieces
+                for idx in itertools.permutations(range(len(sets)), len(groups)):
+                    sc = max(sc, min(jac(sets[idx[i]], groups[i]) for i in range(len(groups))))
+            else:                    # the merged cluster should hold all scripted groups
                 ch = [c for c in fr if c["cluster_id"] == x.get("child")] or [c for c in fr if c["cluster_id"] in x.get("children", [])]
-                sc = max((jac(c["member_ids"], list(ga) + list(gb)) for c in ch), default=0.0)
+                sc = max((jac(c["member_ids"], [i for g in groups for i in g]) for c in ch), default=0.0)
             if best is None or sc > best[1] + 1e-9: best = (x, sc)
             if sc >= 0.8: break
-        vis_a = max((sum(1 for c in o["clusters"] for i in c["member_ids"] if i in ga) for o in out if o["frame"] >= f0), default=0)
-        vis_b = max((sum(1 for c in o["clusters"] for i in c["member_ids"] if i in gb) for o in out if o["frame"] >= f0), default=0)
+        vis = [max((sum(1 for c in o["clusters"] for i in c["member_ids"] if i in g) for o in out if o["frame"] >= f0), default=0) for g in groups]
         if best: r.update(detected_frame=best[0]["frame"], lag_frames=best[0]["frame"] - f0, member_jaccard=round(best[1], 3), status="ok" if best[1] >= 0.8 else "partial")
-        if r["status"] == "not_resolved" and min(vis_a, vis_b) < MIN_COUNT: r["status"] = "not_visible"
+        if r["status"] == "not_resolved" and (not vis or min(vis) < MIN_COUNT): r["status"] = "not_visible"
         res.append(r)
     return res
 

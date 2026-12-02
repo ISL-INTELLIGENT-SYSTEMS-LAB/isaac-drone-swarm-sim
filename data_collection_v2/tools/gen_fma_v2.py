@@ -3,7 +3,7 @@ Isaac Sim 6.2 + Replicator. One sequence = one static 4-camera rig x FRAMES time
 Per camera and frame: rgb (with the weather overlay), rgb_clean (same render without overlay), distance_to_image_plane depth,
 masks (drone ids only, 1..N), masks_all (drones 1..N plus distractors: bird 1001+, plane 2001+, helicopter 3001+), camera_params.
 Per frame: 3D pose of every drone and every distractor, occlusion (centre covered by the scene, under a canopy). Pairs / clusters are written by postprocess.py after each sequence.
-env: QUALITY (max | preview, see below), SEQ_START, SEQ_END (72), SEQ_IDS (comma list, overrides the range), PATTERN, CAMS (field|trees|mixed), VIEW, DENSITY, WEATHER, OVERLAY, DISTRACTORS, NCAM (4), OUT (default <root>/data), FRAMES (60), FRAMES_SPLIT (150, horizon_split), RT (profile), SEED (20261201), REPO_TOOLS (drone kit's common.py; read only),
+env: QUALITY (max | preview, see below), SEQ_START, SEQ_END (72), SEQ_IDS (comma list, overrides the range), PATTERN, CAMS (field|trees|mixed), VIEW, DENSITY, WEATHER, OVERLAY, DISTRACTORS, NCAM (4), OUT (default <root>/data), FRAMES (60), FRAMES_SPLIT (150, horizon_split), SPLIT_GROUPS (2 or 3; 3 = scripted 3-group horizon split), SPLIT_GROUPS_SEQ (optional seq_id limit), MOTION_EVENT (merge|split|none, groups pattern only), MOTION_EVENT_SEQ (optional seq_id limit), N_DRONES (optional exact drone count for every rendered sequence, 1..999; unset = the density range), RT (profile), SEED (20261201), REPO_TOOLS (drone kit's common.py; read only),
 CAM_H_MIN / CAM_H_MAX (tripod height, 1.0 / 2.0 m), GRASS (1: 3D grass + undergrowth, 0: ground texture only), GRASS_MAX (profile: 1500000 / 450000 clumps).
 Every tree is a real NVIDIA vegetation model (13 species x 4 leaf tints, per-tree height / crown width / lean, PointInstancer; layout: tools/trees_nc.py). Memory fallback (instance segmentation of ~5k instanced trees
 needs more than 12 GB of GPU memory):
@@ -79,9 +79,40 @@ def top_at(P):
 CAM_H = (float(os.environ.get("CAM_H_MIN", "1.0")), float(os.environ.get("CAM_H_MAX", "2.0")))   # tripod height above the local ground (m)
 EDGE_MODES, H_MODES, C_MODES = CAT.EDGE_MODES, CAT.H_MODES, CAT.C_MODES   # used by the catalog; kept here as names for docs / debug
 SPECS = CAT.specs(SEED, FR_SPLIT)   # 72 sequences (tools/fma_catalog.py): view x density x 6, then horizon_split x density x 6
+# Drone-count ceiling. Drone instance ids are 1..999 (distractors start at bird 1001), so 999 is the hard limit of this build.
+# The catalog densities stay sparse 1-10, medium 11-50, dense 51-150; N_DRONES overrides the count per rendered sequence.
+DRONE_ID_LIMIT = 999
+N_DRONES = os.environ.get("N_DRONES", "").strip()
+if N_DRONES:
+    N_DRONES = int(N_DRONES)
+    if not 1 <= N_DRONES <= DRONE_ID_LIMIT:
+        raise SystemExit(f"N_DRONES must be between 1 and {DRONE_ID_LIMIT} (drone instance ids 1..999; distractors use 1001+)")
+else:
+    N_DRONES = None
+
 def n_drones(sp, rng):
     lo, hi = DENS[sp["density"]]; n = int(rng.integers(lo, hi + 1))
-    return max(n, 6) if sp.get("scenario") == "horizon_split" else n   # a split needs at least 3 + 3 drones
+    if N_DRONES is not None:
+        n = N_DRONES   # drawn after the density sample so the rest of the sequence's random stream is unchanged
+    if sp.get("scenario") == "horizon_split" or sp.get("edge_mode") == "horizon_split":
+        return max(n, 9 if _split_n(sp) >= 3 else 6)   # 2-way: 3+3; 3-way: 3+3+3
+    return n
+
+# Optional 3-way / forced merge: env defaults leave every catalog sequence unchanged.
+# SPLIT_GROUPS=3 applies to horizon_split; if SPLIT_GROUPS_SEQ is set, only that seq_id is 3-way.
+# MOTION_EVENT=merge|split|none forces the groups-pattern event; MOTION_EVENT_SEQ limits it to one seq_id.
+def _split_n(sp):
+    ng = int(os.environ.get("SPLIT_GROUPS", "2"))
+    only = os.environ.get("SPLIT_GROUPS_SEQ", "").strip()
+    if only and sp.get("seq_id") != only: return 2
+    return 3 if ng >= 3 else 2
+
+def _motion_event(sp, default):
+    ev = os.environ.get("MOTION_EVENT", "").strip().lower()
+    only = os.environ.get("MOTION_EVENT_SEQ", "").strip()
+    if not ev or ev not in ("merge", "split", "none"): return default
+    if only and sp.get("seq_id") != only: return default
+    return ev
 
 def unit(v): v = np.asarray(v, float); return v / np.linalg.norm(v)
 def dir_from(el_deg, az_deg):
@@ -268,14 +299,36 @@ def horizon_split(sp, rig, N, rng, t):
     spacing = float(rng.uniform(*{"sparse": (2.5, 4.0), "medium": (3.0, 5.0), "dense": (2.2, 4.0)}[sp["density"]])); r_s = spacing * N ** (1 / 3) * 0.8
     off = poisson_offsets(rng, N, r_s, 0.8 * spacing) * [1.0, 1.0, 0.45]   # compact formation: every drone within a few m of a neighbour
     C = S[None] - dh[None] * hs["speed"] * t[:, None]; C[:, 2] = hs["alt0"] - 0.25 * hs["speed"] * t * math.tan(math.radians(2.0))
-    side = off @ lat; order = np.argsort(side); na = min(max(int(round(hs["ratio"] * N)), 3), N - 3)
-    A = np.zeros(N, bool); A[order[:na]] = True                        # group a = one lateral side of the swarm, group b = the other
+    side = off @ lat; order = np.argsort(side)
     fs = int(round(hs["fsplit"] * F)); ts = fs / FPS; ramp = 1.5
     u = np.clip((t - ts) / ramp, 0, 1); tau = np.where(u < 1, ramp * (u ** 3 - 0.5 * u ** 4), np.maximum(t - ts, 0) - 0.5 * ramp)   # integral of smoothstep speed
     jit = rng.normal(0, 0.05 * spacing, (N, 3)); ph = rng.uniform(0, 6.28, (N, 1))
     Pos = C[:, None] + off[None] + jit[None] * np.sin(1.3 * t[:, None, None] + ph[None])
-    dA = -lat * hs["vlat"] + np.array([0, 0, hs["vz"]]); dB = lat * hs["vlat"] - np.array([0, 0, 0.6 * hs["vz"]])
-    Pos[:, A] += tau[:, None, None] * dA[None, None]; Pos[:, ~A] += tau[:, None, None] * dB[None, None]; Pos[..., 2] = np.maximum(Pos[..., 2], 20.0)
+    ng = _split_n(sp)
+    grp = np.ones(N, int)
+    if ng >= 3 and N >= 9:
+        # three lateral bands (left / centre / right); centre climbs, the sides diverge
+        n1 = min(max(N // 3, 3), N - 6); n2 = min(max((N - n1) // 2, 3), N - n1 - 3)
+        ga, gc, gb = order[:n1], order[n1:n1 + n2], order[n1 + n2:]
+        grp[ga], grp[gc], grp[gb] = 1, 3, 2
+        dA = -lat * hs["vlat"] + np.array([0, 0, hs["vz"]])
+        dB = lat * hs["vlat"] - np.array([0, 0, 0.6 * hs["vz"]])
+        dC = np.array([0.0, 0.0, 1.15 * hs["vz"]])   # stay more central, climb
+        Pos[:, ga] += tau[:, None, None] * dA[None, None]
+        Pos[:, gb] += tau[:, None, None] * dB[None, None]
+        Pos[:, gc] += tau[:, None, None] * dC[None, None]
+        gnote = "one swarm (all ids) until split_frame (1-based), then groups a, b and c diverge (a left, b right, c climbs)"
+        evg = dict(n_groups=3, group_a_ids=[int(i) + 1 for i in ga], group_b_ids=[int(i) + 1 for i in gb],
+                   group_c_ids=[int(i) + 1 for i in gc], note=gnote)
+    else:
+        na = min(max(int(round(hs["ratio"] * N)), 3), N - 3)
+        A = np.zeros(N, bool); A[order[:na]] = True                        # group a = one lateral side of the swarm, group b = the other
+        grp = np.where(A, 1, 2)
+        dA = -lat * hs["vlat"] + np.array([0, 0, hs["vz"]]); dB = lat * hs["vlat"] - np.array([0, 0, 0.6 * hs["vz"]])
+        Pos[:, A] += tau[:, None, None] * dA[None, None]; Pos[:, ~A] += tau[:, None, None] * dB[None, None]
+        evg = dict(n_groups=2, group_a_ids=[int(i) + 1 for i in np.nonzero(A)[0]], group_b_ids=[int(i) + 1 for i in np.nonzero(~A)[0]],
+                   note="one swarm (all ids) until split_frame (1-based), then groups a and b diverge sideways")
+    Pos[..., 2] = np.maximum(Pos[..., 2], 20.0)
     for f in range(F):   # no physical overlaps
         P = Pos[f]
         for _ in range(8):
@@ -284,10 +337,8 @@ def horizon_split(sp, rig, N, rng, t):
             P += (np.where(m, (1.1 - d) / d, 0.0)[..., None] * D).sum(1) * 0.5
         Pos[f] = P
     ev = [dict(type="horizon_split", split_frame=fs + 1, divergence_ramp_s=ramp, start_distance_m=round(hs["dist0"], 1), start_altitude_m=round(hs["alt0"], 1),
-               approach_speed_mps=round(hs["speed"], 2), lateral_speed_mps=round(hs["vlat"], 2), spacing_m=round(spacing, 2),
-               group_a_ids=[int(i) + 1 for i in np.nonzero(A)[0]], group_b_ids=[int(i) + 1 for i in np.nonzero(~A)[0]],
-               note="one swarm (all ids) until split_frame (1-based), then groups a and b diverge sideways")]
-    return Pos, np.where(A, 1, 2), ev
+               approach_speed_mps=round(hs["speed"], 2), lateral_speed_mps=round(hs["vlat"], 2), spacing_m=round(spacing, 2), **evg)]
+    return Pos, grp, ev
 
 def poisson_offsets(rng, n, radius, dmin, tries=40):
     pts = []
@@ -321,6 +372,7 @@ def design_motion(sp, rig, N, rng):
             events.append(dict(type="crossing", ids=[1, 2], frame=int(round(tm * FPS)) + 1))
     else:
         nG = int(rng.integers(1, 3)) if sp["density"] == "medium" else int(rng.integers(2, 4)); nG = min(nG, max(1, N // 6))
+        if _motion_event(sp, "") == "merge" and N >= 6: nG = max(nG, 2)
         sizes = np.full(nG, N // nG); sizes[: N % nG] += 1; spacing = float(rng.uniform(2.0, 4.0) if sp["density"] == "medium" else rng.uniform(1.3, 2.6))
         k0 = 0; cents = []
         for g in range(nG):
@@ -331,6 +383,7 @@ def design_motion(sp, rig, N, rng):
             Pos[:, ids] = (c0 - v * span_t / 2)[None, None] + v[None, None] * t[:, None, None] + off[None] + jit[None] * np.sin(1.5 * t[:, None, None] + ph[None])
             k0 += sizes[g]
         ev = rng.choice(["split", "merge", "none"], p=[0.45, 0.35, 0.2]) if nG >= 1 else "none"
+        ev = _motion_event(sp, ev)
         if ev == "merge" and nG < 2: ev = "split"
         if ev == "split":
             g = int(np.argmax(sizes)) + 1; ids = np.nonzero(grp == g)[0]
@@ -639,7 +692,7 @@ def set_exposure(forest, sky_open=0.0):
 set_exposure(False)
 DXPOOL = DX.build_pool(stage)
 MIX = parse_mix("isaac"); CMODE, CSTR, CWEAR = appearance_env()
-pool = make_pool(stage, app, M, MIX, 150, CMODE != "none")
+pool = make_pool(stage, app, M, MIX, max(150, N_DRONES or 0), CMODE != "none")   # 150 prims by default; grows with N_DRONES
 TYPES = np.array(pool.types); by_type = {k: np.nonzero(TYPES == k)[0] for k in MIX}
 cams, cam_ops, rps, ANN = [], [], [], []
 for i in range(NCAM):

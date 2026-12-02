@@ -60,7 +60,7 @@ Three view families:
   for the other pairs use the depth-based dense correspondences (`fma_geom.correspondences`). `H_ground_plane` is still written but at
   ground-level viewpoints it only covers the few grazing ground pixels (use the plane mask).
 
-Drone counts: `sparse` 1-10 (one crossing pair), `medium` 11-50 and `dense` 51-150 (groups, often a scripted split or merge).
+Drone counts: `sparse` 1-10 (one crossing pair), `medium` 11-50 and `dense` 51-150 (groups, often a scripted split or merge). To render a sequence with a set count, for example a few hundred drones, set `N_DRONES=<count>` (1-999; drone instance ids are 1-999, distractors use 1001+).
 Field cameras are placed so that no tree blocks the line of sight from a camera to the drone volume; forest cameras keep clear of trunks
 and foliage (`FOLIAGE_CLEAR_M`, 2.5 m) and record `foliage_clear_m` per camera and `camera_placement` in meta.json.
 

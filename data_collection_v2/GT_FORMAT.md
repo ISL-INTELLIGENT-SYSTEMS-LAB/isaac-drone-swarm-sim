@@ -62,7 +62,9 @@ centroid in the previous frame; if still tied, the lowest child index in that fr
 (`closest_centroid` or `lowest_index`).
 
 Ids: monotonic per camera starting at 1, never reused. A merge or regroup ends the parent ids and creates new child ids. A split keeps
-the parent id on the largest child and issues new ids only to the other children. A 1 -> 1 continuation also keeps the id.
+the parent id on the largest child and issues new ids only to the other children (this includes a 1 -> 3 split). A 1 -> 1 continuation also keeps the id.
+
+A scripted 3-group horizon split (optional, `SPLIT_GROUPS=3` on the generator; default remains 2) records `n_groups: 3` and `group_c_ids` in the meta event; the same larger-child-keeps-parent-id rule applies. Existing 2-group sequences are unchanged when the option is off.
 
 ### Rules (values in `rules`)
 
