@@ -4,6 +4,64 @@ Synthetic drone sequences from Isaac Sim 6.2 + Replicator in a forest-field scen
 distractors (birds, small planes, helicopters) and weather variation. Same ground-truth channels and conventions as fma_dataset_v1,
 plus distractor labels kept apart from the drone labels.
 
+## Clone and run on a Linux cluster
+
+Isaac Sim 6.2 is assumed to be available on the machine. Paths below are relative to the repository root.
+
+**1. Clone and check out the branch**
+
+```bash
+git clone https://github.com/ISL-INTELLIGENT-SYSTEMS-LAB/isaac-drone-swarm-sim.git
+cd isaac-drone-swarm-sim
+git checkout data-collection-v2
+cd data_collection_v2
+```
+
+**2. Point `PY` at the Isaac Sim Python that is already on the machine** (its `python.sh`)
+
+```bash
+export PY=<isaac-sim folder>/python.sh
+```
+
+**3. Get the scene assets** (trees, grass, ground scans; downloaded, not stored in git; skipped if already present)
+
+```bash
+./tools/fetch_assets.sh
+mkdir -p logs out
+```
+
+**4. Run a preset**
+
+The older 72 sequences use a 4-camera rig. Add `NCAM=1` to render them with one still ground-level camera (cam0 of the rig):
+
+```bash
+NCAM=1 ./tools/run_preset.sh test_video    # short varied test: 4 sequences, 40 frames (80 for horizon_split)
+NCAM=1 nohup ./tools/run_preset.sh small > logs/small.out 2>&1 &   # 11 sequences, train 7 / val 2 / test 2
+NCAM=1 WEATHER=fog PATTERN=horizon_split ./tools/run_preset.sh run  # pick your own (PATTERN= CAMS= WEATHER= VIEW= DENSITY= SEQ_IDS=, ALL=1 for every match)
+NCAM=1 nohup ./tools/run_preset.sh full > logs/full.out 2>&1 &     # all 72 sequences
+```
+
+The single still camera batches already use one camera per sequence (`NCAM` is forced to 1):
+
+```bash
+./tools/run_preset.sh sc_list                                       # list the 36 sequences
+SEQ_IDS=sc_orbit_00 ./tools/run_preset.sh sc                        # one sequence
+nohup ./tools/run_preset.sh sc_test > logs/sc_test.out 2>&1 &       # sc_weather_00, sc_treeline_00, sc_orbit_00 at 100 frames
+BATCH=treeline nohup ./tools/run_preset.sh sc > logs/sc_treeline.out 2>&1 &   # one batch (BATCH=weather|treeline|orbit)
+```
+
+`./tools/run_preset.sh list` lists the older 72 sequences with their weather, pattern and camera rig. Presets are resumable: run the same command again and finished sequences are skipped. More options: [VECTOR.md](VECTOR.md).
+
+**Where things are**
+
+- Sequence definitions: the single still camera batches are in `data_collection_v2/sequences/` (`sc_weather.json`, `sc_treeline.json`, `sc_orbit.json`). The older 72 sequences are defined in code in `data_collection_v2/tools/fma_catalog.py`.
+- Rendered data: each preset writes to its own output folder under `data_collection_v2/`: `out/test_video/`, `out/small/`, `out/run/`, `out/sc/`, `out/sc_test/`, and `data/` for `full`. `OUT=<dir>` changes it.
+- Videos: every preset ends by writing a `videos/` folder inside its output folder, with one pair per camera:
+  - `<output>/videos/<seq>_cam<k>.mp4`: the rendered frames
+  - `<output>/videos/<seq>_cam<k>_gt.mp4`: the same frames with the ground truth drawn (per-drone boxes, cluster polygons and ids, lineage events)
+
+  For example `data_collection_v2/out/test_video/videos/horizon_medium_01_cam0.mp4`. `VIDEOS=0` skips this step. The videos need ffmpeg (`$PY -m pip install --user imageio-ffmpeg`).
+
 ## What is in a sequence
 
 72 sequences: 54 of the three view families below (60 frames each) and 18 of the headline scenario `horizon_split` (150 frames each).
@@ -253,15 +311,7 @@ denser bands out to 450 m (up to 1.5 M clumps), every tree (5,224, 13 species x 
 
 ## Running
 
-Linux / Vector: see VECTOR.md (copy-paste at the top: setup, varied test, small dataset, and picking weather / pattern / camera rig). Windows:
-
-```powershell
-cd A:\ISL-Research\fma_dataset_v2
-.\tools\run_all.ps1                                  # all 72 sequences -> data\ (skips finished ones)
-.\tools\run_all.ps1 -Frames 8 -Out smoke -End 9      # quick test
-python tools\validate.py data checks --previews horizon_medium_00
-python tools\previews_v2.py data checks
-```
+See [Clone and run on a Linux cluster](#clone-and-run-on-a-linux-cluster) at the top, and [VECTOR.md](VECTOR.md) for all options.
 
 ## Assets and licences
 
