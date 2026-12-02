@@ -6,9 +6,10 @@ plus distractor labels kept apart from the drone labels.
 
 ## Clone and run on a Linux cluster
 
-Isaac Sim 6.2 is assumed to be available on the machine. Paths below are relative to the repository root.
+For a teammate starting from a fresh terminal on the Vector (Linux cluster). Isaac Sim 6.2 is already on the cluster; nothing here
+installs it. Every path is relative to the repository root, or is found by a command below.
 
-**1. Clone and check out the branch**
+### 1. Clone and check out the branch
 
 ```bash
 git clone https://github.com/ISL-INTELLIGENT-SYSTEMS-LAB/isaac-drone-swarm-sim.git
@@ -17,28 +18,80 @@ git checkout data-collection-v2
 cd data_collection_v2
 ```
 
-**2. Point `PY` at the Isaac Sim Python that is already on the machine** (its `python.sh`)
+Already cloned? Update instead: `git fetch origin && git checkout data-collection-v2 && git pull`.
+
+### 2. Find Isaac Sim on the Vector
+
+There are two ways to run it: a standalone Isaac Sim install on the machine (its `python.sh`), or NVIDIA's Isaac Sim container
+`nvcr.io/nvidia/isaac-sim:6.2.0` through `./tools/run_docker.sh`. The repository does not record a module name or a Spack package
+for the Vector, so the commands below look for one instead of assuming it.
 
 ```bash
-export PY=<isaac-sim folder>/python.sh
+nvidia-smi                                                                      # a GPU is visible and the driver is loaded
+
+type module >/dev/null 2>&1 && module avail 2>&1 | grep -i -E 'isaac|omniverse'   # environment modules, if this shell has them
+command -v spack >/dev/null 2>&1 && spack find -p 2>/dev/null | grep -i isaac     # Spack, if it is installed
+
+for d in /opt /usr/local /shared /apps /software; do                             # standalone install: python.sh in a shared folder
+  [ -d "$d" ] && find "$d" -maxdepth 5 -type f -name python.sh 2>/dev/null
+done
+
+docker images --format '{{.Repository}}:{{.Tag}}' 2>/dev/null | grep -i isaac    # Isaac Sim container already on the machine
 ```
 
-**3. Get the scene assets** (trees, grass, ground scans; downloaded, not stored in git; skipped if already present)
+- **Standalone install found:** load the module first if one was listed (`module load <name>`), then
+  ```bash
+  export PY=<the python.sh you found>
+  ```
+- **Only the container is available:** skip `PY`. In every command below, replace `./tools/run_preset.sh` with `./tools/run_docker.sh`.
+  If the image is not listed yet: `docker pull nvcr.io/nvidia/isaac-sim:6.2.0` (see VECTOR.md, "Docker instead of the local install").
+- **Nothing found:** ask the lab which shared Isaac Sim 6.2 install or container the Vector uses. Do not install Isaac Sim yourself.
+
+### 3. Check that the Isaac Sim Python works
+
+```bash
+"$PY" -c "import isaacsim; print('isaacsim import ok')"
+"$PY" -m pip install --user opencv-python-headless imageio-ffmpeg    # OpenCV for the asset and validation scripts, ffmpeg for the mp4 videos
+```
+
+The pip line adds two helper packages to the Isaac Sim Python; it does not install Isaac Sim. If the import fails, that `python.sh`
+is not the Isaac Sim one: go back to step 2. The container route needs no check here; `run_docker.sh` installs the two helpers itself.
+
+### 4. Fetch the scene assets
+
+Trees, grass, plant models and ground scans are downloaded, not stored in git (about 1.2 GB). The script keeps files already there.
 
 ```bash
 ./tools/fetch_assets.sh
 mkdir -p logs out
 ```
 
-**4. Run a preset**
+Container route: run the same fetch once with the container's Python, from `data_collection_v2/`:
+```bash
+docker run --rm -v "$PWD/..":/work -w /work/data_collection_v2 -u "$(id -u):$(id -g)" -e HOME=/tmp \
+  --entrypoint bash nvcr.io/nvidia/isaac-sim:6.2.0 -c '/isaac-sim/python.sh -m pip install -q opencv-python-headless; PY=/isaac-sim/python.sh ./tools/fetch_assets.sh'
+```
 
-The older 72 sequences use a 4-camera rig. Add `NCAM=1` to render them with one still ground-level camera (cam0 of the rig):
+### 5. Smoke test: `test_video` with one camera
+
+The older sequences use a 4-camera rig. `NCAM=1` renders only cam0, one still ground-level camera.
 
 ```bash
-NCAM=1 ./tools/run_preset.sh test_video    # short varied test: 4 sequences, 40 frames (80 for horizon_split)
+NCAM=1 ./tools/run_preset.sh test_video          # standalone install
+NCAM=1 ./tools/run_docker.sh test_video          # container route
+```
+
+This renders 4 short sequences (40 frames, 80 for horizon_split). Check:
+- `logs/preset_test_video.log` ends without `render failed`.
+- `out/test_video/<seq>/` holds the rendered frames and ground truth.
+- `out/test_video/videos/<seq>_cam0.mp4` and `out/test_video/videos/<seq>_cam0_gt.mp4` are the videos (plain, and with ground truth drawn).
+
+### 6. Other presets
+
+```bash
 NCAM=1 nohup ./tools/run_preset.sh small > logs/small.out 2>&1 &   # 11 sequences, train 7 / val 2 / test 2
 NCAM=1 WEATHER=fog PATTERN=horizon_split ./tools/run_preset.sh run  # pick your own (PATTERN= CAMS= WEATHER= VIEW= DENSITY= SEQ_IDS=, ALL=1 for every match)
-NCAM=1 nohup ./tools/run_preset.sh full > logs/full.out 2>&1 &     # all 72 sequences
+NCAM=1 nohup ./tools/run_preset.sh full > logs/full.out 2>&1 &     # all 72 older sequences
 ```
 
 The single still camera batches already use one camera per sequence (`NCAM` is forced to 1):
@@ -50,9 +103,10 @@ nohup ./tools/run_preset.sh sc_test > logs/sc_test.out 2>&1 &       # sc_weather
 BATCH=treeline nohup ./tools/run_preset.sh sc > logs/sc_treeline.out 2>&1 &   # one batch (BATCH=weather|treeline|orbit)
 ```
 
-`./tools/run_preset.sh list` lists the older 72 sequences with their weather, pattern and camera rig. Presets are resumable: run the same command again and finished sequences are skipped. More options: [VECTOR.md](VECTOR.md).
+`./tools/run_preset.sh list` lists the older 72 sequences with their weather, pattern and camera rig. Presets are resumable: run the
+same command again and finished sequences are skipped. More options: [VECTOR.md](VECTOR.md).
 
-**Where things are**
+### Where things are
 
 - Sequence definitions: the single still camera batches are in `data_collection_v2/sequences/` (`sc_weather.json`, `sc_treeline.json`, `sc_orbit.json`). The older 72 sequences are defined in code in `data_collection_v2/tools/fma_catalog.py`.
 - Rendered data: each preset writes to its own output folder under `data_collection_v2/`: `out/test_video/`, `out/small/`, `out/run/`, `out/sc/`, `out/sc_test/`, and `data/` for `full`. `OUT=<dir>` changes it.
@@ -60,7 +114,7 @@ BATCH=treeline nohup ./tools/run_preset.sh sc > logs/sc_treeline.out 2>&1 &   # 
   - `<output>/videos/<seq>_cam<k>.mp4`: the rendered frames
   - `<output>/videos/<seq>_cam<k>_gt.mp4`: the same frames with the ground truth drawn (per-drone boxes, cluster polygons and ids, lineage events)
 
-  For example `data_collection_v2/out/test_video/videos/horizon_medium_01_cam0.mp4`. `VIDEOS=0` skips this step. The videos need ffmpeg (`$PY -m pip install --user imageio-ffmpeg`).
+  For example `data_collection_v2/out/test_video/videos/horizon_medium_01_cam0.mp4`. `VIDEOS=0` skips this step.
 
 ## What is in a sequence
 
@@ -357,3 +411,6 @@ If you publish the dataset or the repository, keep birds/NOTICE.md with it (CC B
   grows only inside the forest and White_Ash (yellow-turning leaves) is rare (about 1-2 % of the trees).
 - through_trees drones keep clear of trunks except a few frames in the densest rigs (meta `events`: `drone_frames_touching_a_tree`).
 - Drone and distractor motion is scripted, not flight physics. Clusters are per frame and not linked over time.
+
+
+</cursor_untrusted_data_1337>
