@@ -11,7 +11,11 @@ except Exception:
 
 def set_sky(cat, el, az, hdri_i=0, rot=0.0):
     L = dict(clear=(1600, 6000, 450), cloudy=(650, 6500, 600), overcast=(120, 7000, 650), dusk=(900, 3100, 230))[cat]
-    set_sun(el, az, L[0] * LIGHT_SCALE, L[1]); dome.GetTextureFileAttr().Set(S3 + SKIES[cat][hdri_i % len(SKIES[cat])]); dome.GetIntensityAttr().Set(float(L[2] * LIGHT_SCALE)); dome_rot.Set(float(rot))
+    lst = SKIES[cat]
+    if isinstance(hdri_i, str):
+        hi = next((i for i, p in enumerate(lst) if hdri_i in p), 0)
+    else: hi = int(hdri_i) % len(lst)
+    set_sun(el, az, L[0] * LIGHT_SCALE, L[1]); dome.GetTextureFileAttr().Set(S3 + lst[hi]); dome.GetIntensityAttr().Set(float(L[2] * LIGHT_SCALE)); dome_rot.Set(float(rot)); return lst[hi]
 def look(eye, tgt, hfov):
     c = [dict(eye=np.asarray(eye, float), tgt=np.asarray(tgt, float), hfov=hfov)]; set_trees(c)
     if VEG is not None: VEG.place(c, W, H, seed=3)
@@ -49,7 +53,7 @@ def shot(name, eye, tgt, hfov, cap, tag=None):
     vis = label(img, cap, tag); Image.fromarray(vis).save(os.path.join(SHOW, name), quality=92); CAP.append((name, cap)); log("saved", name, cap); return vis
 
 e0 = edge_x(0.0); cells = []
-WEATHERS = [("clear", 48.0, 200.0, 0, 40.0), ("cloudy", 40.0, 160.0, 1, 30.0)]
+WEATHERS = [("clear", 48.0, 200.0, "sunflowers", 40.0), ("cloudy", 40.0, 160.0, 0, 30.0)]
 hide_dx()
 for wi, (weather, el, az, hi, rot) in enumerate(WEATHERS):
     set_sky(weather, el, az, hi, rot); SKY_NOW = weather; set_exposure(False); hide_drones()
@@ -60,10 +64,9 @@ for wi, (weather, el, az, hi, rot) in enumerate(WEATHERS):
         cells.append(shot(f"est_farline_{weather}.jpg", [e0 - 60, 0, 1.5], [e0 - 600, -20, 22], 70, "field, towards the far tree line (horizon_split side)"))
         cells.append(shot(f"est_side_fieldtrees_{weather}.jpg", [e0 - 120, -60, 1.6], [-200, -330, 6], 80, "field, towards a side line with field trees"))
         cells.append(shot(f"overview_{weather}.jpg", [e0 - 90, -80, 32], [e0 + 70, 30, 0], 80, "raised overview of the edge", "PREVIEW ONLY"))
-        set_exposure(True); cells.append(shot(f"inside_forest_{weather}.jpg", [e0 + 25, -20, 1.6], [e0 + 120, 30, 12], 80, "inside the forest"))
-        set_exposure(False); set_sky(weather, el, az, 3, rot); SKY_NOW = weather + " (sunflowers HDRI)"
-        cells.append(shot(f"est_edge_{weather}_hdri3.jpg", [e0 - 140, 10, 1.6], [e0 + 20, 0, 9], 80, "field, looking at the forest edge"))
-        set_sky(weather, el, az, hi, rot); SKY_NOW = weather
+        # inside the forest, looking along / slightly up so the darkened floor is in frame
+        set_exposure(True); cells.append(shot(f"inside_forest_{weather}.jpg", [e0 + 22, -20, 1.6], [e0 + 70, 25, 8], 75, "inside the forest, looking through the trees"))
+        set_exposure(False); set_sky(weather, el, az, hi, rot); SKY_NOW = weather
     # in-trees tripod cameras of real sequences (drones at their frame-20 positions)
     seqs = (["canopy_sparse_00", "canopy_medium_00", "canopy_medium_01"] if wi == 0 else ["canopy_dense_00", "canopy_sparse_01"])
     set_exposure(True)

@@ -150,8 +150,9 @@ RIG_NOTES = textwrap.dedent("""\
              horizon: 45-220 m out, pitch 1-25 deg (level to slightly up).
              horizon_split: 40-160 m out, facing across the field (away from the near forest, +-25 deg),
              pitch 1-12 deg, looking at the far tree line where the swarm comes in.
-    trees  – canopy views: tripods inside the forest, 6-40 m behind the edge, clear of trunks.
-             groups (edge_mode none): looking up / obliquely up through the canopy, pitch 40-85 deg, any heading.
+    trees  – canopy views: tripods in forest clearings, 10-36 m behind the edge, at least 2.5 m from leaves and trunks.
+             groups (edge_mode none): looking 5-30 deg up toward the tree line / out through gaps (most headings toward
+             the field, some into the forest).
              through_trees: 10-35 m inside, looking out toward the field, heading +-35 deg of the edge
              normal, pitch -5 to +20 deg.
     In every rig cam0 is the reference, cam1 is the same tripod rotated (heading +-8-30 deg, pitch

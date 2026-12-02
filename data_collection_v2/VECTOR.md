@@ -89,7 +89,7 @@ What the options mean (also printed by `./tools/run_preset.sh list`):
   `groups`: a volume in front of the cameras; groups may split, merge, or stay.
 - **Cameras.** Every camera is a static 1-2 m tripod. `field`: in the open field (up, horizon, and horizon_split views;
   headings and pitches vary — up looks 15-60 deg up, horizon 1-25 deg, horizon_split 1-12 deg across the field).
-  `trees`: in forest clearings, at least 2.5 m from leaves and trunks (canopy views; looking up 25-80 deg through the gap, or out toward the field at -5 to +20 deg).
+  `trees`: in forest clearings, at least 2.5 m from leaves and trunks (canopy views; looking 5-30 deg up toward the tree line / out through gaps, or out toward the field at -5 to +20 deg).
   Each sequence has four cameras: cam0 reference, cam1 the same tripod rotated (different heading and pitch),
   cam2 a short baseline, cam3 a wide baseline (in canopy: another spot in the same or a neighbouring clearing).
 
@@ -185,6 +185,7 @@ Copy `data/` (or `out/small/` or `out/test_video/`) with `rsync -a --partial` or
 | `TREE_CULL` | `none` (`frustum` in the masks pass) | render only the trees that can appear in a camera |
 | `TREE_TINTS` | `4` | leaf tint variants per species (1 = one prototype per species, less GPU memory) |
 | `FOLIAGE_CLEAR_M` | `2.5` | in-trees tripods: minimum distance from the lens to any leaves / trunk |
+| `SKY_OPEN_MIN` | `0.12` | canopy views (not through_trees): min fraction of cam0 rays that leave the crowns (sky / far gaps) |
 | `GROUND_MAT` | `pbr` | `pbr`: six scanned PBR layers; `preview`: the old single colour texture |
 | `SEQ_IDS`, `SEQ_START`, `SEQ_END` | all 72 | which sequences |
 | `PATTERN`, `CAMS`, `VIEW`, `DENSITY` | (unset) | select sequences (`./tools/run_preset.sh list`) |

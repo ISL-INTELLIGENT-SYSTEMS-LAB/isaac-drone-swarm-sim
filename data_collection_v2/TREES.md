@@ -45,8 +45,9 @@ Leaf tints are 4 copies of each species prototype, each with an OmniPBR `diffuse
 
 Cameras in the trees (`CAMS=trees`, view `canopy`) stand in the tripod clearings:
 - every in-trees camera keeps at least `FOLIAGE_CLEAR_M` (default 2.5 m) from any crown or trunk;
-- looking up: cam0 needs at least 35 % of its view rays to leave the crowns within 90 m (`sky_open`). Elevation is
-  25-80 deg and azimuth is 0-360 deg. cam2 uses another spot in the same clearing; cam3 uses a neighbouring clearing or the same one;
+- looking 5-30 deg up toward the tree line / out through gaps (most headings toward the field, some into the forest):
+  cam0 keeps at least `SKY_OPEN_MIN` (default 0.12) of its view rays leaving the crowns within 90 m (`sky_open`).
+  cam2 uses another spot in the same clearing; cam3 uses a neighbouring clearing or the same one;
 - looking out (through_trees): the camera stands in a clearing near the edge and faces the field.
 - `meta.json` / the rig record `placement.min_foliage_dist_m` and `placement.sky_open_frac_cam0`.
 

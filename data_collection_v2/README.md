@@ -50,9 +50,10 @@ Three view families:
   towards the field (level to 20 deg up); undergrowth keeps a clear cone between every camera and the drone volume.
 - `up`: tripod cameras in the field looking up 15-60 deg at drones against the sky, often with the forest canopy at the bottom of the frame.
 - `horizon`: tripod cameras in the field, 45-220 m from the forest edge, looking level to oblique (1-25 deg); forest edge and field in the frame.
-- `canopy`: tripod cameras in forest clearings 10-36 m behind the edge (at least 2.5 m from any leaves or trunk), looking up 25-80 deg
-  through the canopy gap (drones above the trees, seen through gaps and leaves; the view must be at least 35 % open), or (`through_trees`)
-  looking out towards the field at drones flying between the trunks. cam2 / cam3 stand elsewhere in the same or a neighbouring clearing.
+- `canopy`: tripod cameras in forest clearings 10-36 m behind the edge (at least 2.5 m from any leaves or trunk), looking 5-30 deg up
+  toward the tree line or out through gaps (drones in the sky above the crowns / in the gaps; cam0 keeps a little open sky,
+  `SKY_OPEN_MIN` 0.12), or (`through_trees`) looking out towards the field at drones flying between the trunks.
+  cam2 / cam3 stand elsewhere in the same or a neighbouring clearing. Headings vary (most toward the field, some into the forest).
 - Occlusion: per drone and frame `centre_occluded`, `occluded_by` (drone id, distractor id or 0 = scene), `occluded_by_scene`,
   `under_canopy` (below the crown top of a tree it is under); per frame `n_in_image`, `n_occluded_by_scene`; summary in meta.json `occlusion`.
 - Alignment / homography cases (no down views any more): pair cam0-cam1 shares one position, so `H_infinity` is exact for every pixel;

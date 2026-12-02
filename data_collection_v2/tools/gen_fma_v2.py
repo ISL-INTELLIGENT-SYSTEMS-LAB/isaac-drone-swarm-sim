@@ -50,7 +50,7 @@ SEED = int(os.environ.get("SEED", "20261201")); FPS = 10.0; NCAM = min(4, max(1,
 S3 = "https://omniverse-content-production.s3-us-west-2.amazonaws.com/Assets/Skies/"
 SKIES = {  # sky category -> HDRIs (Poly Haven HDRIs, CC0, hosted on NVIDIA's content server)
     # flat-horizon skies only (no mountains / cliffs / water behind the forest)
-    "clear": ["Clear/noon_grass_4k.hdr", "Clear/mealie_road_4k.hdr", "Clear/syferfontein_18d_clear_4k.hdr", "Clear/sunflowers_4k.hdr"],
+    "clear": ["Clear/mealie_road_4k.hdr", "Clear/syferfontein_18d_clear_4k.hdr", "Clear/sunflowers_4k.hdr"],  # no noon_grass: its horizon has a park, a house and large trees
     "cloudy": ["Cloudy/sunflowers_4k.hdr", "Cloudy/evening_road_01_4k.hdr", "Cloudy/kloofendal_48d_partly_cloudy_4k.hdr"],
     "overcast": ["Storm/approaching_storm_4k.hdr", "Cloudy/evening_road_01_4k.hdr"],
     "dusk": ["Clear/kloppenheim_02_4k.hdr", "Evening/evening_road_01_4k.hdr"],
@@ -127,6 +127,7 @@ def clearing_spot(rng, cl=None, rmax=0.5):
     cl = cl or CLEARINGS[int(rng.integers(len(CLEARINGS)))]; a = float(rng.uniform(0, 2 * math.pi)); r = float(rng.uniform(0, rmax)) * cl["r_m"]
     return np.array([cl["x"] + r * math.cos(a), cl["y"] + r * math.sin(a), tripod(rng)]), cl
 FOLIAGE_CLEAR = float(os.environ.get("FOLIAGE_CLEAR_M", "2.5"))   # in-trees tripods: no leaves / branches within this distance of the lens
+SKY_OPEN_MIN = float(os.environ.get("SKY_OPEN_MIN", "0.12"))      # canopy (not through_trees): min fraction of cam0 rays that leave the crowns (sky / far gaps)
 
 def trunk_clear(p, margin=0.8):
     """True if point p is not inside / right next to a tree trunk (forest cameras stand between the trunks)."""
@@ -143,9 +144,9 @@ def design_rig(sp, rng):
             fd = min(foliage_dist(c["eye"]) for c in rig["cams"]) if all(trunk_clear(c["eye"]) for c in rig["cams"]) else -1.0
             so = sky_open(rig["cams"][0]["eye"], np.asarray(rig["cams"][0]["tgt"]) - np.asarray(rig["cams"][0]["eye"]), rig["cams"][0]["hfov"]) if sp["view"] == "canopy" else 1.0
             rig["placement"] = dict(min_foliage_dist_m=round(fd, 2), sky_open_frac_cam0=round(so, 3))
-            score = min(fd / FOLIAGE_CLEAR, so / 0.35)
+            score = min(fd / FOLIAGE_CLEAR, so / SKY_OPEN_MIN)
             if best is None or score > best[0]: best = (score, rig)
-            if fd >= FOLIAGE_CLEAR and (sp["view"] != "canopy" or sp.get("edge_mode") == "through_trees" or so >= 0.35): return rig
+            if fd >= FOLIAGE_CLEAR and (sp["view"] != "canopy" or sp.get("edge_mode") == "through_trees" or so >= SKY_OPEN_MIN): return rig
             continue
         elif all(tree_clear(c["eye"]) for c in rig["cams"]) and all(sight_clear(np.asarray(c["eye"]), np.asarray(rig["Tdr"])) for c in rig["cams"]): return rig
     return best[1] if best else rig
@@ -153,7 +154,7 @@ def tripod(rng): return float(rng.uniform(*CAM_H))
 
 def design_rig_once(sp, rng):
     """Every camera is static for the whole sequence and stands on a tripod CAM_H (1-2 m) above the ground: in the open field
-    (up / horizon views, mostly facing the forest edge) or inside the forest (canopy views, looking up through the canopy)."""
+    (up / horizon views, mostly facing the forest edge) or inside the forest (canopy views, looking toward the tree line / out through gaps)."""
     hfov = float(rng.uniform(50, 72)); vfov = 2 * math.degrees(math.atan(math.tan(math.radians(hfov) / 2) * H / W))
     view, mode = sp["view"], sp.get("edge_mode", "none"); drift = np.zeros(3)
     if mode == "horizon_split": return rig_horizon_split(sp, rng, hfov, vfov)
@@ -171,10 +172,12 @@ def design_rig_once(sp, rng):
             dv = unit(Tdr - eye); el_t = math.degrees(math.asin(dv[2])); az = math.degrees(math.atan2(dv[1], dv[0])) + float(rng.uniform(-0.2, 0.2)) * hfov / 2
             el = float(np.clip(el_t + float(rng.uniform(-0.1, 0.35)) * vfov / 2, -2.0, 10.0)); fwd = dir_from(el, az); d_dr = float(np.linalg.norm(Tdr - eye))
         S[2] = Tdr[2]; drift = nf.copy(); dist = d_dr; T = eye + fwd * dist
-    elif view == "canopy":      # in a forest clearing 10-36 m behind the edge, looking up / obliquely up through the canopy gap
+    elif view == "canopy":      # in a forest clearing 10-36 m behind the edge, looking 5-30 deg up toward the tree line / out through gaps
         if CLEARINGS: eye, cl0 = clearing_spot(rng)
         else: y0 = float(rng.uniform(-140, 140)); eye = np.array([edge_x(y0) + rng.uniform(6, 40), y0, tripod(rng)])
-        el = float(rng.uniform(25, 80)); az = float(rng.uniform(0, 360)); fwd = dir_from(el, az)
+        E, tg, nf = edge_frame(float(eye[1])); az0 = math.degrees(math.atan2(nf[1], nf[0]))   # toward the field (out through the tree line)
+        az = (az0 + float(rng.uniform(-80, 80))) if rng.random() < 0.75 else (az0 + 180.0 + float(rng.uniform(-50, 50)))
+        el = float(rng.uniform(5, 30)); fwd = dir_from(el, az)
         d_dr = float(rng.uniform(35, 80)); Tdr = eye + fwd * d_dr; dist = d_dr; T = eye + fwd * dist
     else:
         up_ = view == "up"; y0 = float(rng.uniform(-140, 140))

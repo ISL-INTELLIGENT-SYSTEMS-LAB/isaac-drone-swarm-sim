@@ -2,7 +2,7 @@
 
 Layers (tile = the scan's real size in metres, see tools/fetch_ground_textures.py):
   sparse_grass (meadow soil under the grass), withered_grass (dry thatch), brown_mud_leaves_01 (weedy dirt: path shoulders and the few
-  bare spots), forest_ground_04 (the worn dirt path), forest_leaves_02 + forest_leaves_04 (forest floor: moss / twigs / leaves, needles).
+  bare spots), forest_ground_04 (the worn dirt path), forest_leaves_02 + forest_leaves_04 (forest floor: moss / twigs / leaves, needles), darkened and slightly cooled so the floor reads as shaded leaf litter / duff, not pale sand. The meadow, weedy dirt and path layers are not darkened.
 Masks: assets/ground/ground_mask.png (R path, G weedy dirt, B forest floor, A dry meadow; 4096 px over +-450 m, written by make_park.py).
 Anti-repetition: every layer is sampled twice (second copy rotated, rescaled and offset) and the two are switched by a seamless noise
 (assets/ground/ground_noise.png) with a height-aware transition; layers are blended by their height maps so the edges between grass
@@ -70,7 +70,8 @@ export material fma_ground(
     gsample s1d = gsample(s1.c * float3(0.58, 0.55, 0.50), s1.n, s1.r, s1.h);     // withered scan darkened to thatch under live grass
     gsample g1 = mixh(s0, s1d, m.w * (0.35 + 0.5 * nm.y), 0.35);
     gsample g2 = mixh(g1, s2, m.y, 0.3);
-    gsample fo = mixh(s4, s5, nz.z, 0.35);
+    gsample fo0 = mixh(s4, s5, nz.z, 0.35);
+    gsample fo = gsample(fo0.c * float3(0.40, 0.36, 0.30), fo0.n, math::clamp(fo0.r + 0.08, 0.65, 1.0), fo0.h);   // NC leaf litter / duff: darker, less sandy, no sheen
     gsample g3 = mixh(g2, fo, m.z, 0.3);
     gsample g4 = mixh(g3, s3, m.x, 0.22);
     float3 col = g4.c * (0.86 + 0.28 * nm.w);
