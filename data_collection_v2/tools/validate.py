@@ -125,9 +125,10 @@ def previews(sd, out, tag):
     F = [[json.loads(l) for l in open(os.path.join(sd, f"cam{i}", "frames.jsonl"))] for i in range(nc)]
     fi = len(F[0]) // 2
     ims = [rgb(sd, i, F[i][fi]) for i in range(nc)]
+    ims += [np.zeros_like(ims[0]) for _ in range(4 - nc)]   # single still camera sequences: one tile, the others black
     def label(im, txt):
         im = im.copy(); cv2.rectangle(im, (0, 0), (min(W, 16 * len(txt) + 20), 44), (0, 0, 0), -1); cv2.putText(im, txt, (8, 31), cv2.FONT_HERSHEY_SIMPLEX, 0.9, (255, 255, 255), 2, cv2.LINE_AA); return im
-    roles = [c["role"] for c in meta["cameras"]]
+    roles = [c["role"] for c in meta["cameras"]] + ["(no camera)"] * max(0, 4 - nc)
     grid = np.vstack([np.hstack([label(ims[0], f"cam0 {roles[0]}"), label(ims[1], f"cam1 {roles[1]}")]), np.hstack([label(ims[2], f"cam2 {roles[2]}"), label(ims[3], f"cam3 {roles[3]}")])])
     grid = cv2.resize(grid, (W, H)); cv2.putText(grid, f"{meta['seq_id']}  frame {fi + 1}  {meta['n_drones']} drones  {meta['lighting']['hdri']}", (10, H - 12), cv2.FONT_HERSHEY_SIMPLEX, 0.6, (255, 255, 0), 2, cv2.LINE_AA)
     Image.fromarray(grid).save(os.path.join(out, f"{tag}_rgb_multiview.png"))
@@ -150,6 +151,7 @@ def previews(sd, out, tag):
                 cv2.putText(im, str(d["id"]), (int(x), max(14, int(y) - 4)), cv2.FONT_HERSHEY_SIMPLEX, 0.55, (0, 0, 0), 3, cv2.LINE_AA)
                 cv2.putText(im, str(d["id"]), (int(x), max(14, int(y) - 4)), cv2.FONT_HERSHEY_SIMPLEX, 0.55, tuple(int(c) for c in pal[d["id"]]), 1, cv2.LINE_AA)
         tiles.append(label(im, f"cam{i} (zoom on drones)"))
+    tiles += [np.zeros_like(tiles[0]) for _ in range(4 - len(tiles))]
     g2 = cv2.resize(np.vstack([np.hstack(tiles[:2]), np.hstack(tiles[2:])]), (W, H)); Image.fromarray(g2).save(os.path.join(out, f"{tag}_ids_overlay.png"))
     # zoomed crop of cam0 ids
     # homography warp overlay for the 0->1 (rotation-only) and 0->2 (ground plane) pairs

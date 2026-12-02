@@ -14,6 +14,8 @@ needs more than 12 GB of GPU memory):
                    masks_all, frames.jsonl, gt, poses, meta and runs postprocess -> <seq>/
   TREE_CULL=none|frustum (default: frustum in the masks pass, none otherwise).
 FMA_SHOWCASE=1 (set by showcase.py): build the same scene, then render the clean stills of showcase_stills.py instead of sequences.
+Single still camera batches (sequences/sc_*.json; SEQ_IDS=sc_..., BATCH, CAM_VIEW, FRAMES_SC): ONE ground-level tripod camera per sequence,
+the viewpoint changes across sequences (design_rig_sc); NCAM is forced to 1 for them and they cannot share a run with the 72 4-camera sequences.
 Resumable: a sequence with meta.json is skipped."""
 import os, sys, json, time, math, shutil, re
 os.environ["OMNI_KIT_ACCEPT_EULA"] = "YES"
@@ -79,6 +81,8 @@ def top_at(P):
 CAM_H = (float(os.environ.get("CAM_H_MIN", "1.0")), float(os.environ.get("CAM_H_MAX", "2.0")))   # tripod height above the local ground (m)
 EDGE_MODES, H_MODES, C_MODES = CAT.EDGE_MODES, CAT.H_MODES, CAT.C_MODES   # used by the catalog; kept here as names for docs / debug
 SPECS = CAT.specs(SEED, FR_SPLIT)   # 72 sequences (tools/fma_catalog.py): view x density x 6, then horizon_split x density x 6
+N_MAIN = len(SPECS)                 # SEQ_START / SEQ_END index these 72 only
+SPECS = SPECS + CAT.sc_specs(SEED)  # single still camera batches (sequences/sc_*.json), picked with SEQ_IDS / BATCH / CAM_VIEW
 # Drone-count ceiling. Drone instance ids are 1..999 (distractors start at bird 1001), so 999 is the hard limit of this build.
 # The catalog densities stay sparse 1-10, medium 11-50, dense 51-150; N_DRONES overrides the count per rendered sequence.
 DRONE_ID_LIMIT = 999
@@ -167,6 +171,7 @@ def trunk_clear(p, margin=0.8):
     return not np.any(d < np.where(TREE_CON, 0.6 + 0.30 * h, np.where(h < 10, 0.6 + 0.35 * h, margin + 0.02 * h)))
 
 def design_rig(sp, rng):
+    if sp.get("single_cam"): return design_rig_sc(sp, rng)   # one still tripod camera (sequences/sc_*.json)
     best = None
     for _ in range(120):
         rig = design_rig_once(sp, rng)
@@ -360,6 +365,8 @@ def design_motion(sp, rig, N, rng):
     span_t = F / FPS; Pos = np.zeros((F, N, 3)); grp = np.zeros(N, int); events = []
     if rig.get("edge_mode") == "through_trees": return through_trees(sp, rig, N, rng, t)
     if rig.get("edge_mode") == "horizon_split": return horizon_split(sp, rig, N, rng, t)
+    if rig.get("edge_mode") == "treeline": return treeline(sp, rig, N, rng, t)
+    if rig.get("edge_mode") == "orbit": return orbit_camera(sp, rig, N, rng, t)
     if sp["density"] == "sparse":
         for n in range(N):
             p0 = in_vol(); v = rand_vel(0.8 * R / span_t); w = rng.uniform(0.3, 1.2); A = rng.normal(0, 0.03 * R, 3)
@@ -492,6 +499,227 @@ def through_trees(sp, rig, N, rng, t):
                min_keepout_margin_m=round(mclr, 3), drone_frames_touching_a_tree=ncont, note="drones fly from inside the forest out to the field between the trunks, below the crowns")]
     return Pos, grp, ev
 
+# ---------------- single still camera batches (sequences/sc_*.json, tools/fma_catalog.py sc_specs) ----------------
+# One ground-level tripod per sequence (cam0 only, NCAM is forced to 1); the viewpoint (cam_view) changes across sequences:
+#   field_edge  open field, 40-160 m from the forest edge, facing the tree line, pitch 2-10 deg
+#   path        beside the dirt path (1.6-3 m off its centre line, 30-220 m before the forest), looking along it toward the forest, pitch 2-10 deg
+#   edge_out    4-12 m in front of the tree line, looking out over the field (away from the forest), pitch 3-14 deg
+#   clearing    in the trees: a forest clearing, looking toward the tree line / up through the gaps, pitch 10-35 deg (groups: up to 60 deg to keep
+#               the volume above the crowns in the frame; treeline: 18-60 deg)
+#   sky_up      open field, 35-150 m from the edge, looking up 35-65 deg (orbit: 28-45 deg)
+#   oblique     open field, 30-120 m from the edge, heading 35-70 deg off the forest normal (across the field and the tree line), pitch 3-14 deg
+# Patterns: groups / along / out_of (same motion as in the 72), treeline (over the canopy, hidden by the crowns part of the time),
+# orbit (approach the camera, then circle it).
+SC_PATH = np.array(PARK["paths"][0]["points"], float) if PARK.get("paths") else None
+def sc_yaw(v): return math.degrees(math.atan2(float(v[1]), float(v[0])))
+def sc_field_ok(p):
+    """open-field tripod: clear of every tree (tree_clear), 25 m or more in front of the forest edge, not at the far end of the field."""
+    return bool(tree_clear(p) and p[0] < edge_x(float(p[1])) - 25.0 and p[0] > FIELD_END + 25.0)
+def sc_edge_hit(eye, az, reach=450.0):
+    """first forest-edge point on the horizontal ray from eye at heading az (deg); None if the ray does not reach the edge."""
+    d = dir_from(0.0, az)
+    for s in np.arange(5.0, reach, 2.0):
+        p = eye + d * s
+        if abs(p[1]) > 400.0: return None
+        if p[0] >= edge_x(float(p[1])): return np.array([edge_x(float(p[1])), float(p[1]), 0.0])
+    return None
+
+def sc_eye(sp, rng):
+    """tripod position, heading (deg) and pitch range (deg) of the single still camera for the sequence's cam_view."""
+    cv = sp["cam_view"]; tl = sp.get("edge_mode") == "treeline"
+    if cv == "clearing":
+        eye, _ = clearing_spot(rng); _, _, nf = edge_frame(float(eye[1])); az0 = sc_yaw(nf)
+        az = az0 + float(rng.uniform(-80, 80)) if rng.random() < 0.75 else az0 + 180.0 + float(rng.uniform(-50, 50))
+        return eye, az, ((18.0, 45.0) if tl else (10.0, 35.0))
+    if cv == "path" and SC_PATH is not None and len(SC_PATH) > 2:
+        P = SC_PATH; ex = np.interp(P[:, 1], EDGE_Y, EDGE_X)
+        ok = np.nonzero((P[:-1, 0] < ex[:-1] - 30) & (P[:-1, 0] > ex[:-1] - 220) & (P[:-1, 0] > FIELD_END + 30))[0]
+        if len(ok):
+            i = int(ok[int(rng.integers(len(ok)))]); tg = unit(np.r_[P[i + 1] - P[i], 0.0]); lat = np.array([-tg[1], tg[0], 0.0])
+            eye = np.r_[P[i], 0.0] + lat * float(rng.choice([-1, 1])) * float(rng.uniform(1.6, 3.0)); eye[2] = tripod(rng)
+            return eye, sc_yaw(tg) + float(rng.uniform(-12, 12)), (2.0, 10.0)
+    y0 = float(rng.uniform(-130, 130)); E, tg, nf = edge_frame(y0); az_f = sc_yaw(-nf)
+    if cv == "edge_out":
+        eye = E + nf * float(rng.uniform(4, 12)); eye[2] = tripod(rng); return eye, sc_yaw(nf) + float(rng.uniform(-35, 35)), (3.0, 14.0)
+    if cv == "sky_up":
+        eye = E + nf * float(rng.uniform(35, 150)); eye[2] = tripod(rng)
+        return eye, (az_f + float(rng.uniform(-55, 55)) if rng.random() < 0.65 else float(rng.uniform(0, 360))), (35.0, 65.0)
+    if cv == "oblique":
+        eye = E + nf * float(rng.uniform(30, 120)); eye[2] = tripod(rng)
+        return eye, az_f + float(rng.choice([-1, 1])) * float(rng.uniform(35, 70)), (3.0, 14.0)
+    eye = E + nf * float(rng.uniform(40, 160)); eye[2] = tripod(rng); return eye, az_f + float(rng.uniform(-20, 20)), (2.0, 10.0)   # field_edge
+
+def design_rig_sc(sp, rng):
+    """single still ground-level camera (cam0, role single_still) and the drone volume / flight path of the sequence's pattern."""
+    mode, cv = sp.get("edge_mode", "none"), sp["cam_view"]; best = None
+    for _ in range(400):
+        hfov = float(rng.uniform(50, 72)); vfov = 2 * math.degrees(math.atan(math.tan(math.radians(hfov) / 2) * H / W))
+        eye, az, (el0, el1) = sc_eye(sp, rng); el = float(rng.uniform(el0, el1)); drift = np.zeros(3); extra = {}; ok = True; score = 1.0
+        placement = dict(cam_view=cv)
+        if cv in ("clearing", "edge_out"):
+            if not trunk_clear(eye): continue
+        elif not sc_field_ok(eye): continue
+        if mode in ("along", "out_of"):
+            E = sc_edge_hit(eye, az)
+            if E is None: continue
+            _, tg, nf = edge_frame(float(E[1]))
+            if mode == "along":     # in front of the tree line, below the canopy top, moving along it
+                Tdr = E + nf * float(rng.uniform(9, 14)); Tdr[2] = float(rng.uniform(7, 14)); drift = tg * float(rng.uniform(2.5, 5.0)) * float(rng.choice([-1, 1]))
+            else:                   # start above the canopy at the edge, fly out over the field, descending a little
+                Tdr = E + nf * float(rng.uniform(0, 8)); Tdr[2] = float(rng.uniform(27, 33)); drift = nf * float(rng.uniform(5, 8)) + np.array([0, 0, -float(rng.uniform(0.5, 1.5))])
+            dv = unit(Tdr - eye); el_t = math.degrees(math.asin(dv[2])); az = sc_yaw(dv) + float(rng.uniform(-0.2, 0.2)) * hfov / 2
+            el = float(np.clip(el_t + float(rng.uniform(-0.1, 0.35)) * vfov / 2, 1.0, 18.0)); fwd = dir_from(el, az); d_dr = float(np.linalg.norm(Tdr - eye))
+        elif mode == "treeline":
+            tm = sp.get("treeline_mode", "cross"); spd = float(rng.uniform(6, 11) if tm == "cross" else rng.uniform(6, 10)); clr = float(rng.uniform(0.5, 5.0))
+            if cv == "clearing":   # over the canopy around the clearing, crossing the camera's view
+                tm = "cross"; S = eye + dir_from(0.0, az) * float(rng.uniform(5, 25)); S[2] = 0.0; dirc = dir_from(0.0, float(rng.uniform(0, 360))); aimP = S.copy()
+            else:
+                E = sc_edge_hit(eye, az)
+                if E is None: continue
+                _, tg, nf = edge_frame(float(E[1]))
+                if tm == "cross": S = E - nf * float(rng.uniform(15, 60)); dirc = tg * float(rng.choice([-1, 1])); aimP = S.copy()
+                else: S = E - nf * float(rng.uniform(60, 110)) + tg * float(rng.uniform(-20, 20)); dirc = unit(nf + tg * float(rng.uniform(-0.3, 0.3))); aimP = E - nf * 8.0
+                S[2] = 0.0
+            ctop = max(float(top_at(aimP[:2])), 15.0); Tdr = aimP.copy(); Tdr[2] = ctop + clr
+            dv = unit(Tdr - eye); el_t = math.degrees(math.asin(dv[2])); az = sc_yaw(dv) + float(rng.uniform(-0.15, 0.15)) * hfov / 2
+            el = (float(np.clip(el_t + float(rng.uniform(-0.15, 0.15)) * vfov / 2, 18.0, 60.0)) if cv == "clearing"
+                  else float(np.clip(el_t - float(rng.uniform(0.0, 0.3)) * vfov / 2, 1.0, 25.0)))
+            fwd = dir_from(el, az); d_dr = float(np.linalg.norm(Tdr - eye))
+            extra = dict(treeline=dict(mode=tm, start=S.tolist(), dir=unit(dirc * [1, 1, 0]).tolist(), speed=spd, clearance=clr, canopy_m=round(ctop, 2)))
+            # the crowns must hide the drones part of the time, not always: line of sight from the lens to the path over the canopy
+            # (same altitude logic as treeline(): a small probe formation, 10 m ahead / behind and 4 m to the sides, lifted with sc_lift)
+            F_ = 150; t_ = np.arange(F_) / FPS; L0 = -spd * F_ / FPS / 2 if tm == "cross" else 0.0   # fixed 15 s probe: the camera does not depend on FRAMES_SC
+            dd = unit(dirc * [1, 1, 0]); ll = np.array([-dd[1], dd[0], 0.0]); po = np.array([[0, 0], [10, 0], [-10, 0], [0, 4], [0, -4]], float)
+            Qs = S[None, None] + (L0 + spd * t_[:, None] + po[None, :, 0])[..., None] * dd + po[None, :, 1:2] * ll; Qs[..., 2] = 0.0
+            Q = sc_lift(Qs, np.ones(len(po), int), clear=clr, floor=(17.5 if tm == "emerge" else 10.0), exact=True)[::6, 0]
+            Q = Q[[bool(q[0] > edge_x(float(q[1])) - 5.0) for q in Q]] if tm == "emerge" else Q   # emerge: the part over the forest
+            occ = float(np.mean([not sight_clear(np.asarray(eye), q) for q in Q])) if len(Q) else 0.0
+            lo_, hi_ = (0.1, 0.95) if cv == "clearing" else (0.25, 0.85); placement["treeline_line_of_sight_through_crowns_est"] = round(occ, 3)
+            if not lo_ <= occ <= hi_: ok = False; score = 0.3 - abs(occ - 0.5) * 0.1
+        elif mode == "orbit":
+            el = float(rng.uniform(28, 45)) if cv == "sky_up" else float(rng.uniform(6, 16))
+            r = float(rng.uniform(16, 32)); z_orb = float(rng.uniform(9, 20)); D0 = float(rng.uniform(70, 120)); z0 = float(rng.uniform(18, 35))
+            az_a = az + float(rng.uniform(-0.3, 0.3)) * hfov / 2                       # the drones come in from where the camera looks
+            P0 = eye + dir_from(0.0, az_a) * D0; P0[2] = z0
+            a_ = np.linspace(0, 2 * np.pi, 72, endpoint=False); ring = eye[None] * [1, 1, 0] + np.c_[np.cos(a_), np.sin(a_), np.zeros(72)] * (r + 8.0)
+            ring_ok = bool((top_at(ring) <= 0).all() and all(p[0] < edge_x(float(p[1])) - 10.0 and p[0] > FIELD_END + 15.0 for p in ring))
+            fwd = dir_from(el, az); Tdr = eye + dir_from(0.0, az_a) * r; Tdr[2] = z_orb; d_dr = float(np.linalg.norm(Tdr - eye))
+            extra = dict(orbit=dict(radius=r, alt=z_orb, start=P0.tolist(), start_alt=z0, dir_sign=float(rng.choice([-1, 1])), ring_clear=ring_ok))
+            ok = ring_ok; score = 0.0 if not ring_ok else 1.0
+        else:                       # groups: a drone volume in front of the camera, above the crowns
+            fwd = dir_from(el, az); d_dr = float(rng.uniform(35, 80) if cv == "clearing" else (rng.uniform(30, 90) if cv == "sky_up" else rng.uniform(25, 80)))
+            Tdr = eye + fwd * d_dr; Tdr[2] = max(Tdr[2], 14.0 if cv == "sky_up" else 10.0)
+        R = 0.42 * d_dr * math.tan(math.radians(vfov) / 2)
+        if mode in ("none", "along"): Tdr[2] = max(Tdr[2], float(top_at(Tdr[:2])) + (0.6 * R if mode == "none" else 0.0))   # drone volume not inside the canopy
+        if mode == "none":          # re-aim at the lifted volume (it must stay in the frame)
+            dv = unit(Tdr - eye); el_t = math.degrees(math.asin(dv[2]))
+            if abs(el_t - el) > 0.4 * vfov / 2: el = float(np.clip(el_t + float(rng.uniform(-0.2, 0.2)) * vfov / 2, el0, max(el1, 60.0))); fwd = dir_from(el, az); d_dr = float(np.linalg.norm(Tdr - eye)); R = 0.42 * d_dr * math.tan(math.radians(vfov) / 2)
+        if cv in ("clearing", "edge_out"):
+            fd = foliage_dist(eye); so = sky_open(eye, fwd, hfov) if cv == "clearing" else 1.0
+            placement.update(min_foliage_dist_m=round(fd, 2), sky_open_frac_cam0=round(so, 3))
+            score = min(score, fd / FOLIAGE_CLEAR, so / SKY_OPEN_MIN); ok = ok and fd >= FOLIAGE_CLEAR and so >= SKY_OPEN_MIN
+        if mode in ("none", "along") and cv != "clearing" and not sight_clear(np.asarray(eye), np.asarray(Tdr)): ok = False; score = min(score, 0.5)
+        cam = dict(eye=eye, tgt=eye + fwd * d_dr, hfov=hfov, role="single_still", cam_view=cv); cam["focal_mm"] = 20.955 / 2 / math.tan(math.radians(hfov) / 2)
+        rig = dict(cams=[cam], Tdr=Tdr, R=R, ground_target=eye + fwd * d_dr, d_dr=d_dr, fwd0=fwd, edge_mode=mode, drift=drift, placement=placement, **extra)
+        if ok: return rig
+        if best is None or score > best[0]: best = (score, rig)
+    if best is None: raise RuntimeError(f"{sp['seq_id']}: no single-camera placement for cam_view {cv} / pattern {mode}")
+    log("single camera: no fully clear placement for", sp["seq_id"], "using the best one, score", round(best[0], 3))
+    return best[1]
+
+def sc_formation(rng, N, density):
+    """formation offsets (N, 3) in the path frame (along, across, up) and group ids. sparse: a loose single-file trail, one group per
+    drone; medium / dense: 1-3 compact groups one behind the other along the path."""
+    if density == "sparse":
+        gap = float(rng.uniform(4, 8)); off = np.c_[-gap * np.arange(N) + rng.normal(0, 0.8, N), rng.normal(0, 2.0, N), rng.normal(0, 1.0, N)]
+        off[:, 0] -= off[:, 0].mean(); return off, np.arange(1, N + 1)
+    nG = int(rng.integers(1, 3)) if density == "medium" else int(rng.integers(2, 4)); nG = min(nG, max(1, N // 6))
+    sizes = np.full(nG, N // nG); sizes[: N % nG] += 1; spacing = float(rng.uniform(2.0, 4.0) if density == "medium" else rng.uniform(1.6, 2.8))
+    off = np.zeros((N, 3)); grp = np.zeros(N, int); k0 = 0; x0 = 0.0
+    for g in range(nG):
+        r_g = spacing * sizes[g] ** (1 / 3) * 0.75; o = poisson_offsets(rng, int(sizes[g]), r_g, 0.8 * spacing) * [1.0, 1.0, 0.5]
+        o[:, 0] += x0; ids = np.arange(k0, k0 + sizes[g]); off[ids] = o; grp[ids] = g + 1; k0 += sizes[g]
+        x0 -= 2.2 * r_g + float(rng.uniform(6, 14))
+    off[:, 0] -= off[:, 0].mean(); return off, grp
+
+def sc_sep(Pos, dmin=1.1):
+    """keep drones from overlapping physically (smooth pairwise push, a few iterations per frame)."""
+    F, N, _ = Pos.shape
+    if N < 2: return Pos
+    for f in range(F):
+        P = Pos[f]
+        for _ in range(8):
+            D = P[:, None] - P[None]; d = np.linalg.norm(D, axis=2) + np.eye(N) * 1e9; m = d < dmin
+            if not m.any(): break
+            P += (np.where(m, (dmin - d) / d, 0.0)[..., None] * D).sum(1) * 0.5
+        Pos[f] = P
+    return Pos
+
+def sc_lift(Pos, grp, clear=0.0, floor=6.0, exact=False, up=3.0, down=2.0):
+    """rigid per-group altitude change so every drone stays clear m or more above the crown keep-out (tree top + 2 m within a crown
+    radius + 1.2 m) and floor m or more above the ground. exact=True also brings the group down to that height (canopy following);
+    climbs start early (<= up m/s), descents are slow (<= down m/s)."""
+    F = Pos.shape[0]
+    for g in np.unique(grp):
+        ids = np.nonzero(grp == g)[0]; top = top_at(Pos[:, ids])
+        req = np.maximum(np.where(top > 0, top + clear, 0.0), floor)
+        need = (req - Pos[:, ids, 2]).max(1)
+        if not exact: need = np.maximum(need, 0.0)
+        env = need.copy()
+        for f in range(F - 2, -1, -1): env[f] = max(env[f], env[f + 1] - up / FPS)
+        for f in range(1, F): env[f] = max(env[f], env[f - 1] - down / FPS)
+        Pos[:, ids, 2] += env[:, None]
+    return Pos
+
+def treeline(sp, rig, N, rng, t):
+    """drones fly over the forest canopy at the tree line. cross: along the tree line 15-60 m behind the edge (clearing cameras: over the
+    canopy around the clearing); emerge: from 60-110 m inside the forest out over the tree line, then down to 15-25 m over the field.
+    Altitude follows the crowns (tree top + 2 m + 0.5-5 m clearance; climbs <= 3 m/s, descents <= 2 m/s), so the crowns between the
+    tripod and the drones hide them part of the time. Every drone stays in the ground truth while hidden (centre_occluded,
+    occluded_by = 0, occluded_by_scene in frames.jsonl; under_canopy stays false: they are above the crowns)."""
+    tl = rig["treeline"]; F = len(t); span_t = F / FPS; S = np.asarray(tl["start"], float); d = unit(np.asarray(tl["dir"], float) * [1, 1, 0])
+    lat = np.array([-d[1], d[0], 0.0]); off, grp = sc_formation(rng, N, sp["density"])
+    s0 = -tl["speed"] * span_t / 2 if tl["mode"] == "cross" else 0.0
+    sarc = s0 + tl["speed"] * t[:, None] + off[None, :, 0]
+    Pos = S[None, None] + sarc[..., None] * d[None, None] + off[None, :, 1:2] * lat[None, None]
+    ph = rng.uniform(0, 6.28, N); Pos[..., 2] = off[None, :, 2] + 0.4 * np.sin(1.1 * t[:, None] + ph[None])
+    floor = float(rng.uniform(15, 25)) if tl["mode"] == "emerge" else 10.0
+    Pos = sc_sep(Pos); Pos = sc_lift(Pos, grp, clear=tl["clearance"], floor=floor, exact=True)
+    over = top_at(Pos) > 0
+    ev = [dict(type="treeline_" + tl["mode"], start_frame=1, speed_mps=round(tl["speed"], 2), clearance_above_crown_keepout_m=round(tl["clearance"], 2),
+               direction_xy=np.round(d[:2], 4).tolist(), path_centre_m=np.round(S, 2).tolist(), field_altitude_m=round(floor, 1) if tl["mode"] == "emerge" else None,
+               fraction_drone_frames_over_canopy=round(float(over.mean()), 4),
+               note="drones over the canopy at the tree line; crowns between the camera and the drones hide them part of the time (still in the GT)")]
+    return Pos, grp, ev
+
+def orbit_camera(sp, rig, N, rng, t):
+    """drones approach the still camera from 70-120 m out (18-35 m up, from where it looks), join a circle of 16-32 m radius around
+    the tripod at 9-20 m above the ground on its tangent and circle it: one full turn for the whole formation when the clip is long
+    enough (speed 6-16 m/s fitted to the clip length). The circle is in the open field clear of every crown (checked in design_rig_sc);
+    any crown on the approach is cleared by a rigid lift. The formation is kept narrow enough to stay 12 m or more inside the circle."""
+    o = rig["orbit"]; F = len(t); span_t = F / FPS; eye = np.asarray(rig["cams"][0]["eye"], float); C = eye * [1, 1, 0]
+    P0 = np.asarray(o["start"], float) * [1, 1, 0]; D0 = float(np.linalg.norm((P0 - C)[:2])); off, grp = sc_formation(rng, N, sp["density"])
+    width = float(np.abs(off[:, 1]).max()) if N else 0.0; r = min(max(o["radius"], width + 12.0), D0 - 5.0)
+    a0 = math.atan2(P0[1] - C[1], P0[0] - C[0]); aT = a0 + o["dir_sign"] * math.acos(r / D0)
+    T = C + r * np.array([math.cos(aT), math.sin(aT), 0.0]); L = float(np.linalg.norm((T - P0)[:2])); dA = unit(T - P0)
+    sgn = 1.0 if ((T - C)[0] * dA[1] - (T - C)[1] * dA[0]) > 0 else -1.0       # +1: counter-clockwise seen from above
+    trail = float(max(0.0, -off[:, 0].min())); v = float(np.clip((L + 2 * math.pi * r + trail) / (0.92 * span_t), 6.0, 16.0))
+    s = v * t[:, None] + off[None, :, 0]; P = np.zeros(s.shape + (3,)); Hd = np.zeros(s.shape + (3,)); a = s < L
+    P[a] = P0 + s[a][:, None] * dA; Hd[a] = dA
+    ang = aT + sgn * (s[~a] - L) / r; P[~a] = C + r * np.stack([np.cos(ang), np.sin(ang), np.zeros_like(ang)], -1)
+    Hd[~a] = sgn * np.stack([-np.sin(ang), np.cos(ang), np.zeros_like(ang)], -1)
+    lat = np.stack([-Hd[..., 1], Hd[..., 0], np.zeros_like(Hd[..., 0])], -1); Pos = P + off[None, :, 1:2] * lat
+    u = np.clip(s / max(L, 1e-3), 0, 1); w = u * u * (3 - 2 * u); ph = rng.uniform(0, 6.28, N)
+    Pos[..., 2] = o["start_alt"] * (1 - w) + o["alt"] * w + off[None, :, 2] + 0.5 * np.sin(0.7 * t[:, None] + ph[None])
+    Pos = sc_sep(Pos); Pos = sc_lift(Pos, grp, clear=1.0, floor=6.0, exact=False)
+    turns = float(max(0.0, (v * span_t + off[:, 0].min() - L) / (2 * math.pi * r))) if N else 0.0
+    ev = [dict(type="orbit_camera", orbit_start_frame=int(math.ceil(L / v * FPS)) + 1, radius_m=round(r, 2), altitude_m=round(o["alt"], 2),
+               approach_start_distance_m=round(D0, 1), approach_start_altitude_m=round(o["start_alt"], 1), speed_mps=round(v, 2),
+               direction="ccw" if sgn > 0 else "cw", turns_completed_by_whole_formation=round(min(turns, 9.0), 3),
+               min_distance_to_camera_m=round(float(np.linalg.norm(Pos - eye, axis=-1).min()), 2), circle_clear_of_trees=bool(o.get("ring_clear", True)),
+               note="drones fly in toward the still camera, then circle it; the camera does not move, so they leave and re-enter the frame")]
+    return Pos, grp, ev
+
 def orientations(Pos):
     V = np.gradient(Pos, 1 / FPS, axis=0); sp = np.linalg.norm(V[..., :2], axis=-1)
     yaw = np.degrees(np.arctan2(V[..., 1], V[..., 0])); pitch = np.clip(sp * 2.0, 0, 20)
@@ -513,14 +741,20 @@ assert not SKY_OVERRIDE or SKY_OVERRIDE in SKIES, ("SKY_OVERRIDE / WEATHER sky m
 assert not OVERLAY_OVERRIDE or OVERLAY_OVERRIDE in CAT.OVERLAY_NAMES, ("OVERLAY / WEATHER overlay must be one of", CAT.OVERLAY_NAMES)
 DISTRACTORS = os.environ.get("DISTRACTORS", "") or os.environ.get("DX_OVERRIDE", "")
 SEQ_IDS = [x for x in os.environ.get("SEQ_IDS", "").split(",") if x]      # explicit list of seq_ids (overrides SEQ_START / SEQ_END)
-_sel = [i for i, s_ in enumerate(SPECS) if s_["seq_id"] in SEQ_IDS] if SEQ_IDS else list(range(S0, min(S1, len(SPECS))))
+_sel = [i for i, s_ in enumerate(SPECS) if s_["seq_id"] in SEQ_IDS] if SEQ_IDS else list(range(S0, min(S1, N_MAIN)))
 assert not SEQ_IDS or len(_sel) == len(SEQ_IDS), ("unknown seq_id in SEQ_IDS", sorted(set(SEQ_IDS) - {s_["seq_id"] for s_ in SPECS}))
 _filt = CAT.filters_from_env()
 if CAT.has_select(_filt):
     _keep = {s_["seq_id"] for s_ in CAT.select(SPECS, pattern=_filt["pattern"] or None, cams=_filt["cams"] or None,
-                                               view=_filt["view"] or None, density=_filt["density"] or None, split=_filt["split"] or None)}
+                                               view=_filt["view"] or None, density=_filt["density"] or None, split=_filt["split"] or None,
+                                               batch=_filt["batch"] or None, cam_view=_filt["cam_view"] or None)}
     _sel = [i for i in _sel if SPECS[i]["seq_id"] in _keep]
     if not _sel: raise SystemExit("no sequences match PATTERN / CAMS / VIEW / DENSITY / SPLIT; run: ./tools/run_preset.sh list")
+_SC = [bool(SPECS[i].get("single_cam")) for i in _sel]   # single still camera sequences: exactly one camera (cam0)
+if any(_SC):
+    if not all(_SC): raise SystemExit("single still camera sequences (sc_*) and 4-camera sequences cannot share one run (NCAM is per run): render them separately")
+    if NCAM != 1: log("single still camera sequences: NCAM", NCAM, "-> 1")
+    NCAM = 1
 todo = [] if SHOWCASE else [s for s in _sel if not _done(SPECS[s]["seq_id"]) and
                             (PASS == "same" or (PASS == "rgb" and not _rgb_done(SPECS[s]["seq_id"])) or (PASS == "masks" and _rgb_done(SPECS[s]["seq_id"])))]
 if not SHOWCASE:

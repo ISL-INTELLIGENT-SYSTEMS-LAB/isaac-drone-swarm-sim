@@ -1,0 +1,20 @@
+{
+ "batch": "weather",
+ "description": "Sky and weather variants: the four skies (clear, cloudy, overcast, dusk) and every overlay (none, haze, fog, light rain, heavy rain) spread over the groups / along / out_of patterns and all six single-camera viewpoints.",
+ "note": "One still ground-level tripod camera per sequence (cam0 only; NCAM is forced to 1). Scene unchanged: dense forest opening onto an open field, dirt path, short wild meadow grass. seed = SEED (20261201) + seed_offset. Render with SEQ_IDS=<seq_id> ./tools/run_preset.sh sc (videos land in <OUT>/videos/).",
+ "defaults": {"frames": 60, "n_cameras": 1},
+ "sequences": [
+  {"seq_id": "sc_weather_00", "cam_view": "field_edge", "pattern": "groups", "sky": "clear", "overlay": "none", "density": "medium", "distractors": "few", "split": "train", "seed_offset": 50000},
+  {"seq_id": "sc_weather_01", "cam_view": "oblique", "pattern": "along", "sky": "clear", "overlay": "haze", "density": "medium", "distractors": "many", "split": "train", "seed_offset": 50001},
+  {"seq_id": "sc_weather_02", "cam_view": "path", "pattern": "out_of", "sky": "cloudy", "overlay": "none", "density": "medium", "distractors": "few", "split": "train", "seed_offset": 50002},
+  {"seq_id": "sc_weather_03", "cam_view": "edge_out", "pattern": "groups", "sky": "cloudy", "overlay": "fog", "density": "sparse", "distractors": "many", "split": "train", "seed_offset": 50003},
+  {"seq_id": "sc_weather_04", "cam_view": "field_edge", "pattern": "along", "sky": "overcast", "overlay": "rain_light", "density": "dense", "distractors": "few", "split": "train", "seed_offset": 50004},
+  {"seq_id": "sc_weather_05", "cam_view": "sky_up", "pattern": "groups", "sky": "overcast", "overlay": "rain_heavy", "density": "medium", "distractors": "many", "split": "train", "seed_offset": 50005},
+  {"seq_id": "sc_weather_06", "cam_view": "clearing", "pattern": "groups", "sky": "dusk", "overlay": "none", "density": "medium", "distractors": "few", "split": "train", "seed_offset": 50006},
+  {"seq_id": "sc_weather_07", "cam_view": "path", "pattern": "along", "sky": "dusk", "overlay": "haze", "density": "sparse", "distractors": "many", "split": "train", "seed_offset": 50007},
+  {"seq_id": "sc_weather_08", "cam_view": "oblique", "pattern": "groups", "sky": "cloudy", "overlay": "rain_light", "density": "dense", "distractors": "few", "split": "val", "seed_offset": 50008},
+  {"seq_id": "sc_weather_09", "cam_view": "clearing", "pattern": "groups", "sky": "overcast", "overlay": "fog", "density": "sparse", "distractors": "many", "split": "val", "seed_offset": 50009},
+  {"seq_id": "sc_weather_10", "cam_view": "sky_up", "pattern": "groups", "sky": "clear", "overlay": "fog", "density": "sparse", "distractors": "few", "split": "test", "seed_offset": 50010},
+  {"seq_id": "sc_weather_11", "cam_view": "field_edge", "pattern": "out_of", "sky": "dusk", "overlay": "fog", "density": "medium", "distractors": "many", "split": "test", "seed_offset": 50011}
+ ]
+}

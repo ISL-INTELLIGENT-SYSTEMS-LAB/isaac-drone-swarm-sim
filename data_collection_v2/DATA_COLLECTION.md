@@ -57,4 +57,9 @@ View families are `up`, `horizon` (level to oblique) and `canopy` (up through th
 alignment cases use the rotation-only pair cam0-cam1 (same position, exact homography) and the depth-based correspondences for the other pairs.
 Overview images made by the showcase script from a high viewpoint are previews only, not dataset cameras.
 
+Single still camera batches (`sequences/sc_*.json`, 36 sequences: sky / weather variants, drones over the tree line hidden by the crowns
+part of the time, drones approaching and circling the camera): exactly one still tripod camera per sequence, a different viewpoint
+in each (field facing the tree line, beside the dirt path, forest edge looking out, forest clearing, looking up, oblique). Render them with
+`SEQ_IDS=sc_... ` (the generator forces `NCAM=1`; on Linux `./tools/run_preset.sh sc`); list them with `python tools\fma_catalog.py list --set sc`.
+
 Note: the v3 forest-field scene has so far only been rendered as previews (`showcase/forest_v3`); run the short smoke test first.

@@ -89,3 +89,12 @@ A scripted 3-group horizon split (optional, `SPLIT_GROUPS=3` on the generator; d
 inside its polygon, lineage start frames, and reports `scripted_check`.
 
 `cam<i>/clusters.jsonl` (raw per-frame DBSCAN, not tracked) is kept unchanged for v2 compatibility.
+
+## Single still camera sequences (sequences/sc_*.json)
+
+Same files and rules with one camera: `meta.json` has `n_cameras: 1`, `single_cam: true`, `batch`, `cam_view`; only `cam0/` is written;
+`pairs.json` has an empty `pairs` list (no second camera). New scripted events in `meta.json` `events` (not split / merge, so the cluster
+check ignores them): `treeline_cross` / `treeline_emerge` (speed, clearance above the crown keep-out, direction, fraction of drone-frames
+over the canopy) and `orbit_camera` (orbit_start_frame, radius_m, altitude_m, speed_mps, direction cw / ccw, turns completed,
+min_distance_to_camera_m). Drones hidden by the crowns stay in every label file: `in_image` true, `centre_occluded` true,
+`occluded_by` 0, `occluded_by_scene` true, `bbox_tight` null when no pixel is visible.

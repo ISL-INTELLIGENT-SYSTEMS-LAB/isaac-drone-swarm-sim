@@ -123,6 +123,78 @@ checks/                            validation.json and preview images
 
 Ids are the same in every camera and frame of a sequence.
 
+## Single still camera batches (sequences/sc_*.json)
+
+36 extra sequences in three batches, each with **one still ground-level tripod camera** (1-2 m, `cam0` only): the viewpoint changes
+from sequence to sequence, never inside one. The scene is unchanged (dense forest opening onto the open field, dirt path, short wild
+meadow grass). The 72 sequences above keep their ids, seeds and 4-camera rigs. Definitions: `sequences/sc_weather.json`,
+`sequences/sc_treeline.json`, `sequences/sc_orbit.json` (seed = SEED + `seed_offset`); listing: `./tools/run_preset.sh sc_list`.
+
+- **weather** (60 frames): every sky (clear, cloudy, overcast, dusk) and overlay (none, haze, fog, rain_light, rain_heavy) spread over
+  the groups / along / out_of patterns and all six viewpoints.
+- **treeline** (150 frames): drones over the forest canopy at the tree line. `cross`: along the tree line 15-60 m behind the edge;
+  `emerge`: from 60-110 m inside the forest out over the tree line and down to 15-25 m over the field. Altitude follows the crowns
+  (tree top + 2 m + 0.5-5 m), so the crowns between the tripod and the drones hide them part of the time; hidden drones stay in the
+  ground truth (`centre_occluded`, `occluded_by: 0`, `occluded_by_scene` in `frames.jsonl`; `meta.json` `occlusion`).
+- **orbit** (240 frames): drones approach the camera from 70-120 m out, join a 16-32 m circle around the tripod at 9-20 m above the
+  ground and circle it (about one full turn, 6-16 m/s). The circle is in the open field clear of every crown; drones stay 10 m or more
+  from the lens. The camera does not move, so the drones leave and re-enter the frame.
+
+Viewpoints (`cam_view`): `field_edge` (open field 40-160 m out, facing the tree line, pitch 2-10 deg), `path` (beside the dirt path,
+looking along it toward the forest, pitch 2-10 deg), `edge_out` (4-12 m in front of the tree line, looking out over the field, pitch
+3-14 deg), `clearing` (forest clearing, looking toward the tree line / up through gaps), `sky_up` (open field, looking up 35-65 deg;
+orbit 28-45 deg), `oblique` (open field, heading 35-70 deg off the forest normal, pitch 3-14 deg).
+
+| sequence | batch | pattern | camera viewpoint (one still tripod) | sky | overlay | density (drones*) | frames | split |
+|---|---|---|---|---|---|---|---|---|
+| sc_weather_00 | weather | groups | field_edge: field, facing the tree line | clear | none | medium (45) | 60 | train |
+| sc_weather_01 | weather | along | oblique: field, oblique across field and tree line | clear | haze | medium (33) | 60 | train |
+| sc_weather_02 | weather | out_of | path: beside the dirt path, looking along it | cloudy | none | medium (44) | 60 | train |
+| sc_weather_03 | weather | groups | edge_out: forest edge, looking out over the field | cloudy | fog | sparse (8) | 60 | train |
+| sc_weather_04 | weather | along | field_edge: field, facing the tree line | overcast | rain_light | dense (84) | 60 | train |
+| sc_weather_05 | weather | groups | sky_up: field, looking up | overcast | rain_heavy | medium (15) | 60 | train |
+| sc_weather_06 | weather | groups | clearing: in the trees (clearing), looking up / out | dusk | none | medium (50) | 60 | train |
+| sc_weather_07 | weather | along | path: beside the dirt path, looking along it | dusk | haze | sparse (5) | 60 | train |
+| sc_weather_08 | weather | groups | oblique: field, oblique across field and tree line | cloudy | rain_light | dense (135) | 60 | val |
+| sc_weather_09 | weather | groups | clearing: in the trees (clearing), looking up / out | overcast | fog | sparse (3) | 60 | val |
+| sc_weather_10 | weather | groups | sky_up: field, looking up | clear | fog | sparse (9) | 60 | test |
+| sc_weather_11 | weather | out_of | field_edge: field, facing the tree line | dusk | fog | medium (24) | 60 | test |
+| sc_treeline_00 | treeline | treeline/cross | field_edge: field, facing the tree line | clear | none | medium (26) | 150 | train |
+| sc_treeline_01 | treeline | treeline/emerge | path: beside the dirt path, looking along it | cloudy | none | medium (20) | 150 | train |
+| sc_treeline_02 | treeline | treeline/cross | oblique: field, oblique across field and tree line | overcast | haze | sparse (5) | 150 | train |
+| sc_treeline_03 | treeline | treeline/cross | clearing: in the trees (clearing), looking up / out | clear | none | sparse (7) | 150 | train |
+| sc_treeline_04 | treeline | treeline/emerge | field_edge: field, facing the tree line | dusk | none | medium (29) | 150 | train |
+| sc_treeline_05 | treeline | treeline/cross | path: beside the dirt path, looking along it | overcast | rain_light | dense (88) | 150 | train |
+| sc_treeline_06 | treeline | treeline/emerge | oblique: field, oblique across field and tree line | cloudy | fog | medium (17) | 150 | train |
+| sc_treeline_07 | treeline | treeline/cross | field_edge: field, facing the tree line | overcast | rain_heavy | sparse (6) | 150 | train |
+| sc_treeline_08 | treeline | treeline/cross | clearing: in the trees (clearing), looking up / out | cloudy | haze | medium (16) | 150 | val |
+| sc_treeline_09 | treeline | treeline/emerge | field_edge: field, facing the tree line | clear | haze | dense (81) | 150 | val |
+| sc_treeline_10 | treeline | treeline/cross | oblique: field, oblique across field and tree line | dusk | fog | medium (32) | 150 | test |
+| sc_treeline_11 | treeline | treeline/emerge | path: beside the dirt path, looking along it | overcast | rain_light | sparse (5) | 150 | test |
+| sc_orbit_00 | orbit | orbit | field_edge: field, facing the tree line | clear | none | medium (12) | 240 | train |
+| sc_orbit_01 | orbit | orbit | path: beside the dirt path, looking along it | cloudy | none | sparse (10) | 240 | train |
+| sc_orbit_02 | orbit | orbit | oblique: field, oblique across field and tree line | overcast | haze | medium (28) | 240 | train |
+| sc_orbit_03 | orbit | orbit | sky_up: field, looking up | clear | none | medium (29) | 240 | train |
+| sc_orbit_04 | orbit | orbit | field_edge: field, facing the tree line | dusk | none | sparse (10) | 240 | train |
+| sc_orbit_05 | orbit | orbit | path: beside the dirt path, looking along it | overcast | rain_light | medium (15) | 240 | train |
+| sc_orbit_06 | orbit | orbit | oblique: field, oblique across field and tree line | cloudy | fog | dense (63) | 240 | train |
+| sc_orbit_07 | orbit | orbit | sky_up: field, looking up | overcast | rain_heavy | sparse (2) | 240 | train |
+| sc_orbit_08 | orbit | orbit | field_edge: field, facing the tree line | cloudy | haze | medium (44) | 240 | val |
+| sc_orbit_09 | orbit | orbit | path: beside the dirt path, looking along it | dusk | haze | dense (100) | 240 | val |
+| sc_orbit_10 | orbit | orbit | oblique: field, oblique across field and tree line | clear | fog | medium (12) | 240 | test |
+| sc_orbit_11 | orbit | orbit | sky_up: field, looking up | dusk | none | medium (34) | 240 | test |
+
+\* drone count drawn from the density range at the default `SEED` (20261201); `N_DRONES=` overrides it.
+
+Run (from `data_collection_v2/`, see VECTOR.md): `SEQ_IDS=sc_orbit_00 ./tools/run_preset.sh sc` (one sequence),
+`./tools/run_preset.sh sc_test` (sc_weather_00, sc_treeline_00, sc_orbit_00 at 100 frames), `BATCH=treeline ./tools/run_preset.sh sc`
+(a whole batch), `./tools/run_preset.sh sc` (all 36). The generator forces `NCAM=1` for these and refuses to mix them with the
+4-camera sequences in one run. Output per sequence: `cam0/` only (same files and GT as any camera: rgb, rgb_clean, depth, masks,
+masks_all, frames.jsonl, gt/gt.txt, gt/gt_distractors.txt, clusters_gt.jsonl, cluster_lineage.json, gt/gt_clusters.txt), `poses.jsonl`,
+`meta.json` (`n_cameras: 1`, `cam_view`, `batch`, `single_cam: true`), `pairs.json` with no pairs. Videos: `<OUT>/videos/<seq>_cam0.mp4`
+and `<seq>_cam0_gt.mp4`. Offline design check (no Isaac Sim): `python tools/check_sc.py` (camera placement, crown clearance, spacing,
+time in view, orbit distance to the lens, treeline line-of-sight estimate).
+
 ## Interim cluster ID rule (split)
 
 On a split (one parent cluster becoming *k* child pieces), the larger child by drone / member count inherits the parent's `cluster_id`. The other piece or pieces get new ids from the camera's monotonic counter (ids are never reused). If two or more children are tied for the largest count, the parent id goes to the tied piece whose centroid is closest to the parent's centroid in the previous frame; if still tied, the lowest child index in that frame is used. The parent's life record continues (no `end_frame` at the split); the split event records `kept_id`. A merge or regroup still ends the parent ids and issues a new id for each child.

@@ -32,6 +32,15 @@ WEATHER=clear,fog PATTERN=through_trees CAMS=trees ./tools/run_preset.sh run
 PATTERN=groups CAMS=mixed ALL=1 DENSITY=medium ./tools/run_preset.sh run
 WEATHER=overcast,rain_heavy SEQ_IDS=horizon_medium_00 ./tools/run_preset.sh run
 
+# 4. single still camera batches: ONE ground-level camera per sequence, a different viewpoint in each (README table)
+#    weather (12), treeline (12: over the canopy, hidden by the crowns part of the time), orbit (12: approach and circle the camera)
+#    -> out/sc/<seq>/cam0/...  and  out/sc/videos/<seq>_cam0.mp4 (plus _gt.mp4)
+./tools/run_preset.sh sc_list
+SEQ_IDS=sc_orbit_00 ./tools/run_preset.sh sc                       # one sequence
+nohup ./tools/run_preset.sh sc_test > logs/sc_test.out 2>&1 &       # sc_weather_00, sc_treeline_00, sc_orbit_00 at 100 frames
+BATCH=treeline nohup ./tools/run_preset.sh sc > logs/sc_treeline.out 2>&1 &   # a whole batch (BATCH=weather|treeline|orbit)
+nohup ./tools/run_preset.sh sc > logs/sc.out 2>&1 &                 # all 36
+
 # fast check of the install (preview renderer, same test)
 QUALITY=preview OUT=out/check ./tools/run_preset.sh test_video
 ```
@@ -39,7 +48,7 @@ QUALITY=preview OUT=out/check ./tools/run_preset.sh test_video
 The same through the Isaac Sim container (section 4): `./tools/run_docker.sh test_video`, `./tools/run_docker.sh small`,
 `./tools/run_docker.sh run`, `./tools/run_docker.sh list`.
 
-**Videos.** Every preset (`test_video`, `small`, `run`, `full`) ends by writing the videos of every finished sequence into a `videos/` folder
+**Videos.** Every preset (`test_video`, `small`, `run`, `full`, `sc`, `sc_test`) ends by writing the videos of every finished sequence into a `videos/` folder
 inside its output folder: `<OUT>/videos/<seq>_cam<k>.mp4` (rendered frames) and `<OUT>/videos/<seq>_cam<k>_gt.mp4` (the same frames with the
 ground truth drawn: per-drone boxes, cluster polygons and ids, lineage events), one pair per camera. Set `VIDEOS=0` to skip this step.
 To write them afterwards: `$PY tools/make_videos.py <OUT>`. It needs ffmpeg (installed with `imageio-ffmpeg`, section 1).
@@ -98,6 +107,16 @@ What the options mean (also printed by `./tools/run_preset.sh list`):
   `trees`: in forest clearings, at least 2.5 m from leaves and trunks (canopy views; looking 5-30 deg up toward the tree line / out through gaps, or out toward the field at -5 to +20 deg).
   Each sequence has four cameras: cam0 reference, cam1 the same tripod rotated (different heading and pitch),
   cam2 a short baseline, cam3 a wide baseline (in canopy: another spot in the same or a neighbouring clearing).
+
+### Single still camera batches (`sc`, `sc_test`) — one camera per sequence, 60 / 150 / 240 frames
+
+36 sequences defined in `sequences/sc_weather.json`, `sc_treeline.json` and `sc_orbit.json` (full table with every sky, overlay,
+viewpoint and drone count: README, "Single still camera batches"). Each has exactly one still tripod camera (`cam0`); the
+viewpoint differs across sequences (field facing the tree line, beside the dirt path, forest edge looking out, forest clearing,
+looking up, oblique). `NCAM` is forced to 1 for them; they cannot share a run with the 4-camera presets. Pick with `SEQ_IDS=`
+(comma list) or `BATCH=` / `CAM_VIEW=` / `PATTERN=` / `DENSITY=`; `FRAMES_SC=` shortens every clip (sc_test uses 100);
+`WEATHER=`, `DISTRACTORS=` and `N_DRONES=` work as for the other presets. Through the container: `SEQ_IDS=sc_orbit_00 ./tools/run_docker.sh sc`.
+Check the designs without Isaac Sim: `$PY tools/check_sc.py` (prints every sequence's drone count, tripod height, time in view).
 
 ## 1. One-time setup (copy-paste)
 
