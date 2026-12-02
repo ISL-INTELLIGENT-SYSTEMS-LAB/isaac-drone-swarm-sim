@@ -14,4 +14,4 @@ docker run --rm --gpus all --network host -e ACCEPT_EULA=Y -e PRIVACY_CONSENT=Y 
   -v "$CACHE/kit":/isaac-sim/kit/cache -v "$CACHE/ov":/tmp/.cache/ov -v "$CACHE/pip":/tmp/.cache/pip \
   -v "$CACHE/glcache":/tmp/.cache/nvidia/GLCache -v "$CACHE/computecache":/tmp/.nv/ComputeCache -v "$CACHE/logs":/tmp/.nvidia-omniverse/logs \
   -v "$WT":/work -w /work/data_collection_v2 -u "$(id -u):$(id -g)" -e HOME=/tmp \
-  -e PRESET="$PRESET" --entrypoint bash "$IMAGE" -c '/isaac-sim/python.sh -m pip install --user -q opencv-python-headless imageio-ffmpeg >/dev/null 2>&1 || true; if [ -n "$PRESET" ]; then ./tools/run_preset.sh "$PRESET"; else ./tools/run_all.sh; fi'
+  -e VIDEOS -e N_DRONES -e SPLIT_GROUPS -e SPLIT_GROUPS_SEQ -e MOTION_EVENT -e MOTION_EVENT_SEQ -e PRESET="$PRESET" --entrypoint bash "$IMAGE" -c '/isaac-sim/python.sh -m pip install --user -q opencv-python-headless imageio-ffmpeg >/dev/null 2>&1 || true; if [ -n "$PRESET" ]; then ./tools/run_preset.sh "$PRESET"; else ./tools/run_all.sh; fi'

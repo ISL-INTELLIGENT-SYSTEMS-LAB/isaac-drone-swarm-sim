@@ -18,4 +18,8 @@ for ((s=START; s<END; s+=CHUNK)); do
   fi
 done
 "$PY" "$HERE/make_index.py" "$OUT"
+# videos: <OUT>/videos/<seq>_cam<k>.mp4 and <seq>_cam<k>_gt.mp4 (VIDEOS=0 skips)
+if [ "${VIDEOS:-1}" != 0 ]; then
+  "$PY" "$HERE/make_videos.py" "$OUT" || echo "videos: some failed or no ffmpeg (pip install --user imageio-ffmpeg); the rendered data is fine"
+fi
 echo finished

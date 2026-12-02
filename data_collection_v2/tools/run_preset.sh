@@ -46,15 +46,9 @@ LOG="$ROOT/logs/preset_${PRESET}.log"; echo "rendering $PRESET (QUALITY=$QUALITY
 echo "SEQ_IDS=$SEQ_IDS NCAM=${NCAM:-} FRAMES=${FRAMES:-} FRAMES_SPLIT=${FRAMES_SPLIT:-} WEATHER=${WEATHER:-} DISTRACTORS=${DISTRACTORS:-}"
 "$PY" "$HERE/gen_fma_v2.py" > "$LOG" 2>&1 || { echo "render failed, see $LOG"; exit 1; }
 "$PY" "$HERE/make_index.py" "$OUT"
-IFS=, read -ra SEQS <<< "$SEQ_IDS"
 "$PY" "$HERE/validate.py" "$OUT" "$OUT/checks" --frames 0,-1 || echo "validate reported problems: see $OUT/checks"
-if [ "$PRESET" = test_video ] || [ "$PRESET" = run ]; then
-  for seq in "${SEQS[@]}"; do
-    [ -d "$OUT/$seq" ] || continue
-    n=${NCAM:-1}; i=0; while [ $i -lt $n ]; do
-      [ -d "$OUT/$seq/cam$i" ] && "$PY" "$HERE/make_video.py" "$OUT/$seq" --cam $i --out "$OUT" || true
-      i=$((i+1))
-    done
-  done
+# videos: every preset writes <OUT>/videos/<seq>_cam<k>.mp4 and <seq>_cam<k>_gt.mp4 (VIDEOS=0 skips)
+if [ "${VIDEOS:-1}" != 0 ]; then
+  "$PY" "$HERE/make_videos.py" "$OUT" || echo "videos: some failed or no ffmpeg (pip install --user imageio-ffmpeg); the rendered data is fine"
 fi
 echo "done: $OUT"

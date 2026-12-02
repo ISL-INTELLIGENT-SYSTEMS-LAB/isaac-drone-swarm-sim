@@ -15,17 +15,18 @@ From `data_collection_v2/`. `PY` is Isaac Sim's `python.sh` (section 1). Outputs
 # 1. varied test (field + in-trees cameras, several weathers and swarm patterns, distractors on)
 #    4 sequences, 2 cameras, 40 frames (80 for horizon_split), QUALITY=max
 #    -> out/test_video/<seq>/...                  full GT (masks, masks_all, gt.txt, gt_distractors.txt, clusters, lineage)
-#       out/test_video/<seq>_cam0.mp4             rendered video
-#       out/test_video/<seq>_cam0_gt.mp4          same frames with the GT drawn
+#       out/test_video/videos/<seq>_cam0.mp4    rendered video (videos/ folder)
+#       out/test_video/videos/<seq>_cam0_gt.mp4 same frames with the GT drawn
 #       out/test_video/checks/validation.json
 ./tools/run_preset.sh test_video
 
 # 2. small dataset (11 sequences, 4 cameras, full length, train 7 / val 2 / test 2, distractors on)
 #    -> out/small/<seq>/..., out/small/splits.json, out/small/summary.json, out/small/checks/validation.json
+#       out/small/videos/<seq>_cam<k>.mp4 and <seq>_cam<k>_gt.mp4
 nohup ./tools/run_preset.sh small > logs/small.out 2>&1 &
 
 # 3. pick weather, pattern and camera rig yourself (first matching sequence, or ALL=1 for every match)
-#    -> out/run/<seq>/...  and  out/run/<seq>_cam0.mp4  (plus _gt.mp4)
+#    -> out/run/<seq>/...  and  out/run/videos/<seq>_cam0.mp4  (plus _gt.mp4)
 WEATHER=fog PATTERN=horizon_split CAMS=field ./tools/run_preset.sh run
 WEATHER=clear,fog PATTERN=through_trees CAMS=trees ./tools/run_preset.sh run
 PATTERN=groups CAMS=mixed ALL=1 DENSITY=medium ./tools/run_preset.sh run
@@ -37,6 +38,11 @@ QUALITY=preview OUT=out/check ./tools/run_preset.sh test_video
 
 The same through the Isaac Sim container (section 4): `./tools/run_docker.sh test_video`, `./tools/run_docker.sh small`,
 `./tools/run_docker.sh run`, `./tools/run_docker.sh list`.
+
+**Videos.** Every preset (`test_video`, `small`, `run`, `full`) ends by writing the videos of every finished sequence into a `videos/` folder
+inside its output folder: `<OUT>/videos/<seq>_cam<k>.mp4` (rendered frames) and `<OUT>/videos/<seq>_cam<k>_gt.mp4` (the same frames with the
+ground truth drawn: per-drone boxes, cluster polygons and ids, lineage events), one pair per camera. Set `VIDEOS=0` to skip this step.
+To write them afterwards: `$PY tools/make_videos.py <OUT>`. It needs ffmpeg (installed with `imageio-ffmpeg`, section 1).
 
 Distractors (birds: small flocks and tree-line birds 5-50 m above the ground, an occasional soaring hawk up to 150 m,
 always 15 m or more from every drone; helicopters 150-300 m, small planes 300-1,500 m) are on in `test_video`, `small`
@@ -126,10 +132,10 @@ What to look at:
    `grass clumps`, `trees rendered 5224 of 5224`, `tree prototypes 52 species 13 leaf tints 4`, and `DONE ... sec ... vram peak <MB>` (seconds and GPU memory for the sequence).
 2. `out/check/checks/validation.json`: `cluster_gt.problems` all 0; `distractor_separation` all 0 (distractors never in drone labels);
    `ids` / `projection` as in earlier runs. For the horizon_split clip, `cluster_gt.scripted_check` status `ok`.
-3. Open `out/check/horizon_split_medium_05_cam0_gt.mp4`: one cluster polygon comes in over the far tree line, then splits into two
+3. Open `out/check/videos/horizon_split_medium_05_cam0_gt.mp4`: one cluster polygon comes in over the far tree line, then splits into two
    (new ids, `split C1 -> C2,C3` shown on the split frame), drone boxes in white. The other three clips show a field camera in fog,
    an in-trees camera looking out at dusk, and a field camera looking up under overcast + fog.
-4. `out/check_max/...cam0.mp4`: path-traced frames are noise-free (denoiser on) and the shadows are soft. **(check)**: the path-tracing
+4. `out/check_max/videos/...cam0.mp4`: path-traced frames are noise-free (denoiser on) and the shadows are soft. **(check)**: the path-tracing
    settings (`/rtx/rendermode` PathTracing, `/rtx/pathtracing/spp`, `totalSpp`, `maxBounces`, `optixDenoiser`) are the documented Kit RTX
    settings but have not been rendered on this scene yet; if frames look noisy raise `PT_SPP` (e.g. 32) or `RT`, if a frame takes too long
    lower them. Time per frame and memory at max quality are unknown until this run.
