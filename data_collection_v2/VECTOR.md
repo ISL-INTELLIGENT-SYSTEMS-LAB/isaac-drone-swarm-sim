@@ -89,9 +89,9 @@ What the options mean (also printed by `./tools/run_preset.sh list`):
   `groups`: a volume in front of the cameras; groups may split, merge, or stay.
 - **Cameras.** Every camera is a static 1-2 m tripod. `field`: in the open field (up, horizon, and horizon_split views;
   headings and pitches vary — up looks 15-60 deg up, horizon 1-25 deg, horizon_split 1-12 deg across the field).
-  `trees`: inside the forest, clear of trunks (canopy views; looking up 40-85 deg, or out toward the field at -5 to +20 deg).
+  `trees`: in forest clearings, at least 2.5 m from leaves and trunks (canopy views; looking up 25-80 deg through the gap, or out toward the field at -5 to +20 deg).
   Each sequence has four cameras: cam0 reference, cam1 the same tripod rotated (different heading and pitch),
-  cam2 a short baseline, cam3 a wide baseline (in canopy: another spot still in the trees).
+  cam2 a short baseline, cam3 a wide baseline (in canopy: another spot in the same or a neighbouring clearing).
 
 ## 1. One-time setup (copy-paste)
 
@@ -107,6 +107,9 @@ mkdir -p logs out
 - Sky HDRIs and the drone models are streamed from NVIDIA's public content server at render time, so the machine needs outbound HTTPS **(check)**.
 - Isaac Sim python: the standalone install runs scripts with `./python.sh path/to/script.py` from its root folder (Isaac Sim 6.2
   docs, "Python Environment Installation"). A pip install of `isaacsim` works too: then `PY=python` inside that environment **(check)**.
+- Already set up before the tree update? Pull, then run `./tools/fetch_assets.sh` again: it keeps the files you have and downloads the
+  new tree species (Yellow_Pine, Red_Cedar, Shumard / Scarlet oak, Sycamore, ashes). `make_park.py` rebuilds the same layout as the
+  committed `assets/park/park_layout.json` and the same ground masks.
 - `fetch_assets.sh` downloads the 4k ground scans by default (used by `QUALITY=max`); `GROUND_RES=2k ./tools/fetch_assets.sh` gets the 2k
   set used by the previews. The generator falls back to whichever set exists.
 
@@ -120,7 +123,7 @@ QUALITY=max FRAMES=8 FRAMES_SPLIT=8 OUT=out/check_max ./tools/run_preset.sh test
 
 What to look at:
 1. `logs/preset_test_video.log`: `render {...}` line shows the profile (`PathTracing` with 128 spp for max), `ground: PBR material ... 4k`,
-   `grass clumps`, `trees rendered 5240 of 5240`, and `DONE ... sec ... vram peak <MB>` (seconds and GPU memory for the sequence).
+   `grass clumps`, `trees rendered 5224 of 5224`, `tree prototypes 52 species 13 leaf tints 4`, and `DONE ... sec ... vram peak <MB>` (seconds and GPU memory for the sequence).
 2. `out/check/checks/validation.json`: `cluster_gt.problems` all 0; `distractor_separation` all 0 (distractors never in drone labels);
    `ids` / `projection` as in earlier runs. For the horizon_split clip, `cluster_gt.scripted_check` status `ok`.
 3. Open `out/check/horizon_split_medium_05_cam0_gt.mp4`: one cluster polygon comes in over the far tree line, then splits into two
@@ -180,6 +183,8 @@ Copy `data/` (or `out/small/` or `out/test_video/`) with `rsync -a --partial` or
 | `GRASS` | `1` | 3D grass and undergrowth (`0`: ground material only) |
 | `MASK_PASS` | `same` | `same` / `rgb` / `masks` (gen_fma_v2.py header); `run_all.sh` sets it from `PASSES` |
 | `TREE_CULL` | `none` (`frustum` in the masks pass) | render only the trees that can appear in a camera |
+| `TREE_TINTS` | `4` | leaf tint variants per species (1 = one prototype per species, less GPU memory) |
+| `FOLIAGE_CLEAR_M` | `2.5` | in-trees tripods: minimum distance from the lens to any leaves / trunk |
 | `GROUND_MAT` | `pbr` | `pbr`: six scanned PBR layers; `preview`: the old single colour texture |
 | `SEQ_IDS`, `SEQ_START`, `SEQ_END` | all 72 | which sequences |
 | `PATTERN`, `CAMS`, `VIEW`, `DENSITY` | (unset) | select sequences (`./tools/run_preset.sh list`) |

@@ -1,4 +1,7 @@
 """Builds the forest-field scene: tree layout (assets/park/park_layout.json) and the park ground texture (assets/park/park_ground.jpg).
+The rendered trees come from tools/trees_nc.py (NC Piedmont-style species mix, clearings, field trees; TREES.md). The
+older fixed tree scatter below is kept only because the ground texture / masks (leaf litter under crowns) and the edge
+undergrowth were built from it: keeping it keeps the ground, grass and path exactly as they were.
 Ground texture = Poly Haven CC0 photo textures (aerial_grass_rock, grass_ground, leafy_grass, park_dirt), tiled at their real size,
 blended with large-scale noise masks, colour-graded as an unmown meadow (green / yellow / dry regions, bare dirt patches from the meadow density map, no mowing stripes), a dirt path, and leaf litter and moss on the forest floor.
 python make_park.py <polyhaven_dir_with_*_2k.jpg> <out_dir> [size_px=8192]"""
@@ -81,12 +84,16 @@ for kind, (d0, d1), dmin, (h0, h1), n in (("Privet", (0, 8), 4.5, (0.9, 2.0), 90
         undergrowth.append(dict(kind=kind, x=round(x, 2), y=round(float(y), 2), yaw_deg=round(float(rng.uniform(0, 360)), 1), height_m=round(float(rng.uniform(h0, h1)), 2)))
         ugrid.setdefault((int(x // 2), int(y // 2)), []).append((x, y))
 paths = [dict(width_m=PATH_W, kind="dirt", points=np.round(PATH_PTS, 2).tolist())]
-layout = dict(scene="forest_field", units="metres, z up, scene centre at origin; ground plane z=0 spans +-450 m", trees=trees, paths=paths, undergrowth=undergrowth,
+# rendered trees (tools/trees_nc.py) from the same edge / path / undergrowth the layout stores (so `python trees_nc.py layout.json` gives the same trees)
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__))); import trees_nc
+_pp = np.round(PATH_PTS, 2); _ey, _ex = EDGE_Y[::2].round(1), EDGE_X[::2].round(2)
+render_trees, clearings = trees_nc.build(lambda y: np.interp(y, _ey, _ex), FIELD_END, lambda x, y: float(np.min(np.hypot(_pp[:, 0] - x, _pp[:, 1] - y))), PATH_W, HALF, undergrowth)
+layout = dict(scene="forest_field", units="metres, z up, scene centre at origin; ground plane z=0 spans +-450 m", trees=render_trees, clearings=clearings, paths=paths, undergrowth=undergrowth,
               forest_edge=dict(note="forest for x > edge(y); open field for FIELD_END < x < edge(y)", y=EDGE_Y[::2].round(1).tolist(), x=EDGE_X[::2].round(2).tolist()),
               field=dict(x_min=FIELD_END, note="open grass field, no trees except a few edge outliers within 30 m of the edge"),
-              zones_note="edge_canopy 0-22 m into the forest (5 m spacing) + edge_understory -3..12 m (small trees, 3.2 m) -> layered edge; forest_inner 22-90 m (5.5 m); forest_deep 90 m+ (10 m); field_far_line: far end and sides of the field")
+              trees_note="tools/trees_nc.py (NC Piedmont-style mix; TREES.md). Ground masks / leaf litter use the earlier fixed scatter in make_park.py and are unchanged.")
 json.dump(layout, open(os.path.join(OUT, "park_layout.json"), "w"), indent=1)
-print("trees", len(trees), {z: sum(t["zone"] == z for t in trees) for z in ZONES}, "species", {k: sum(t["species"] == k for t in trees) for k in SPECIES},
+print("trees", trees_nc.summary(render_trees), "clearings", len(clearings), "(ground litter from", len(trees), "fixed-scatter trees)",
       "undergrowth", {k: sum(u["kind"] == k for u in undergrowth) for k in ("Privet", "Switchgrass")})
 
 # ---------------- texture ----------------

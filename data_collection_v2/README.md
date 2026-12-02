@@ -27,9 +27,11 @@ across it (away from the forest). Always with distractors (few or many). `meta.j
 group a / b ids, speeds); cluster ground truth with lineage is in `cam*/clusters_gt.jsonl` and `cam*/cluster_lineage.json` (GT_FORMAT.md).
 
 Three view families:
-- Scene (`forest_field_v4`): dense forest on the +x side (5,240 real NVIDIA tree models of 7 species: Black_Oak, Red_Oak, Sugar_Maple,
-  American_Beech, Eastern_Hemlock, Douglas_Fir, a few Red_Maple; summer foliage; layered edge with small trees in front, wavy edge line at
-  x = 20-70 m) and a short wild meadow on the -x side (about 430 m deep, dense tree lines at its far end and sides). The meadow is dense,
+- Scene (`forest_field_v4`): mixed forest on the +x side modelled on North Carolina Piedmont forest edges (TREES.md, `tools/trees_nc.py`):
+  5,224 real NVIDIA tree models of 13 species (Yellow_Pine for the southern pines, Red_Cedar, Black / Red / Shumard / Scarlet oak, Red and Sugar
+  maple, American beech, Sycamore, White / Red ash, Fraxinus), pine-dominated and hardwood stands, irregular spacing with clumps, sparse
+  patches and canopy gaps, per-tree height / crown width / lean and 4 leaf tints, summer foliage, a layered edge (cedars, young pines, small
+  hardwoods in front of the canopy), 9 open-grown trees along the sides of the field; wavy edge line at x = 20-70 m) and a short wild meadow on the -x side (about 430 m deep, dense tree lines at its far end and sides). The meadow is dense,
   continuous 3D grass right up to the tree line: ankle to shin height (about 0.1-0.45 m, uneven tops), NVIDIA short-grass patches and
   Poly Haven grass clumps, green and dry blades following a dryness map, wind sway every frame. No
   shrubs or tall grass in the open field: only a thin undergrowth band at the tree line (privet just inside it, a few switchgrass clumps).
@@ -48,8 +50,9 @@ Three view families:
   towards the field (level to 20 deg up); undergrowth keeps a clear cone between every camera and the drone volume.
 - `up`: tripod cameras in the field looking up 15-60 deg at drones against the sky, often with the forest canopy at the bottom of the frame.
 - `horizon`: tripod cameras in the field, 45-220 m from the forest edge, looking level to oblique (1-25 deg); forest edge and field in the frame.
-- `canopy`: tripod cameras inside the forest (6-40 m behind the edge) looking up 40-85 deg through the canopy (drones above the trees,
-  seen through gaps and leaves), or (`through_trees`) looking out towards the field at drones flying between the trunks.
+- `canopy`: tripod cameras in forest clearings 10-36 m behind the edge (at least 2.5 m from any leaves or trunk), looking up 25-80 deg
+  through the canopy gap (drones above the trees, seen through gaps and leaves; the view must be at least 35 % open), or (`through_trees`)
+  looking out towards the field at drones flying between the trunks. cam2 / cam3 stand elsewhere in the same or a neighbouring clearing.
 - Occlusion: per drone and frame `centre_occluded`, `occluded_by` (drone id, distractor id or 0 = scene), `occluded_by_scene`,
   `under_canopy` (below the crown top of a tree it is under); per frame `n_in_image`, `n_occluded_by_scene`; summary in meta.json `occlusion`.
 - Alignment / homography cases (no down views any more): pair cam0-cam1 shares one position, so `H_infinity` is exact for every pixel;
@@ -57,8 +60,8 @@ Three view families:
   ground-level viewpoints it only covers the few grazing ground pixels (use the plane mask).
 
 Drone counts: `sparse` 1-10 (one crossing pair), `medium` 11-50 and `dense` 51-150 (groups, often a scripted split or merge).
-Field cameras are placed so that no tree blocks the line of sight from a camera to the drone volume; forest cameras only keep clear of trunks
-(and of the lower crowns of conifers).
+Field cameras are placed so that no tree blocks the line of sight from a camera to the drone volume; forest cameras keep clear of trunks
+and foliage (`FOLIAGE_CLEAR_M`, 2.5 m) and record `foliage_clear_m` per camera and `camera_placement` in meta.json.
 
 ### Distractors
 
@@ -138,7 +141,8 @@ Same as v1:
 | `tools/distractors.py` | builds the bird / plane / helicopter models and plans their motion |
 | `tools/bake_birds.py` | downloads the bird models and bakes their wing-beat poses into birds/*.npz (already in git; only to re-bake) |
 | `tools/weather.py` | fog / haze / rain overlays |
-| `tools/make_park.py` | makes the forest-field layout (tree positions, forest edge, dirt path, edge shrubs), the ground masks, the fallback ground texture and the meadow maps |
+| `tools/make_park.py` | makes the forest-field layout (forest edge, dirt path, edge shrubs; trees from `trees_nc.py`), the ground masks, the fallback ground texture and the meadow maps |
+| `tools/trees_nc.py` | tree layout (NC Piedmont-style species mix, stands, clearings, field trees, per-tree variation); `python tools/trees_nc.py assets/park/park_layout.json` rewrites only the trees (TREES.md) |
 | `tools/ground_mdl.py` | the PBR ground material (MDL): six scanned layers, anti-repetition, height blending |
 | `tools/fetch_ground_textures.py` | downloads the CC0 ground scans (2k default, 4k option) |
 | `tools/grass.py` | meadow grass and wildflowers (wind sway), forest-floor undergrowth, edge shrubs, clearance cone |
@@ -161,7 +165,7 @@ Same as v1:
 
 `QUALITY=max` is the default and is meant for the Vector machines (Linux, large GPUs): RTX path tracing (sun + sky light with multi-bounce
 GI and soft shadows; 16 samples per subframe x 8 subframes = 128 spp per frame, 6 bounces, denoiser), 4k PBR ground scans, meadow grass in
-denser bands out to 450 m (up to 1.5 M clumps), every tree (5,240, 7 species, real NVIDIA models, no stand-ins), no culling.
+denser bands out to 450 m (up to 1.5 M clumps), every tree (5,224, 13 species x 4 leaf tints, real NVIDIA models, no stand-ins), no culling.
 `QUALITY=preview` lowers settings only so a 12 GB GPU can render check images: RTX real-time renderer (RayTracedLighting), 4 subframes
 (16 for stills), 2k ground scans, lighter grass bands to 260 m (up to 450 k clumps). Every setting can be overridden on its own
 (`RENDERER`, `RT`, `PT_SPP`, `PT_BOUNCES`, `PT_DENOISE`, `GROUND_RES`, `GRASS_PROFILE`, `GRASS_MAX`). meta.json `render` records what was used.
@@ -185,7 +189,7 @@ See `assets/ASSETS.md` for the full list with links.
 | asset | source | licence |
 |---|---|---|
 | Drone models (cf2x, Isaac Quadcopter, ARL-Robot-1) | NVIDIA Isaac Sim 6.2 content server | NVIDIA Isaac Sim asset terms |
-| Trees: Black_Oak, Red_Oak, Red_Maple, Douglas_Fir, American_Beech, Sugar_Maple, Eastern_Hemlock (assets/trees) | NVIDIA Omniverse content server, Assets/Vegetation/Trees | NVIDIA Omniverse / Isaac Sim asset terms; check them before redistributing the files |
+| Trees: Yellow_Pine, Red_Cedar, Black_Oak, Red_Oak, Shumard_Oak, Scarlet_Oak, Red_Maple, Sugar_Maple, American_Beech, Sycamore, White_Ash, Red_Ash, Fraxinus (+ Douglas_Fir, Eastern_Hemlock for older layouts) (assets/trees) | NVIDIA Omniverse content server, Assets/Vegetation/Trees | NVIDIA Omniverse / Isaac Sim asset terms; check them before redistributing the files |
 | Grass, shrubs, fern, leaf litter, rocks: Grass_Short_A/B/C, Fountain_Grass_Short, Prairie_Dropseed, Switchgrass, Lupin, Privet, Rhododendron, Japanese_Painted_Fern, fallcluster1, oakfall1, maplefall1, rock_small_01/04/07 (assets/grass) | NVIDIA Omniverse content server, Assets/Vegetation/{Shrub,Plant_Tropical,Debris,Rocks} | NVIDIA Omniverse / Isaac Sim asset terms |
 | Meadow and forest-floor models: grass_medium_01/02, dandelion_01, shrub_sorrel_01, weed_plant_02, nettle_plant, fern_02, moss_01, dead_tree_trunk, tree_stump_01, dry_branches_medium_01, shrub_02, shrub_03, fir_sapling, pine_sapling_small (assets/ph_models; dandelion_01, shrub_sorrel_01 and weed_plant_02 are downloaded but not placed: their leaves render black) | Poly Haven (polyhaven.com/models) | CC0 |
 | PBR ground scans: sparse_grass, withered_grass, brown_mud_leaves_01, forest_ground_04, forest_leaves_02, forest_leaves_04 (assets/ground) | Poly Haven (polyhaven.com/textures) | CC0 |
@@ -217,7 +221,8 @@ If you publish the dataset or the repository, keep birds/NOTICE.md with it (CC B
 - The full scene with instance segmentation needs more than 12 GB of GPU memory: on smaller GPUs use the split passes (`MASK_PASS`, see
   DATA_COLLECTION.md); masks are identical, the masks pass only drops trees outside every camera frustum.
 - Forest lighting: the ambient fill is not shadowed, so shade under the canopy is flatter than in a real forest.
-- Red_Oak ships autumn (red) foliage; the green-leaf swap (`SUMMER_LEAVES`) does not change it in the render, so Red_Oak is kept rare (1.5 %
-  of the trees, none on the forest edge) and a few red crowns remain in the forest.
+- Red_Oak ships autumn (red) foliage: `SUMMER_LEAVES=1` rebinds it to green oak leaf materials and textures. The NVIDIA library has no
+  sweetgum, tulip poplar or true loblolly / longleaf pine; Yellow_Pine and the oaks / maples stand in (TREES.md). Sycamore (browner leaves)
+  grows only inside the forest and White_Ash (yellow-turning leaves) is rare (about 1-2 % of the trees).
 - through_trees drones keep clear of trunks except a few frames in the densest rigs (meta `events`: `drone_frames_touching_a_tree`).
 - Drone and distractor motion is scripted, not flight physics. Clusters are per frame and not linked over time.

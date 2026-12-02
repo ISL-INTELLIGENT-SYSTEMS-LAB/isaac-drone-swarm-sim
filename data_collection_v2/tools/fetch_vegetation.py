@@ -1,5 +1,5 @@
 """Downloads the NVIDIA Omniverse vegetation assets used by the forest-field scene, following every USD / MDL dependency.
-  Trees/<species>.usd + materials  -> assets/trees/   (Black_Oak, Red_Oak, Red_Maple, Douglas_Fir, American_Beech, Sugar_Maple, Eastern_Hemlock)
+  Trees/<species>.usd + materials  -> assets/trees/   (13 species used by tools/trees_nc.py, plus Douglas_Fir / Eastern_Hemlock for older layouts)
   Shrub/, Plant_Tropical/, Debris/, Rocks/ (+ materials) -> assets/grass/   (meadow grasses, Lupin, shrubs, fern, leaf litter, rocks)
 Run with the Isaac Sim Python (needs pxr). Files that already exist are kept. Licence: NVIDIA Omniverse / Isaac Sim asset terms.
 Privet.usd refers to ../Trees/materials/bark3.mdl: on Linux (case-sensitive) a link assets/Trees -> trees is created."""
@@ -8,7 +8,8 @@ from pxr import UsdUtils
 B = "https://omniverse-content-production.s3-us-west-2.amazonaws.com/Assets/Vegetation/"
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__))); A = os.path.join(ROOT, "assets")
 MAP = {"Trees": "trees"}          # everything else (Shrub, Plant_Tropical, Debris, Rocks) -> assets/grass
-TREES = ["Black_Oak", "Red_Oak", "Red_Maple", "Douglas_Fir", "American_Beech", "Sugar_Maple", "Eastern_Hemlock"]
+TREES = ["Yellow_Pine", "Red_Cedar", "Black_Oak", "Red_Oak", "Shumard_Oak", "Scarlet_Oak", "Red_Maple", "Sugar_Maple", "American_Beech",
+         "Sycamore", "White_Ash", "Red_Ash", "Fraxinus", "Douglas_Fir", "Eastern_Hemlock"]
 SHRUBS = ["Shrub/" + n for n in ("Grass_Short_A", "Grass_Short_B", "Grass_Short_C", "Privet", "Switchgrass", "Fountain_Grass_Short", "Prairie_Dropseed", "Lupin", "Rhododendron")] + \
          ["Plant_Tropical/Japanese_Painted_Fern", "Debris/fallcluster1", "Debris/oakfall1", "Debris/maplefall1"] + [f"Rocks/rock_small_{i:02d}" for i in (1, 4, 7)]
 done, fail = set(), []
