@@ -226,3 +226,33 @@ Copy `data/` (or `out/small/` or `out/test_video/`) with `rsync -a --partial` or
 | `FRAMES`, `FRAMES_SPLIT` | `60`, `150` | frames per view-family / horizon_split sequence (`test_video` uses 40 / 80) |
 | `N_DRONES` | (unset) | exact drone count for every rendered sequence, 1-999. Unset keeps the density ranges (sparse 1-10, medium 11-50, dense 51-150). 999 is the limit of this build because drone instance ids are 1-999 and distractors use 1001+. Not yet tried on the Vector above 150 |
 | `SEED`, `CAM_H_MIN`, `CAM_H_MAX`, `FOREST_ISO`, `FOREST_AMBIENT`, `FOREST_GI` | see `DATA_COLLECTION.md` | |
+
+## Lighting and materials (path tracing)
+
+QUALITY=max renders with the path tracer, which behaves differently from the real-time renderer used for the preview check images:
+
+- **Poly Haven plants**: their shipped materials (UsdPreviewSurface + MaterialX, 16-bit alpha maps; some MaterialX only) render as
+  RTX's red error material under path tracing (red blades in the meadow, red leaves on the forest floor). `tools/grass.py` rebinds every
+  Poly Haven prototype to an OmniPBR copy of the same diffuse map, with the alpha map packed into an 8-bit RGBA file
+  (`assets/ph_models/<id>/textures/omnipbr/`, written on first use). `PH_MATERIAL=native` restores the shipped materials.
+  `MEADOW_DRY` (0.6, was 0.85) sets how much of the dryness map becomes dry-tint clumps.
+- **Sky**: every sky HDRI carries its own sun (67-88 % of its light) at a random dome rotation, on top of the scene's sun, so scenes had two
+  suns and a sky darker than the sunlit ground. Run once per machine (downloads the 9 HDRIs, about 230 MB, writes about 300 MB):
+
+      python3 tools/fetch_skies.py          # -> assets/skies/<Category>/<name>_nosun.hdr + skies.json
+
+  With those files present the dome uses them (sun removed, scaled to a sky irradiance of 1 per unit dome intensity). `SKY_LOCAL=0`: the
+  original S3 HDRIs.
+  The dusk list used `kloppenheim_02`, which is a night HDRI (stars, street lights); it is replaced by `mealie_road` (golden hour, 7 deg sun).
+  The list keeps its length, so the per-sequence random draws do not change.
+- **Exposure**: `EXPOSURE=metered` (default) sets the film ISO from the ground irradiance of the sequence (sun intensity x sin elevation +
+  dome intensity x sky irradiance per unit): ISO x (`E_REF` / irradiance) ^ `METER_GAMMA` (1750 = ISO 100 in the field; 0.75 keeps dusk
+  and overcast a little darker than noon). Field ISO 50-1600; forest sequences `FOREST_ISO` (800) x the same factor, never below 800,
+  up to 12800, so dusk in the trees is no longer black. `EXPOSURE=fixed`: the old fixed ISO.
+- **Forest fill under path tracing**: the real-time renderer's ambient fill and indirect-diffuse switches do nothing in path tracing, so
+  in-trees sequences there had no fill at all. Forest sequences get `FOREST_FILL` (0.05) x ground irradiance from two shadowless distant
+  lights (60 % straight down, 40 % along cam0's view axis); `FOREST_FILL=0` turns it off.
+
+`meta.json` `lighting` records `sky_sun_removed`, `sky_irradiance_per_unit` and `exposure` (`mode`, `film_iso`, `ground_irradiance`,
+`fill_fraction`, `fill_intensity`). **(check)** on a new Isaac release: a 1-frame in-trees render (`canopy_medium_00`) should show trunks,
+leaves and drones; if the fill lights still cast shadows (light hits only the canopy top), raise `FOREST_ISO` instead.

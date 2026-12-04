@@ -16,15 +16,21 @@ dryness map (dandelion_01 / weed_plant_02 / shrub_sorrel_01 render black leaves 
 grass thins and shortens over 1.2 m onto a weedy-dirt shoulder (no hard cut). Slightly taller right at the tree line.
 Into the forest the field grass fades out between 5 and 15 m behind the edge; deeper in only sparse grass in canopy gaps.
 Wind: every meadow clump is tilted about its base each frame (travelling gust wave + flutter).
+Materials: the Poly Haven files ship Blender-exported materials (UsdPreviewSurface + MaterialX, 16-bit alpha PNGs; some only MaterialX).
+Under path tracing these came out as RTX's red error material (red blades in the meadow, red leaves on the forest floor). With
+PH_MATERIAL=omnipbr (default) every Poly Haven prototype is rebound to an OmniPBR material made from the same diffuse map, with the alpha
+map packed into an 8-bit RGBA copy (assets/ph_models/<id>/textures/omnipbr/, made once) as a 0.5 cutout. PH_MATERIAL=native: as shipped.
+MEADOW_DRY (0.6): share of the dryness map that turns into dry-tint clumps (was 0.85; lower = greener meadow).
 Forest floor (within 70 m of a camera): ferns, moss, leaf litter, dry branches, small shrubs, saplings, logs, stumps, rocks,
 on top of the leaf-litter / moss ground texture; plus the edge shrubs of park_layout.json (Privet / Switchgrass).
 Clearance: no undergrowth item inside the central cone (half-angle 0.5 x half the horizontal FOV) between a camera and the drone volume,
 none within 0.8 m of a camera, none on a drone flight path (so foreground clutter stays at the image edges); no plants on the dirt path
 or inside trunks."""
-import os, math, json, numpy as np
+import os, re, math, json, numpy as np
 try:
-    from pxr import Usd, UsdGeom, Gf, Vt, Sdf
-except ImportError: Usd = UsdGeom = Gf = Vt = Sdf = None
+    from pxr import Usd, UsdGeom, UsdShade, Gf, Vt, Sdf
+except ImportError: Usd = UsdGeom = UsdShade = Gf = Vt = Sdf = None
+PH_MATERIAL = os.environ.get("PH_MATERIAL", "omnipbr"); MEADOW_DRY = float(os.environ.get("MEADOW_DRY", "0.6"))
 
 # distance bands (from the nearest camera that sees the point): (r0, r1, grid spacing m, name). GRASS_PROFILE=max (default, Vector
 # machines): denser and out to 450 m (the far tree line); GRASS_PROFILE=preview: lighter, to 260 m (12 GB GPU check images).
@@ -122,6 +128,7 @@ class Vegetation:
         # prototypes
         self.G = UsdGeom.PointInstancer.Define(stage, "/Root/Grass"); self.U = UsdGeom.PointInstancer.Define(stage, "/Root/Undergrowth")
         self.gp, self.up = [], []          # (key, variant name, dry, native height, half width)
+        self._looks, self._srcst = {}, {}  # OmniPBR replacements for the Poly Haven materials
         self.gkeys = {k: self._protos(k, "/Root/Grass/Prototypes", self.gp, dry=True) for k in MEADOW}
         self.ukeys = {k: self._protos(k, "/Root/Undergrowth/Prototypes", self.up) for k in list(FLOOR) + ["nv:Switchgrass#edge", "nv:Privet#edge"]}
         for inst, pl in ((self.G, self.gp), (self.U, self.up)):
@@ -165,8 +172,81 @@ class Vegetation:
                 inner = self.stage.DefinePrim(path + "/o/m", "Xform"); inner.GetReferences().AddReference(f.replace("\\", "/"))
                 for k in kids:
                     if k != v: self.stage.OverridePrim(path + "/o/m/" + k).SetActive(False)
+                if PH_MATERIAL == "omnipbr": self._rebind(path + "/o/m", nm, is_dry, v)
                 out.append(len(plist)); plist.append((key, v, is_dry, float(hi[2] - lo[2]), float(max(hi[0] - lo[0], hi[1] - lo[1]) / 2), path))
         return out
+
+    # ---- Poly Haven materials -> OmniPBR (see the module notes)
+    def _rebind(self, root, nm, is_dry, variant):
+        """override every material binding inside one Poly Haven variant (referenced at <root>) with an OmniPBR copy."""
+        f = os.path.join(self.pdir, nm, f"{nm}_1k.usdc")
+        if f not in self._srcst: self._srcst[f] = Usd.Stage.Open(f)
+        st = self._srcst[f]; dp = st.GetDefaultPrim() or st.GetPseudoRoot().GetChildren()[0]; top = dp.GetChild(variant)
+        if not top: return
+        for prim in Usd.PrimRange(top):
+            tg = prim.GetRelationship("material:binding").GetTargets() if prim.GetRelationship("material:binding") else []
+            if not tg: continue
+            look = self._look(st, st.GetPrimAtPath(tg[0]), nm, is_dry, os.path.dirname(f))
+            if look is None: continue
+            ov = self.stage.OverridePrim(root + "/" + str(prim.GetPath().MakeRelativePath(dp.GetPath())))
+            UsdShade.MaterialBindingAPI.Apply(ov).Bind(look)
+
+    @staticmethod
+    def _file_of(st, attr, base):
+        """texture file feeding a shader input (via its connection), absolute path or None."""
+        if not attr: return None
+        for c in attr.GetConnections():
+            fa = st.GetPrimAtPath(c.GetPrimPath()).GetAttribute("inputs:file"); v = fa.Get() if fa else None
+            if v and v.path: return v.resolvedPath or os.path.normpath(os.path.join(base, v.path))
+        return None
+
+    def _look(self, st, mprim, nm, is_dry, base):
+        if not mprim: return None
+        key = f"{nm}_{mprim.GetName()}{'_dry' if is_dry else ''}"
+        if key in self._looks: return self._looks[key]
+        diff = alpha = None
+        for c in (mprim.GetAttribute("outputs:surface").GetConnections() if mprim.GetAttribute("outputs:surface") else []):
+            sh = st.GetPrimAtPath(c.GetPrimPath()); diff = self._file_of(st, sh.GetAttribute("inputs:diffuseColor"), base); alpha = self._file_of(st, sh.GetAttribute("inputs:opacity"), base)
+        if diff is None or alpha is None:           # MaterialX-only material: pick the maps by name
+            fs = [a.Get() for q in Usd.PrimRange(mprim) for a in q.GetAttributes() if a.GetTypeName() == Sdf.ValueTypeNames.Asset and a.Get() and a.Get().path]
+            fs = [v.resolvedPath or os.path.normpath(os.path.join(base, v.path)) for v in fs]
+            diff = diff or next((x for x in fs if "_diff_" in os.path.basename(x) and "_dry_" not in os.path.basename(x)), None)
+            alpha = alpha or next((x for x in fs if "_alpha_" in os.path.basename(x)), None)
+        if diff is None: self._looks[key] = None; return None
+        if "_mask_" in os.path.basename(diff) and os.path.exists(diff.replace("_mask_", "_diff_")): diff = diff.replace("_mask_", "_diff_")   # fir twigs: export wired the mask
+        if is_dry:
+            for ext in (".jpg", ".png"):
+                cand = re.sub(r"_diff_(\w+)\.\w+$", r"_dry_diff_\1" + ext, diff)
+                if cand != diff and os.path.exists(cand): diff = cand; break
+        rgba = self._rgba(diff, alpha) if alpha and os.path.exists(alpha) else None
+        if not self.stage.GetPrimAtPath("/Root/PHLooks"): self.stage.DefinePrim("/Root/PHLooks", "Scope")
+        path = "/Root/PHLooks/" + re.sub(r"[^A-Za-z0-9_]", "_", key)
+        mat = UsdShade.Material.Define(self.stage, path); sh = UsdShade.Shader.Define(self.stage, path + "/Shader")
+        sh.SetSourceAsset(Sdf.AssetPath("OmniPBR.mdl"), "mdl"); sh.SetSourceAssetSubIdentifier("OmniPBR", "mdl")
+        def inp(n, t, v, cs=None):
+            a = sh.CreateInput(n, t); a.Set(v)
+            if cs: a.GetAttr().SetColorSpace(cs)
+        T = Sdf.ValueTypeNames
+        inp("diffuse_texture", T.Asset, Sdf.AssetPath(diff.replace("\\", "/")), "sRGB"); inp("reflection_roughness_constant", T.Float, 0.7)
+        inp("reflection_roughness_texture_influence", T.Float, 0.0); inp("specular_level", T.Float, 0.25); inp("metallic_constant", T.Float, 0.0)
+        if rgba:
+            inp("enable_opacity", T.Bool, True); inp("enable_opacity_texture", T.Bool, True); inp("opacity_texture", T.Asset, Sdf.AssetPath(rgba.replace("\\", "/")), "raw")
+            inp("opacity_mode", T.Int, 0); inp("opacity_threshold", T.Float, 0.5)            # mono_alpha, hard cutout
+        out = sh.CreateOutput("out", T.Token)
+        for o in (mat.CreateSurfaceOutput("mdl"), mat.CreateDisplacementOutput("mdl"), mat.CreateVolumeOutput("mdl")): o.ConnectToSource(out)
+        self._looks[key] = mat; return mat
+
+    @staticmethod
+    def _rgba(diff, alpha):
+        """diffuse RGB + alpha map (8 or 16 bit) -> 8-bit RGBA PNG next to the textures (made once)."""
+        out = os.path.join(os.path.dirname(diff), "omnipbr", os.path.splitext(os.path.basename(diff))[0] + "_rgba.png")
+        if os.path.exists(out) and os.path.getmtime(out) >= max(os.path.getmtime(diff), os.path.getmtime(alpha)): return out
+        from PIL import Image
+        d = Image.open(diff).convert("RGB"); am = Image.open(alpha); a = np.asarray(am)
+        if a.ndim == 3: a = a[..., -1] if am.mode in ("RGBA", "LA") else a[..., 0]
+        a = a.astype(np.float64) / (65535.0 if am.mode.startswith("I") or a.dtype == np.uint16 else 255.0)
+        d.putalpha(Image.fromarray(np.clip(a * 255.0 + 0.5, 0, 255).astype(np.uint8), "L").resize(d.size))
+        os.makedirs(os.path.dirname(out), exist_ok=True); tmp = out + ".tmp.png"; d.save(tmp); os.replace(tmp, out); return out
 
     def _visible(self, P, cams, W, H, near_keep=4.0):
         out = []
@@ -219,7 +299,7 @@ class Vegetation:
                 pidx = self.gkeys.get(key, [])
                 if not pidx: continue
                 drys = [p for p in pidx if self.gp[p][2]]; wets = [p for p in pidx if not self.gp[p][2]]
-                use_dry = (self.rng.random(len(sel)) < 0.85 * dry[sel]) & (len(drys) > 0)
+                use_dry = (self.rng.random(len(sel)) < MEADOW_DRY * dry[sel]) & (len(drys) > 0)
                 I[sel] = np.where(use_dry, self._pick(drys, len(sel)) if drys else -1, self._pick(wets or pidx, len(sel)))
                 lo_h, hi_h = MEADOW[key][1]; u = np.clip(0.55 * dens[sel] + 0.45 * self.rng.random(len(sel)), 0, 1)
                 h = (lo_h + (hi_h - lo_h) * u) * (1 + 0.25 * edge[sel]) * (0.35 + 0.65 * pr_[sel]) * np.exp(self.rng.normal(0, 0.12, len(sel)))   # uneven heights

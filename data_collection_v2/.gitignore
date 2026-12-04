@@ -7,6 +7,7 @@ assets/ground/
 assets/park/*.npy
 assets/park/*.npz
 assets/polyhaven/
+assets/skies/
 assets/park/*.jpg
 data/
 smoke/

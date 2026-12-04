@@ -55,8 +55,21 @@ SKIES = {  # sky category -> HDRIs (Poly Haven HDRIs, CC0, hosted on NVIDIA's co
     "clear": ["Clear/mealie_road_4k.hdr", "Clear/syferfontein_18d_clear_4k.hdr", "Clear/sunflowers_4k.hdr"],  # no noon_grass: its horizon has a park, a house and large trees
     "cloudy": ["Cloudy/sunflowers_4k.hdr", "Cloudy/evening_road_01_4k.hdr", "Cloudy/kloofendal_48d_partly_cloudy_4k.hdr"],
     "overcast": ["Storm/approaching_storm_4k.hdr", "Cloudy/evening_road_01_4k.hdr"],
-    "dusk": ["Clear/kloppenheim_02_4k.hdr", "Evening/evening_road_01_4k.hdr"],
+    "dusk": ["Clear/mealie_road_4k.hdr", "Evening/evening_road_01_4k.hdr"],   # was kloppenheim_02: a night sky (stars, street lights; also in
+    # the S3 Night folder). mealie_road is a 7 deg golden-hour sun. Same list length, so every sequence draws the same index as before.
 }
+# dome texture: assets/skies/<file>_nosun.hdr (tools/fetch_skies.py: the HDRI's own sun disk removed, scaled to a sky irradiance of 1.0 per unit
+# dome intensity) when it exists, so the DistantLight is the only sun; else the original S3 HDRI (sun included). SKY_LOCAL=0: always S3.
+# SKY_E_RAW: measured horizontal irradiance per unit intensity of the S3 files (their sun + sky), used by the exposure meter.
+SKY_LOCAL = os.environ.get("SKY_LOCAL", "1") == "1"
+SKY_E_RAW = {"Clear/mealie_road_4k.hdr": 2.18, "Clear/syferfontein_18d_clear_4k.hdr": 4.79, "Clear/sunflowers_4k.hdr": 4.32, "Cloudy/sunflowers_4k.hdr": 4.32,
+             "Cloudy/evening_road_01_4k.hdr": 3.27, "Cloudy/kloofendal_48d_partly_cloudy_4k.hdr": 4.79, "Storm/approaching_storm_4k.hdr": 3.22,
+             "Clear/kloppenheim_02_4k.hdr": 1.01, "Evening/evening_road_01_4k.hdr": 3.27}
+def sky_tex(rel):
+    """-> (dome texture path, irradiance per unit intensity, sun removed)"""
+    loc = os.path.join(ROOT, "assets", "skies", rel.replace(".hdr", "_nosun.hdr"))
+    if SKY_LOCAL and os.path.exists(loc): return loc.replace("\\", "/"), 1.0, True
+    return S3 + rel, SKY_E_RAW.get(rel, 3.5), False
 SKY_CATS, OVERLAYS, DX_LEVELS = CAT.SKY_CATS, CAT.OVERLAYS, CAT.DX_LEVELS
 VIEWS, DENS, PER = CAT.VIEWS, CAT.DENS, CAT.PER
 PARK = json.load(open(os.path.join(ROOT, "assets", "park", "park_layout.json")))
@@ -888,10 +901,18 @@ VEG = None
 if os.environ.get("GRASS", "1") == "1":
     import grass as GR
     VEG = GR.Vegetation(stage, ROOT, PARK, edge_x, FIELD_END, TREES_XYH, under_crown=lambda X, Y: top_at(np.stack([X, Y], -1)) > 0)
-dome = UsdLux.DomeLight.Define(stage, "/Root/Sky"); dome.CreateTextureFileAttr(S3 + SKIES["clear"][0]); dome.CreateTextureFormatAttr("latlong"); dome.CreateIntensityAttr(900.0)
+dome = UsdLux.DomeLight.Define(stage, "/Root/Sky"); dome.CreateTextureFileAttr(sky_tex(SKIES["clear"][0])[0]); dome.CreateTextureFormatAttr("latlong"); dome.CreateIntensityAttr(900.0)
 dome_rot = UsdGeom.Xformable(dome).AddRotateZOp()
 sun = UsdLux.DistantLight.Define(stage, "/Root/Sun"); sun.CreateAngleAttr(0.53); sun.CreateIntensityAttr(3000.0)
 sun.CreateEnableColorTemperatureAttr(True); sun_ct = sun.CreateColorTemperatureAttr(6000.0); sun_or = UsdGeom.Xformable(sun).AddOrientOp()
+# forest fill for path tracing: two shadowless distant lights (straight down, and along cam0's view axis), intensity 0 except in forest
+# sequences under path tracing (set_exposure). The RTX real-time renderer keeps its ambient fill instead.
+FILL = []
+for _nm in ("FillTop", "FillCam"):
+    _fl = UsdLux.DistantLight.Define(stage, f"/Root/{_nm}"); _fl.CreateAngleAttr(20.0); _fl.CreateIntensityAttr(0.0)
+    _fl.CreateEnableColorTemperatureAttr(True); _fl.CreateColorTemperatureAttr(7000.0)
+    UsdLux.ShadowAPI.Apply(_fl.GetPrim()).CreateShadowEnableAttr(False)
+    FILL.append((_fl, UsdGeom.Xformable(_fl).AddOrientOp()))
 def set_sun(el, az, inten, ct):
     s = dir_from(el, az); q = Gf.Rotation(Gf.Vec3d(0, 0, 1), Gf.Vec3d(*s)).GetQuat()
     sun_or.Set(Gf.Quatf(float(q.GetReal()), *[float(x) for x in q.GetImaginary()])); sun.GetIntensityAttr().Set(float(inten)); sun_ct.Set(float(ct))
@@ -912,17 +933,38 @@ def set_render_quality():
     _CS.set_bool("/rtx/pathtracing/optixDenoiser/enabled", os.environ.get("PT_DENOISE", "1") == "1")
     return dict(renderer="PathTracing", spp_per_subframe=spp, rt_subframes=RT, samples_per_pixel=spp * RT, max_bounces=bounces, denoiser=os.environ.get("PT_DENOISE", "1") == "1")
 RENDER_INFO = dict(quality=QUALITY, **set_render_quality()); print("render", RENDER_INFO, flush=True)
-def set_exposure(forest, sky_open=0.0):
-    """under the canopy the realtime renderer is far darker than reality (opaque leaf cards, little multi-bounce light), so forest sequences
-    (all cameras in the forest) get a higher film ISO, indirect diffuse GI and an ambient sky fill. Field sequences keep the fixed exposure.
-    FOREST_ISO / FOREST_AMBIENT / FOREST_GI override the defaults; the values used go into meta lighting.exposure."""
-    iso = float(os.environ.get("FOREST_ISO", "800")) if forest else 100.0
-    if forest and sky_open > 0.2: iso = max(150.0, iso * (1.0 - 0.8 * min(1.0, (sky_open - 0.2) / 0.5)))   # looking up out of a clearing: mostly sky
-    amb = float(os.environ.get("FOREST_AMBIENT", "0.0" if PT else "0.5")) if forest else float(_D0["amb"] or 0.0)   # path tracing has real GI: no fill
+EXPOSURE = os.environ.get("EXPOSURE", "metered"); assert EXPOSURE in ("metered", "fixed"), EXPOSURE
+E_REF = float(os.environ.get("E_REF", "1750"))     # metered: ground irradiance (sun + sky) that ISO 100 (field) / FOREST_ISO (forest) is set for
+METER_GAMMA = float(os.environ.get("METER_GAMMA", "0.75"))   # 1 = full compensation; < 1 keeps dusk / overcast a little darker than noon
+def ground_irradiance(L, sky_e):
+    """horizontal irradiance in the open: DistantLight sun (intensity x sin elevation) + dome (intensity x irradiance per unit, see sky_tex)."""
+    return float(L["inten"]) * max(math.sin(math.radians(float(L["el"]))), 0.0) + float(L["dome"]) * float(sky_e)
+def set_exposure(forest, sky_open=0.0, e_ground=None, fwd=None):
+    """film ISO (one setting for all cameras of a sequence) and extra light under the canopy for forest sequences (all cameras in the forest).
+    EXPOSURE=metered (default): ISO x (E_REF / ground irradiance) ^ METER_GAMMA, so dusk and overcast are not underexposed and clear noon is
+    not blown out (field ISO 50-1600; forest FOREST_ISO x the same factor but never below FOREST_ISO, up to 12800).
+    EXPOSURE=fixed: ISO 100 (field) / FOREST_ISO (forest) as before.
+    Real-time renderer: under the canopy it is far darker than reality (opaque leaf cards, little multi-bounce light), so forest sequences get
+    indirect diffuse GI and an ambient fill (FOREST_GI / FOREST_AMBIENT). Path tracing ignores both settings, so forest sequences there get
+    FOREST_FILL x ground irradiance from two shadowless distant lights (60 % from above, 40 % along cam0's view axis) instead.
+    The values used go into meta lighting.exposure."""
+    eg = float(e_ground or E_REF); k = (E_REF / max(eg, 1.0)) ** METER_GAMMA if EXPOSURE == "metered" else 1.0
+    if forest:
+        iso = float(os.environ.get("FOREST_ISO", "800")) * max(k, 1.0)
+        if sky_open > 0.2: iso = max(150.0, iso * (1.0 - 0.8 * min(1.0, (sky_open - 0.2) / 0.5)))   # looking up out of a clearing: mostly sky
+        iso = float(np.clip(iso, 100.0, 12800.0))
+    else: iso = float(np.clip(100.0 * k, 50.0, 1600.0))
+    amb = float(os.environ.get("FOREST_AMBIENT", "0.0" if PT else "0.5")) if forest else float(_D0["amb"] or 0.0)   # path tracing: FOREST_FILL lights
     gi = (os.environ.get("FOREST_GI", "1") == "1") if forest else bool(_D0["gi"])
+    fill = float(os.environ.get("FOREST_FILL", "0.05" if PT else "0.0")) if forest else 0.0; w = fill * eg
+    FILL[0][0].GetIntensityAttr().Set(0.6 * w); FILL[0][1].Set(Gf.Quatf(1.0, 0.0, 0.0, 0.0))          # light travels -z: straight down
+    if fwd is not None:
+        q = Gf.Rotation(Gf.Vec3d(0, 0, 1), Gf.Vec3d(*[-float(x) for x in fwd])).GetQuat(); FILL[1][1].Set(Gf.Quatf(float(q.GetReal()), *[float(x) for x in q.GetImaginary()]))
+    FILL[1][0].GetIntensityAttr().Set(0.4 * w if fwd is not None else 0.0)
     _CS.set_bool("/rtx/post/histogram/enabled", False); _CS.set_float("/rtx/post/tonemap/filmIso", iso)
     _CS.set_float("/rtx/sceneDb/ambientLightIntensity", amb); _CS.set_bool("/rtx/indirectDiffuse/enabled", bool(gi))
-    return dict(film_iso=round(iso, 1), ambient_fill=amb, indirect_diffuse=bool(gi), sky_open=round(float(sky_open), 3))
+    return dict(mode=EXPOSURE, film_iso=round(iso, 1), ground_irradiance=round(eg, 1), ambient_fill=amb, indirect_diffuse=bool(gi),
+                fill_fraction=fill, fill_intensity=round(w, 1), sky_open=round(float(sky_open), 3))
 set_exposure(False)
 DXPOOL = DX.build_pool(stage)
 MIX = parse_mix("isaac"); CMODE, CSTR, CWEAR = appearance_env()
@@ -989,9 +1031,10 @@ for s in todo:
     # lighting / sky / weather
     L = light_params(sp["sky"], rng); L["az"] = float(rng.uniform(0, 360)); sky = SKIES[sp["sky"]][int(rng.integers(len(SKIES[sp["sky"]])))]
     L["dome_rot"] = float(rng.uniform(0, 360)); WP = WX.sample(sp["overlay"], sp["sky"], rng)
-    set_sun(L["el"], L["az"], L["inten"], L["ct"]); dome.GetTextureFileAttr().Set(S3 + sky); dome.GetIntensityAttr().Set(float(L["dome"])); dome_rot.Set(L["dome_rot"])
+    set_sun(L["el"], L["az"], L["inten"], L["ct"]); SKY_TEX, SKY_E, SKY_LOC = sky_tex(sky); dome.GetTextureFileAttr().Set(SKY_TEX); dome.GetIntensityAttr().Set(float(L["dome"])); dome_rot.Set(L["dome_rot"])
     pool.set_appearance(idx, aps)
-    set_trees(rig["cams"]); FOREST_EXP = all(float(c["eye"][0]) > edge_x(float(c["eye"][1])) for c in rig["cams"]); EXPO = set_exposure(FOREST_EXP, rig.get("placement", {}).get("sky_open_frac_cam0", 0.0) if (sp["view"] == "canopy" and rig.get("edge_mode") != "through_trees") else 0.0)
+    set_trees(rig["cams"]); FOREST_EXP = all(float(c["eye"][0]) > edge_x(float(c["eye"][1])) for c in rig["cams"]); EXPO = set_exposure(FOREST_EXP, rig.get("placement", {}).get("sky_open_frac_cam0", 0.0) if (sp["view"] == "canopy" and rig.get("edge_mode") != "through_trees") else 0.0,
+                         e_ground=ground_irradiance(L, SKY_E), fwd=unit(np.asarray(rig["cams"][0]["tgt"], float) - np.asarray(rig["cams"][0]["eye"], float)))
     if VEG is not None: VEG.place([dict(c, aim=rig["Tdr"]) for c in rig["cams"]], W, H, seed=sp["seed"], drones=Pos); log("grass clumps", VEG.n, VEG.counts)
     for i, c in enumerate(rig["cams"]):
         cams[i].GetFocalLengthAttr().Set(float(c["focal_mm"])); cam_ops[i].Set(look_at_matrix(c["eye"], c["tgt"], M))
@@ -1110,6 +1153,7 @@ for s in todo:
                 id_scheme={"drone": "1..N (masks, masks_all, gt.txt)", "bird": "1001+", "plane": "2001+", "helicopter": "3001+", "class_id": DX.CLASS_ID, "note": "distractors appear only in masks_all, gt_distractors.txt and the 'distractors' lists"},
                 events=events, lighting=dict(sky=sp["sky"], hdri=sky.split("/")[-1], sun_elevation_deg=round(float(L["el"]), 2), sun_azimuth_deg=round(L["az"], 2), sun_intensity=round(float(L["inten"]), 1),
                                               sun_color_temp_k=round(float(L["ct"]), 0), dome_intensity=round(float(L["dome"]), 1), dome_rotation_deg=round(L["dome_rot"], 2),
+                                              sky_sun_removed=bool(SKY_LOC), sky_irradiance_per_unit=round(float(SKY_E), 3),
                                               exposure=dict(EXPO, forest_cameras=bool(FOREST_EXP))),
                 weather=dict(wx, airlight_rgb=np.round(AIR, 1).tolist(), applied_to="rgb only (rgb_clean = same render without overlay); depth, masks and labels are unchanged"),
                 scene=dict(name="forest_field_v4", ground=(f"PBR blend of 6 CC0 Poly Haven scans ({GROUND_RES}; tools/ground_mdl.py), z = 0 plane, +-450 m" if GROUND_MAT == "pbr" else "park_ground.jpg (z = 0 plane, +-450 m)"), layout="assets/park/park_layout.json",
