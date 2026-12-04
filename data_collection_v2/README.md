@@ -39,10 +39,11 @@ done
 docker images --format '{{.Repository}}:{{.Tag}}' 2>/dev/null | grep -i isaac    # Isaac Sim container already on the machine
 ```
 
-- **Standalone install found:** load the module first if one was listed (`module load <name>`), then
+- **Standalone install found:** load the module first if one was listed (`module load <name>`), then in this same terminal:
   ```bash
   export PY=<the python.sh you found>
   ```
+  `PY` lasts only for this terminal. If you open a new one, export it again before `fetch_assets.sh` or any `"$PY"` command.
 - **Only the container is available:** skip `PY`. In every command below, replace `./tools/run_preset.sh` with `./tools/run_docker.sh`.
   If the image is not listed yet: `docker pull nvcr.io/nvidia/isaac-sim:6.2.0` (see VECTOR.md, "Docker instead of the local install").
 - **Nothing found:** ask the lab which shared Isaac Sim 6.2 install or container the Vector uses. Do not install Isaac Sim yourself.
@@ -54,22 +55,72 @@ docker images --format '{{.Repository}}:{{.Tag}}' 2>/dev/null | grep -i isaac   
 "$PY" -m pip install --user opencv-python-headless imageio-ffmpeg    # OpenCV for the asset and validation scripts, ffmpeg for the mp4 videos
 ```
 
+`PY` has to be set in this same terminal (`export PY=...` from step 2). If it is unset, later commands use plain `python`, which is
+not the Isaac Sim one.
+
 The pip line adds two helper packages to the Isaac Sim Python; it does not install Isaac Sim. If the import fails, that `python.sh`
-is not the Isaac Sim one: go back to step 2. The container route needs no check here; `run_docker.sh` installs the two helpers itself.
+is not the Isaac Sim one: go back to step 2. A successful `isaacsim` import does not mean `pxr` is already available: some Isaac Sim
+Pythons only load `pxr` after Isaac Sim itself starts (the fetch script in step 4 handles that). The container route needs no check
+here; `run_docker.sh` installs the two helpers itself.
 
 ### 4. Fetch the scene assets
 
 Trees, grass, plant models and ground scans are downloaded, not stored in git (about 1.2 GB). The script keeps files already there.
+From `data_collection_v2/`, with `PY` still set in this terminal:
 
 ```bash
 ./tools/fetch_assets.sh
 mkdir -p logs out
 ```
 
-Container route: run the same fetch once with the container's Python, from `data_collection_v2/`:
+If `pxr` is not importable yet, the script starts a headless Isaac Sim and runs the USD downloads in that same process. Kit startup
+text is normal (`viewPickingId` / `VtArray` warnings included). `running fetch_vegetation.py` can sit for a while (about 1.2 GB).
+The vegetation step worked if you see a line like `N files, 0 failed`.
+
+If fetch still fails with `No module named 'pxr'` (for example an older copy of the script), run the downloads after starting
+Isaac Sim yourself:
+
 ```bash
-docker run --rm -v "$PWD/..":/work -w /work/data_collection_v2 -u "$(id -u):$(id -g)" -e HOME=/tmp \
-  --entrypoint bash nvcr.io/nvidia/isaac-sim:6.2.0 -c '/isaac-sim/python.sh -m pip install -q opencv-python-headless; PY=/isaac-sim/python.sh ./tools/fetch_assets.sh'
+export OMNI_KIT_ACCEPT_EULA=YES
+"$PY" - <<'PY'
+import os, sys, runpy
+from isaacsim import SimulationApp
+app = SimulationApp({"headless": True})
+here = os.path.abspath("tools")
+try:
+    def run(script, args=()):
+        path = os.path.join(here, script)
+        old = sys.argv
+        sys.argv = [path, *args]
+        print("running", script, flush=True)
+        try:
+            runpy.run_path(path, run_name="__main__")
+        except SystemExit as e:
+            if e.code not in (0, None):
+                raise
+        finally:
+            sys.argv = old
+    run("fetch_vegetation.py")
+    run("fetch_polyhaven_models.py")
+    run("fetch_ground_textures.py", ["4k"])
+finally:
+    app.close()
+PY
+mkdir -p assets/polyhaven
+for id in aerial_grass_rock grass_ground leafy_grass park_dirt; do
+  dst="assets/polyhaven/${id}_2k.jpg"
+  [ -f "$dst" ] || curl -sf -o "$dst" "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/2k/$id/${id}_diff_2k.jpg"
+done
+"$PY" tools/make_park.py assets/polyhaven assets/park 8192
+mkdir -p logs out
+```
+
+Container route: run the same fetch once with the container's Python, from `data_collection_v2/` (a GPU is needed if the
+container also loads `pxr` only after Isaac Sim starts):
+```bash
+docker run --rm --gpus all -v "$PWD/..":/work -w /work/data_collection_v2 -u "$(id -u):$(id -g)" -e HOME=/tmp \
+  -e OMNI_KIT_ACCEPT_EULA=YES --entrypoint bash nvcr.io/nvidia/isaac-sim:6.2.0 \
+  -c '/isaac-sim/python.sh -m pip install -q opencv-python-headless; PY=/isaac-sim/python.sh ./tools/fetch_assets.sh'
 ```
 
 ### 5. Smoke test: `test_video` with one camera

@@ -128,6 +128,12 @@ $PY -m pip install --user opencv-python-headless imageio-ffmpeg   # cv2 for make
 mkdir -p logs out
 ```
 
+- Export `PY` in this same terminal; `fetch_assets.sh` uses plain `python` if it is unset, and that interpreter has no `pxr`.
+- A successful `import isaacsim` does not mean `pxr` is available. Some Isaac Sim Pythons only load `pxr` after `SimulationApp`
+  starts. If a direct `pxr` import fails, `fetch_assets.sh` starts a headless Isaac Sim and runs the USD fetch scripts in that
+  process (Kit startup text is normal; `running fetch_vegetation.py` can sit for a while).
+- If fetch still fails with `No module named 'pxr'`, use the copy-paste fallback in README.md ("Clone and run on a Linux cluster",
+  step 4).
 - `ds_tools/common.py` (drone kit) is found one folder up; otherwise `export REPO_TOOLS=/path/to/ds_tools`.
 - Sky HDRIs and the drone models are streamed from NVIDIA's public content server at render time, so the machine needs outbound HTTPS **(check)**.
 - Isaac Sim python: the standalone install runs scripts with `./python.sh path/to/script.py` from its root folder (Isaac Sim 6.2
