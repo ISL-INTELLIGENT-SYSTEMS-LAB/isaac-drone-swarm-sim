@@ -5,7 +5,7 @@
 set -euo pipefail
 PRESET=${1:-}
 if [ "$PRESET" = list ] || [ "$PRESET" = sc_list ]; then exec "$(cd "$(dirname "$0")" && pwd)/run_preset.sh" "$PRESET"; fi
-HERE=$(cd "$(dirname "$0")" && pwd); WT=$(dirname "$(dirname "$HERE")")      # repository root (contains data_collection_v2/ and ds_tools/)
+HERE=$(cd "$(dirname "$0")" && pwd); WT=$(dirname "$(dirname "$HERE")")      # repository root (contains data_collection_v1/ds_tools/ and data_collection_v2/)
 IMAGE=${IMAGE:-nvcr.io/nvidia/isaac-sim:6.2.0}; CACHE=${CACHE:-$HOME/.cache/isaac-docker}
 mkdir -p "$CACHE"/{kit,ov,pip,glcache,computecache,logs}
 docker run --rm --gpus all --network host -e ACCEPT_EULA=Y -e PRIVACY_CONSENT=Y \

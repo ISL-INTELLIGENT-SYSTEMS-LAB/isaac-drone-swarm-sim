@@ -1,5 +1,7 @@
 # Team data plan: manifest, render, check
 
+> This kit now lives in `data_collection_v1/`. Run every command below from inside this folder (`ds_tools/`, `env\`, `datasets/` and `manifests/` are relative to it).
+
 Goal for Dr. B's request: one box per swarm (1 drone up to 100,000), box coordinates over time, breakaways flagged, a model fast
 enough for a laptop / edge device. To make sure the team's data is diverse and nobody renders the same thing twice, every sequence
 is planned up front in one shared file, `manifests/team_v1/manifest.csv` (same content as `manifest.json`). Do not pick settings by hand.

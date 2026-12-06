@@ -6,7 +6,7 @@ Isaac Sim 6.2. Dataset format and conventions: `README.md`. Asset list and licen
 ## Needs
 
 - Windows PC with Isaac Sim 6.2 in a Python environment (the run scripts default to `A:\ISL-Research\isaac-drone-swarm-sim\env\python.exe`; pass `-Python` to change it).
-- The drone kit `ds_tools/common.py` from this repository (found automatically one folder up; or set `REPO_TOOLS`).
+- The drone kit `data_collection_v1/ds_tools/common.py` from this repository (found automatically; or set `REPO_TOOLS`).
 - About 150 MB of disk per 60-frame sequence (the 54 60-frame sequences are about 8 GB, the 18 150-frame horizon_split sequences about 7 GB more), plus about 650 MB of downloaded assets (trees, grass, plants).
 - GPU memory: the scene (all real trees, grass) needs about 7.5 GB without segmentation; a single pass with instance segmentation needs
   more than 12 GB (fits a 24 GB GPU). On 12 GB use `run_all.ps1 -Passes split` (default).

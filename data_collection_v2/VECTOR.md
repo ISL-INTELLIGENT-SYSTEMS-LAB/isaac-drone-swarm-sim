@@ -134,7 +134,7 @@ mkdir -p logs out
   process (Kit startup text is normal; `running fetch_vegetation.py` can sit for a while).
 - If fetch still fails with `No module named 'pxr'`, use the copy-paste fallback in README.md ("Clone and run on a Linux cluster",
   step 4).
-- `ds_tools/common.py` (drone kit) is found one folder up; otherwise `export REPO_TOOLS=/path/to/ds_tools`.
+- `data_collection_v1/ds_tools/common.py` (drone kit) is found automatically; otherwise `export REPO_TOOLS=/path/to/ds_tools`.
 - Sky HDRIs and the drone models are streamed from NVIDIA's public content server at render time, so the machine needs outbound HTTPS **(check)**.
 - Isaac Sim python: the standalone install runs scripts with `./python.sh path/to/script.py` from its root folder (Isaac Sim 6.2
   docs, "Python Environment Installation"). A pip install of `isaacsim` works too: then `PY=python` inside that environment **(check)**.

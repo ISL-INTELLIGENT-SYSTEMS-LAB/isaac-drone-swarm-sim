@@ -22,7 +22,7 @@ os.environ["OMNI_KIT_ACCEPT_EULA"] = "YES"
 HERE = os.path.dirname(os.path.abspath(__file__)); ROOT = os.path.dirname(HERE)
 os.environ["DRONE_SCENE_ROOT"] = os.path.join(ROOT, "cache")
 os.environ.setdefault("COLOR_MODE", "random")
-REPO_TOOLS = os.environ.get("REPO_TOOLS") or (os.path.join(ROOT, "..", "ds_tools") if os.path.isdir(os.path.join(ROOT, "..", "ds_tools")) else r"A:\ISL-Research\isaac-drone-swarm-sim\ds_tools")
+REPO_TOOLS = os.environ.get("REPO_TOOLS") or next((p for p in (os.path.join(ROOT, "..", "data_collection_v1", "ds_tools"), os.path.join(ROOT, "..", "ds_tools")) if os.path.isdir(p)), r"A:\ISL-Research\isaac-drone-swarm-sim\ds_tools")
 sys.path.insert(0, HERE); sys.path.insert(1, REPO_TOOLS)
 from isaacsim import SimulationApp
 SHOWCASE = os.environ.get("FMA_SHOWCASE") == "1"
