@@ -1,0 +1,9 @@
+# swarm_detection (tested with Python 3.11, torch 2.6.0+cu124, opencv 4.x / 5.x on an RTX 3060)
+torch            # CUDA build: https://pytorch.org/get-started/locally/
+segmentation-models-pytorch
+numpy
+opencv-python
+scipy
+shapely
+scikit-learn
+# ffmpeg on PATH (or --ffmpeg) for overlay.py videos / GIFs

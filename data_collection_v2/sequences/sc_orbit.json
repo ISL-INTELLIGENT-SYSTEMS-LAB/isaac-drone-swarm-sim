@@ -1,0 +1,20 @@
+{
+ "batch": "orbit",
+ "description": "Drones approach the still camera from 70-120 m out (from where it looks, 18-35 m up), join a 16-32 m circle around the tripod at 9-20 m above the ground on its tangent and circle it (about one full turn in 240 frames, 6-16 m/s). The circle is placed in the open field, clear of every tree crown; the drones stay 10 m or more from the lens.",
+ "note": "One still ground-level tripod camera per sequence (cam0 only; NCAM is forced to 1). Scene unchanged: dense forest opening onto an open field, dirt path, short wild meadow grass. seed = SEED (20261201) + seed_offset. Render with SEQ_IDS=<seq_id> ./tools/run_preset.sh sc (videos land in <OUT>/videos/).",
+ "defaults": {"frames": 240, "n_cameras": 1},
+ "sequences": [
+  {"seq_id": "sc_orbit_00", "cam_view": "field_edge", "pattern": "orbit", "sky": "clear", "overlay": "none", "density": "medium", "distractors": "few", "split": "train", "seed_offset": 52000},
+  {"seq_id": "sc_orbit_01", "cam_view": "path", "pattern": "orbit", "sky": "cloudy", "overlay": "none", "density": "sparse", "distractors": "many", "split": "train", "seed_offset": 52001},
+  {"seq_id": "sc_orbit_02", "cam_view": "oblique", "pattern": "orbit", "sky": "overcast", "overlay": "haze", "density": "medium", "distractors": "few", "split": "train", "seed_offset": 52002},
+  {"seq_id": "sc_orbit_03", "cam_view": "sky_up", "pattern": "orbit", "sky": "clear", "overlay": "none", "density": "medium", "distractors": "many", "split": "train", "seed_offset": 52003},
+  {"seq_id": "sc_orbit_04", "cam_view": "field_edge", "pattern": "orbit", "sky": "dusk", "overlay": "none", "density": "sparse", "distractors": "few", "split": "train", "seed_offset": 52004},
+  {"seq_id": "sc_orbit_05", "cam_view": "path", "pattern": "orbit", "sky": "overcast", "overlay": "rain_light", "density": "medium", "distractors": "many", "split": "train", "seed_offset": 52005},
+  {"seq_id": "sc_orbit_06", "cam_view": "oblique", "pattern": "orbit", "sky": "cloudy", "overlay": "fog", "density": "dense", "distractors": "few", "split": "train", "seed_offset": 52006},
+  {"seq_id": "sc_orbit_07", "cam_view": "sky_up", "pattern": "orbit", "sky": "overcast", "overlay": "rain_heavy", "density": "sparse", "distractors": "many", "split": "train", "seed_offset": 52007},
+  {"seq_id": "sc_orbit_08", "cam_view": "field_edge", "pattern": "orbit", "sky": "cloudy", "overlay": "haze", "density": "medium", "distractors": "few", "split": "val", "seed_offset": 52008},
+  {"seq_id": "sc_orbit_09", "cam_view": "path", "pattern": "orbit", "sky": "dusk", "overlay": "haze", "density": "dense", "distractors": "many", "split": "val", "seed_offset": 52009},
+  {"seq_id": "sc_orbit_10", "cam_view": "oblique", "pattern": "orbit", "sky": "clear", "overlay": "fog", "density": "medium", "distractors": "few", "split": "test", "seed_offset": 52010},
+  {"seq_id": "sc_orbit_11", "cam_view": "sky_up", "pattern": "orbit", "sky": "dusk", "overlay": "none", "density": "medium", "distractors": "many", "split": "test", "seed_offset": 52011}
+ ]
+}

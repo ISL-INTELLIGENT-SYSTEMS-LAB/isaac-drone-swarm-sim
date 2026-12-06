@@ -1,0 +1,23 @@
+# generated or downloaded (see tools/fetch_assets.ps1); not stored in git
+assets/trees/
+assets/Trees
+assets/grass/
+assets/ph_models/
+assets/ground/
+assets/park/*.npy
+assets/park/*.npz
+assets/polyhaven/
+assets/skies/
+assets/park/*.jpg
+data/
+smoke/
+smoke_*/
+cache/
+logs/
+checks/
+checks_*/
+showcase/
+out/
+quick/
+quick_tools/
+__pycache__/

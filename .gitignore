@@ -7,8 +7,8 @@ env/
 *.egg-info/
 
 # Generated data and test outputs
-datasets/*
-!datasets/stages/
+data_collection_v1/datasets/*
+!data_collection_v1/datasets/stages/
 _swarm_tests/
 _scale_test/
 output/
@@ -31,4 +31,4 @@ Thumbs.db
 .idea/
 
 # per-process root layers written by the generators (safe to delete)
-datasets/stages/*_[0-9]*.usda
+data_collection_v1/datasets/stages/*_[0-9]*.usda
