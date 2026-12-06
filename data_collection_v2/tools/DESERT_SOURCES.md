@@ -1,0 +1,11 @@
+# Desert ground-cover models (counting v2)
+Downloaded by tools/fetch_desert_models.py from Poly Haven, licence CC0 1.0 (https://polyhaven.com/license).
+- quiver_tree_01: https://polyhaven.com/a/quiver_tree_01 (CC0 1.0, Poly Haven)
+- quiver_tree_02: https://polyhaven.com/a/quiver_tree_02 (CC0 1.0, Poly Haven)
+- searsia_burchellii: https://polyhaven.com/a/searsia_burchellii (CC0 1.0, Poly Haven)
+- wild_rooibos_bush: https://polyhaven.com/a/wild_rooibos_bush (CC0 1.0, Poly Haven)
+- namaqualand_boulder_02: https://polyhaven.com/a/namaqualand_boulder_02 (CC0 1.0, Poly Haven)
+- sky goegap_4k.hdr (assets/skies): https://polyhaven.com/a/goegap (CC0 1.0, Poly Haven)
+- sky nowhere_road_4k.hdr (assets/skies): https://polyhaven.com/a/nowhere_road (CC0 1.0, Poly Haven)
+- sky aarfontein_dirt_road_4k.hdr (assets/skies): https://polyhaven.com/a/aarfontein_dirt_road (CC0 1.0, Poly Haven)
+- sky kloofendal_48d_partly_cloudy_puresky_4k.hdr (assets/skies): https://polyhaven.com/a/kloofendal_48d_partly_cloudy_puresky (CC0 1.0, Poly Haven)
