@@ -133,11 +133,12 @@
       "family": "high_far",
       "y": -220.0,
       "dx_from_edge": -380.0,
-      "height_m": 45.0,
+      "height_m": 20.0,
       "az_deg": 25.0,
-      "el_deg": 4.0,
+      "el_deg": 8.0,
       "hfov": 40.0,
-      "swarm_dist_m": 480
+      "swarm_dist_m": 480,
+      "note": "wide view of the swarm over the park tree line from a 20 m mast, ~480 m away, 8 deg up; the park's tree tops stay above the horizon in the whole frame (no bare far ground / pale band). Was 45 m / 4 deg."
     },
     "edge_along": {
       "kind": "edge_along",

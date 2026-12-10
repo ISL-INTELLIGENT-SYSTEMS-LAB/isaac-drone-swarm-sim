@@ -41,7 +41,7 @@ Clip id = `<pattern>__<camera>`. Seeds are fixed: clip seed = config seed XOR cr
 | `path_level` | the approved path_clear camera, 1 m above the path, looking at the tree line | cruise, breakoff, approach |
 | `low_up` | open field, 1.2 m, looking up 35 deg | split, peeloff, approach |
 | `oblique` | field mast 12 m, 8 deg up | split (3 parts), enter |
-| `high_far` | 45 m high, ~480 m from the swarm, 4 deg up | cruise, enter |
+| `high_far` | 20 m mast, ~480 m from the swarm, 8 deg up, the park's tree tops fill the lower frame up to the horizon (was 45 m / 4 deg: showed the bare far ground and a pale band beyond the park) | cruise, enter |
 | `edge_along` | 2 m, along the tree line | breakoff |
 | `under_canopy` | in a clearing under the trees, 70 deg up, sky open ~44 % | peeloff |
 | `inside_edge` | inside the tree line looking out, 1.7 m | enter |
