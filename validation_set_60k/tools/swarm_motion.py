@@ -1,0 +1,216 @@
+"""Seeded, vectorised swarm patterns for the 60k validation set (pure numpy, no N x N tables, no Isaac).
+
+Motion model (cheap to render at 60k): every drone k belongs to one rigid motion group g(k) and one jitter bucket b(k):
+    P_k(t) = T[t, g] + Rz(yaw[t, g]) @ O_k + J[t, g, b]
+T / yaw are the group trajectories, O_k the drone's fixed offset in its group, J a small per-bucket bob (8 buckets per group with
+their own phases), so a frame only needs len(groups) x (1 + buckets) USD xform writes, not 60k.
+Splits, break-offs and peel-offs are separate groups that leave the main swarm; peel-offs can be single drones.
+
+Time index t = 0 .. F+1: t = fo is rendered frame fo (1-based); t = 0 and t = F+1 exist only for the image velocity at the clip ends."""
+import math
+import numpy as np
+from park_geom import unit, basis, project
+
+PATTERNS = ("cruise", "split", "breakoff", "peeloff", "enter", "approach")
+N_BUCKETS = 8
+
+
+def smoothstep(x):
+    x = np.clip(x, 0, 1); return x * x * (3 - 2 * x)
+
+
+def rotz_apply(O, yaw):
+    """O (..., 3) rotated about z by yaw (radians, broadcastable)."""
+    c, s = np.cos(yaw), np.sin(yaw)
+    return np.stack([c * O[..., 0] - s * O[..., 1], s * O[..., 0] + c * O[..., 1], O[..., 2]], -1)
+
+
+def formation(N, spacing, rng, aspect=(1.0, 0.5, 0.3)):
+    """N offsets (swarm-local u = right, v = depth, w = up; metres) on a jittered grid inside an ellipsoid; jitter +-0.2 spacing,
+    so neighbouring drones are >= 0.6 x spacing apart (no N x N check needed). Returns (N, 3) and the ellipsoid semi-axes."""
+    a_, b_, c_ = aspect
+    k = (N * spacing ** 3 / (4.0 / 3.0 * math.pi * a_ * b_ * c_)) ** (1.0 / 3.0) * 1.12
+    ax = np.array([a_, b_, c_]) * k
+    gs = [np.arange(-math.ceil(x / spacing), math.ceil(x / spacing) + 1) * spacing for x in ax]
+    U, V, Wg = np.meshgrid(*gs, indexing="ij"); G = np.c_[U.ravel(), V.ravel(), Wg.ravel()]
+    r = np.sqrt(((G / ax) ** 2).sum(1)); assert len(G) >= N, (len(G), N)
+    sel = np.argsort(r, kind="stable")[:N]; G = G[sel]
+    G = G + rng.uniform(-0.2, 0.2, G.shape) * spacing
+    perm = rng.permutation(N); G = G[perm]                      # drone ids are not ordered by position
+    ext = np.abs(G).max(0)
+    return G, ext
+
+
+class Plan:
+    """Trajectories of one clip. Arrays: T (F+2, G, 3), yaw (F+2, G), J (F+2, G, B, 3), grp (N,), bkt (N,), O (N, 3)."""
+
+    def __init__(self, N, F, fps, cam, W, H, pattern, seed, park, spacing=2.0, params=None):
+        assert pattern in PATTERNS, pattern
+        assert 1 <= N <= 1_000_000, "drone ids are 1..N (uint32 masks); the package is set up for N <= 1,000,000"
+        self.N, self.F, self.fps, self.cam, self.W, self.H, self.pattern, self.seed = N, F, fps, cam, W, H, pattern, int(seed)
+        self.park = park; self.params = dict(params or {}); self.events = []; self.member_sets = {}
+        rng = np.random.default_rng([self.seed, 1])
+        rt, up, fw = basis(cam["fwd"]); fh = fw.copy(); fh[2] = 0
+        if np.linalg.norm(fh) < 1e-3: fh = up.copy(); fh[2] = 0      # camera looking straight up: depth axis = image up direction
+        self.ey = unit(fh); self.ez = np.array([0.0, 0.0, 1.0]); self.ex = unit(np.cross(self.ey, self.ez))
+        L, ext = formation(N, spacing, rng, tuple(self.params.get("aspect", (1.0, 0.5, 0.3))))
+        self.ext = ext                                           # half extents (u, v, w) in metres
+        self.O = L[:, :1] * self.ex + L[:, 1:2] * self.ey + L[:, 2:3] * self.ez
+        self.L = L
+        D = float(self.params.get("dist_m", cam["swarm_dist_m"]))
+        self.D = D; self.C0 = np.asarray(cam["eye"], float) + fw * D
+        self.TT = F + 2; t = np.arange(self.TT, dtype=float); self.t = t
+        self.grp = np.zeros(N, np.int32); self.G = 1
+        self.span = rng.uniform(0.3, 1.0, N)                  # rotor-tip span (m), as gen_fma_v2
+        self.yaw0 = rng.uniform(0, 360, N)
+        getattr(self, "_" + pattern)(np.random.default_rng([self.seed, 2]))
+        self.G = int(self.grp.max()) + 1
+        brng = np.random.default_rng([self.seed, 3])
+        self.bkt = brng.integers(0, N_BUCKETS, N).astype(np.int16)
+        ph = brng.uniform(0, 2 * math.pi, (self.G, N_BUCKETS, 3)); w = 2 * math.pi * brng.uniform(0.25, 0.5, (self.G, N_BUCKETS, 3)) / fps
+        amp = np.array([0.12, 0.12, 0.25])
+        self.J = (amp[None, None, None] * np.sin(w[None] * t[:, None, None, None] + ph[None])).astype(np.float32)
+        self._lift()
+
+    # ---------------------------------------------------------------- helpers
+    def cruise_track(self, speed=None, turn_deg=None, rng=None):
+        sp = float(self.params.get("speed_mps", speed if speed is not None else 5.0)) / self.fps
+        turn = math.radians(float(self.params.get("turn_deg", turn_deg if turn_deg is not None else 0.0)))
+        dirn = self.ex * (1 if (rng is None or rng.random() < 0.5) else -1)
+        tc = self.t - self.TT / 2
+        T = self.C0[None] + dirn[None] * (sp * tc)[:, None]
+        yaw = turn * (self.t / self.TT)
+        return T, yaw, dirn
+
+    def _set(self, T_list, yaw_list):
+        self.T = np.stack(T_list, 1); self.yaw = np.stack(yaw_list, 1)
+
+    def _event(self, kind, start_frame, a_ids, b_ids=None, **kw):
+        k = len(self.events); self.member_sets[f"ev{k}_a"] = np.asarray(a_ids, np.int32) + 1
+        if b_ids is not None: self.member_sets[f"ev{k}_b"] = np.asarray(b_ids, np.int32) + 1
+        self.events.append(dict(type=kind, start_frame=int(start_frame), n_a=int(len(a_ids)), n_b=None if b_ids is None else int(len(b_ids)),
+                                members_key_a=f"ev{k}_a", members_key_b=None if b_ids is None else f"ev{k}_b", **kw))
+
+    # ---------------------------------------------------------------- patterns
+    def _cruise(self, rng):
+        T, yaw, _ = self.cruise_track(rng=rng, turn_deg=float(rng.uniform(-8, 8)))
+        self._set([T], [yaw])
+
+    def _split(self, rng):
+        parts = int(self.params.get("parts", 2)); T, yaw, _ = self.cruise_track(rng=rng)
+        a0 = math.radians(rng.uniform(-25, 25)); n = unit(math.cos(a0) * self.ex + math.sin(a0) * self.ey + rng.uniform(-0.15, 0.15) * self.ez)
+        s = self.O @ n
+        if parts == 2:
+            thr = np.quantile(s, rng.uniform(0.4, 0.6)); self.grp = (s > thr).astype(np.int32)
+        else:
+            q = np.quantile(s, [1 / 3, 2 / 3]); self.grp = np.digitize(s, q).astype(np.int32)
+        fs = int(round(rng.uniform(0.25, 0.4) * self.F)); width = 2 * self.ext[0]
+        ramp = np.clip((self.t - fs) / max(1, self.F - fs), 0, None) ** 1.3
+        sep = rng.uniform(0.6, 0.9) * width; Ts, Ys = [], []
+        for g in range(parts):
+            sign = (g - (parts - 1) / 2) / max(1e-9, (parts - 1) / 2)          # -1 .. +1
+            up_k = rng.uniform(-0.1, 0.25)
+            Ts.append(T + (ramp * sep * 0.5 * sign)[:, None] * n[None] + (ramp * sep * up_k)[:, None] * self.ez[None]); Ys.append(yaw)
+        self._set(Ts, Ys)
+        ids = [np.nonzero(self.grp == g)[0] for g in range(parts)]
+        self._event("split", fs, ids[0], np.concatenate(ids[1:]), parts=parts, normal=[round(float(x), 4) for x in n])
+
+    def _breakoff(self, rng):
+        T, yaw, dirn = self.cruise_track(rng=rng)
+        side = rng.choice([-1, 1]); d = unit(side * self.ex * rng.uniform(0.5, 1.0) + self.ez * rng.uniform(0.3, 0.8) + self.ey * rng.uniform(-0.3, 0.3))
+        frac = rng.uniform(0.12, 0.25); s = self.O @ d; thr = np.quantile(s, 1 - frac); chunk = s > thr
+        self.grp = chunk.astype(np.int32); fs = int(round(rng.uniform(0.3, 0.45) * self.F))
+        ramp = np.clip((self.t - fs) / max(1, self.F - fs), 0, None) ** 1.5
+        dist = rng.uniform(0.8, 1.1) * 2 * self.ext[0]
+        T1 = T + (ramp * dist)[:, None] * d[None]
+        self._set([T, T1], [yaw, yaw + ramp * math.radians(rng.uniform(-20, 20))])
+        self._event("split", fs, np.nonzero(chunk)[0], np.nonzero(~chunk)[0], subtype="breakoff", fraction=round(float(chunk.mean()), 4), direction=[round(float(x), 4) for x in d])
+
+    def _peeloff(self, rng):
+        T, yaw, dirn = self.cruise_track(rng=rng)
+        K = int(self.params.get("n_peels", 24)); sizes_pool = np.array([1, 1, 1, 2, 2, 3, 3, 5, 5, 8, 8, 13, 21, 34])
+        sizes = rng.choice(sizes_pool, K); fss = np.linspace(0.12 * self.F, 0.8 * self.F, K) + rng.uniform(-0.02, 0.02, K) * self.F
+        left = np.ones(self.N, bool); Ts, Ys = [T], [yaw]
+        for j in range(K):
+            ang = math.radians(rng.uniform(-60, 60)); sgn = rng.choice([-1, 1])
+            n = unit(sgn * (math.cos(ang) * self.ex + math.sin(ang) * self.ey) + self.ez * rng.uniform(-0.1, 0.5))
+            idx = np.nonzero(left)[0]; s = self.O[idx] @ n; k = int(min(sizes[j], len(idx) // 4))
+            if k < 1: break
+            pick = idx[np.argpartition(-s, k - 1)[:k]]; left[pick] = False
+            fs = int(np.clip(round(fss[j]), 1, self.F - 4)); g = len(Ts); self.grp[pick] = g
+            ramp = np.clip((self.t - fs) / max(1, self.F - fs), 0, None) ** 1.2; dist = rng.uniform(25, 60)
+            curve = unit(np.cross(n, self.ez) + 1e-9) * rng.uniform(-0.3, 0.3)
+            Ts.append(T + (ramp * dist)[:, None] * n[None] + (ramp ** 2 * dist)[:, None] * curve[None]); Ys.append(yaw)
+            self._event("split", fs, pick, None, subtype="peel", peel_index=j + 1, size=int(k), direction=[round(float(x), 4) for x in n])
+        # part_b of every peel event = the drones that stay in the main swarm to the end (stored once: "peel_main")
+        main = np.nonzero(left)[0]; self.member_sets["peel_main"] = (main + 1).astype(np.int32)
+        for e in self.events: e["members_key_b"] = "peel_main"; e["n_b"] = int(len(main))
+        self._set(Ts, Ys)
+
+    def _enter(self, rng):
+        T, yaw, _ = self.cruise_track(rng=rng, speed=2.0)
+        nst = int(self.params.get("streams", 3)); u = self.L[:, 0]
+        q = np.quantile(u, np.linspace(0, 1, nst + 1)[1:-1]); self.grp = np.digitize(u, q).astype(np.int32)
+        sides = [-self.ex, self.ex, self.ez][:nst] if nst <= 3 else [(-self.ex, self.ex, self.ez)[i % 3] for i in range(nst)]
+        order = rng.permutation(nst); Ts, Ys = [], []
+        for g in range(nst):
+            ids = np.nonzero(self.grp == g)[0]; sub = ids[:: max(1, len(ids) // 3000)]
+            side = sides[g]; m = 0.0
+            for m in np.arange(10.0, 4000.0, 10.0):                        # smallest offset that puts the whole stream outside the frame at t = 0
+                P0 = T[0][None] + self.O[sub] + side * m; uv, z = project(P0, self.cam, self.W, self.H)
+                inside = (z > 0) & (uv[:, 0] > -20) & (uv[:, 0] < self.W + 20) & (uv[:, 1] > -20) & (uv[:, 1] < self.H + 20)
+                if not inside.any(): break
+            m += 15.0
+            t0 = (0.0, 0.15, 0.3, 0.1, 0.25)[order[g] % 5] * self.F; t1 = t0 + 0.5 * self.F
+            e = smoothstep((self.t - t0) / max(1.0, t1 - t0))
+            Ts.append(T + ((1 - e) * m)[:, None] * side[None]); Ys.append(yaw)
+            self._event("enter", int(round(t0)), ids, None, side=["left", "right", "top"][[0, 1, 2][g % 3]], start_offset_m=round(float(m), 1), arrive_frame=int(round(t1)))
+        self._set(Ts, Ys)
+
+    def _approach(self, rng):
+        eye = np.asarray(self.cam["eye"], float); fw = self.cam["fwd"]
+        dmin = float(self.params.get("min_cam_dist_m", 30.0)); r = float(np.linalg.norm(self.O, axis=1).max())
+        D0 = self.D * float(self.params.get("start_scale", 1.15)); D1 = max(self.D * float(self.params.get("end_scale", 0.35)), r + dmin)
+        e = 0.5 * smoothstep(self.t / (self.TT - 1)) + 0.5 * (self.t / (self.TT - 1))
+        Dt = D0 + (D1 - D0) * e; T = eye[None] + fw[None] * Dt[:, None]
+        T = T + self.ex[None] * (rng.uniform(-0.05, 0.05) * self.D * np.sin(self.t / self.TT * math.pi))[:, None]
+        self._set([T], [np.zeros(self.TT)])
+        self._event("approach", 1, np.arange(self.N), None, start_dist_m=round(D0, 1), end_dist_m=round(float(D1), 1), min_cam_dist_m=dmin)
+
+    # ---------------------------------------------------------------- terrain / trees
+    def _lift(self):
+        """per group and frame: lift so every drone is >= tree top + 2 m (gen_fma_v2 keep-out map) and >= 3 m above the ground;
+        the lift is smoothed in time (running max over +-6 frames, then a 9-frame box), like gen_fma_v2's APPROACH crown lift."""
+        need = np.zeros((self.TT, self.G), np.float32)
+        for t in range(self.TT):
+            P = self.positions_t(t, lift=False)
+            req = np.maximum(self.park.top_at(P), 3.0) - P[:, 2]
+            np.maximum.at(need[t], self.grp, np.maximum(req, 0.0).astype(np.float32))
+        sm = np.stack([need[max(0, i - 6): i + 7].max(0) for i in range(self.TT)])
+        ker = np.ones(9) / 9.0; pad = np.pad(sm, ((4, 4), (0, 0)), mode="edge")
+        sm = np.stack([np.convolve(pad[:, g], ker, mode="valid") for g in range(self.G)], 1)
+        self.lift = np.maximum(sm, need)                     # never below the hard requirement
+        self.T = self.T.copy(); self.T[..., 2] += self.lift
+
+    # ---------------------------------------------------------------- evaluation
+    def positions_t(self, t, lift=True):
+        g = self.grp; T = self.T[t]
+        P = T[g] + rotz_apply(self.O, self.yaw[t][g]) + self.J[t][g, self.bkt] if hasattr(self, "J") else T[g] + rotz_apply(self.O, self.yaw[t][g])
+        return P
+
+    def group_poses(self, t):
+        """(G, 3) translation, (G,) yaw radians, (G, B, 3) bucket offsets for USD."""
+        return self.T[t], self.yaw[t], self.J[t]
+
+    def summary(self, every=10):
+        out = []
+        for t in list(range(1, self.F + 1, every)) + [self.F]:
+            P = self.positions_t(t); uv, z = project(P, self.cam, self.W, self.H)
+            inimg = (z > 0) & (uv[:, 0] >= 0) & (uv[:, 0] < self.W) & (uv[:, 1] >= 0) & (uv[:, 1] < self.H)
+            fx = self.W / 2 / math.tan(math.radians(self.cam["hfov"]) / 2); px = fx * self.span / np.maximum(z, 1e-3)
+            clr = P[:, 2] - np.maximum(self.park.top_at(P), 3.0)
+            out.append(dict(frame=t, in_image_frac=round(float(inimg.mean()), 3), span_px_median=round(float(np.median(px[inimg])), 2) if inimg.any() else None,
+                            span_px_p95=round(float(np.percentile(px[inimg], 95)), 2) if inimg.any() else None,
+                            min_cam_dist_m=round(float(np.linalg.norm(P - self.cam["eye"], axis=1).min()), 1), min_clearance_m=round(float(clr.min()), 2),
+                            alt_median_m=round(float(np.median(P[:, 2])), 1)))
+        return out

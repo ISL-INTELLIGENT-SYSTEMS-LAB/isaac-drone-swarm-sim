@@ -1,0 +1,6 @@
+# downloaded / generated (see ASSETS.md); never committed
+assets/skies/
+out/
+out_*/
+__pycache__/
+*.pyc

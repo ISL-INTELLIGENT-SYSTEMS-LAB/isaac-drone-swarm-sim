@@ -1,0 +1,323 @@
+{
+  "name": "valset60k_park_photoreal",
+  "version": 1,
+  "seed": 20261210,
+  "n_drones": 60000,
+  "drone_spacing_m": 2.0,
+  "frames": 60,
+  "fps": 10,
+  "resolution": [
+    1920,
+    1080
+  ],
+  "scene": "park_photoreal",
+  "mask_png16": "auto",
+  "mask_note": "drone masks are uint32 masks/<frame>.npz (key ids, 0 = background, k = drone k), any N; masks16/<frame>.png 16-bit copy only when n_drones + n_distractors <= 65535 (auto) or never (off)",
+  "renderer": {
+    "quality": "max",
+    "renderer": "PathTracing",
+    "pt_spp": 32,
+    "rt_subframes": 8,
+    "pt_bounces": 8,
+    "denoiser": true,
+    "ground_res": "2k",
+    "grass": 1,
+    "note": "same path-tracing settings as the approved photoreal path_clear clip: 32 spp x 8 subframes = 256 spp, 8 bounces, OptiX denoiser"
+  },
+  "light": {
+    "sun_az_deg": 343.091,
+    "dome_intensity": 1323.0,
+    "rtx_unit_ratio": 3.52,
+    "sun_color_temperature_unused": 5313.0,
+    "film_iso_field": 68.6,
+    "expected_sun_el_deg": 42.926,
+    "dome_az_convention": "kit",
+    "expected_dome_rot_deg": 199.257,
+    "expected_sun_intensity": 1868.08,
+    "note": "dome_intensity / rtx_unit_ratio / film_iso_field are the calibrated values of the clear_midday variant; the expected_* values are checked for clear_midday only"
+  },
+  "post": {
+    "vis_km": 7.0,
+    "shutter_s": 0.01,
+    "ca_px": 0.35,
+    "soft_c": 0.45,
+    "soft_e": 0.8,
+    "vig_stops": 0.45,
+    "noise_shot": 0.00012,
+    "noise_read": 0.0012,
+    "sharpen": 0.35,
+    "crf": 20,
+    "key": 0.16,
+    "default_airlight": [
+      0.15966796875,
+      0.234130859375,
+      0.355712890625
+    ],
+    "exposure_lock_frame": "middle"
+  },
+  "distractors": {
+    "level": "few",
+    "note": "birds / planes / helicopters from data_collection_v2/tools/distractors.py; own 16-bit mask masks_dx/ (ids 1..M), never in the drone mask"
+  },
+  "drone_models": {
+    "models": [
+      "cf2x",
+      "quad",
+      "arl"
+    ],
+    "tints": {
+      "orig": null,
+      "graphite": {
+        "rgb": [
+          0.1,
+          0.1,
+          0.11
+        ],
+        "roughness": 0.55,
+        "metallic": 0.15
+      },
+      "matte_black": {
+        "rgb": [
+          0.035,
+          0.035,
+          0.04
+        ],
+        "roughness": 0.8,
+        "metallic": 0.05
+      }
+    },
+    "note": "3 models x 3 tints = 9 instanceable variants; each drone references one variant (instanceable), so ids stay per drone"
+  },
+  "cameras": {
+    "path_level": {
+      "kind": "fixed",
+      "family": "path",
+      "eye": [
+        -56.676,
+        9.344,
+        1.029
+      ],
+      "tgt": [
+        -7.395,
+        15.727,
+        16.292
+      ],
+      "hfov": 68.633,
+      "swarm_dist_m": 200,
+      "note": "the approved path_clear camera (1 m above the path, looking at the tree line)"
+    },
+    "low_up": {
+      "kind": "field",
+      "family": "ground_up",
+      "y": -60.0,
+      "dx_from_edge": -150.0,
+      "height_m": 1.2,
+      "az_deg": 70.0,
+      "el_deg": 35.0,
+      "hfov": 70.0,
+      "swarm_dist_m": 230
+    },
+    "oblique": {
+      "kind": "field",
+      "family": "oblique",
+      "y": 120.0,
+      "dx_from_edge": -260.0,
+      "height_m": 12.0,
+      "az_deg": -20.0,
+      "el_deg": 8.0,
+      "hfov": 55.0,
+      "swarm_dist_m": 320
+    },
+    "high_far": {
+      "kind": "field",
+      "family": "high_far",
+      "y": -220.0,
+      "dx_from_edge": -380.0,
+      "height_m": 45.0,
+      "az_deg": 25.0,
+      "el_deg": 4.0,
+      "hfov": 40.0,
+      "swarm_dist_m": 480
+    },
+    "edge_along": {
+      "kind": "edge_along",
+      "family": "tree_line",
+      "y_from": -150.0,
+      "y_to": 0.0,
+      "dx_from_edge": -18.0,
+      "dx_target": -8.0,
+      "height_m": 2.0,
+      "el_deg": 14.0,
+      "hfov": 70.0,
+      "swarm_dist_m": 220
+    },
+    "under_canopy": {
+      "kind": "under_canopy",
+      "family": "under_trees",
+      "height_m": 1.5,
+      "el_choices": [
+        50,
+        60,
+        70
+      ],
+      "hfov": 75.0,
+      "sky_open_range": [
+        0.3,
+        0.6
+      ],
+      "min_foliage_m": 2.5,
+      "swarm_dist_m": 170
+    },
+    "inside_edge": {
+      "kind": "inside_edge",
+      "family": "between_trees",
+      "y_from": -40.0,
+      "y_to": 60.0,
+      "dx_choices": [
+        5.0,
+        7.0,
+        9.0
+      ],
+      "height_m": 1.7,
+      "az_deg": 180.0,
+      "el_deg": 18.0,
+      "hfov": 75.0,
+      "sky_open_range": [
+        0.5,
+        0.85
+      ],
+      "min_foliage_m": 1.5,
+      "swarm_dist_m": 200
+    }
+  },
+  "clips": [
+    {
+      "pattern": "cruise",
+      "camera": "path_level",
+      "weather": "clear_midday"
+    },
+    {
+      "pattern": "cruise",
+      "camera": "high_far",
+      "weather": "partly_cloudy"
+    },
+    {
+      "pattern": "split",
+      "camera": "low_up",
+      "weather": "overcast"
+    },
+    {
+      "pattern": "split",
+      "camera": "oblique",
+      "params": {
+        "parts": 3
+      },
+      "weather": "golden_hour"
+    },
+    {
+      "pattern": "breakoff",
+      "camera": "path_level",
+      "weather": "hazy_misty"
+    },
+    {
+      "pattern": "breakoff",
+      "camera": "edge_along",
+      "weather": "clear_midday"
+    },
+    {
+      "pattern": "peeloff",
+      "camera": "low_up",
+      "weather": "partly_cloudy"
+    },
+    {
+      "pattern": "peeloff",
+      "camera": "under_canopy",
+      "weather": "clear_midday"
+    },
+    {
+      "pattern": "enter",
+      "camera": "oblique",
+      "weather": "hazy_misty"
+    },
+    {
+      "pattern": "enter",
+      "camera": "high_far",
+      "weather": "golden_hour"
+    },
+    {
+      "pattern": "enter",
+      "camera": "inside_edge",
+      "weather": "partly_cloudy"
+    },
+    {
+      "pattern": "approach",
+      "camera": "path_level",
+      "weather": "overcast"
+    },
+    {
+      "pattern": "approach",
+      "camera": "low_up",
+      "weather": "clear_midday"
+    }
+  ],
+  "weather": {
+    "default": "clear_midday",
+    "note": "real HDRIs only (Poly Haven pure skies, CC0, sky without ground). Sun elevation, colour and sun:sky ratio are measured from each HDRI (tools/fetch_sky.py); the dome is rotated so the HDRI sun sits at the chosen sun azimuth; the azimuth is chosen per variant so the sun is out of every camera's view. Film ISO of the field cameras is scaled by the total irradiance so all variants expose alike.",
+    "variants": {
+      "clear_midday": {
+        "hdri": "kloofendal_43d_clear_puresky",
+        "hdri_file": "kloofendal_43d_clear_puresky_8k.hdr",
+        "url": "https://dl.polyhaven.org/file/ph-assets/HDRIs/hdr/8k/kloofendal_43d_clear_puresky_8k.hdr",
+        "page": "https://polyhaven.com/a/kloofendal_43d_clear_puresky",
+        "license": "CC0 (Poly Haven)",
+        "note": "clear sky, sun 43 deg (the approved photoreal clip)",
+        "sun_az_pref": 343.091
+      },
+      "partly_cloudy": {
+        "hdri": "kloofendal_48d_partly_cloudy_puresky",
+        "hdri_file": "kloofendal_48d_partly_cloudy_puresky_8k.hdr",
+        "url": "https://dl.polyhaven.org/file/ph-assets/HDRIs/hdr/8k/kloofendal_48d_partly_cloudy_puresky_8k.hdr",
+        "page": "https://polyhaven.com/a/kloofendal_48d_partly_cloudy_puresky",
+        "license": "CC0 (Poly Haven)",
+        "note": "cumulus, sun 48 deg",
+        "sun_az_pref": 343.091
+      },
+      "overcast": {
+        "hdri": "kloofendal_overcast_puresky",
+        "hdri_file": "kloofendal_overcast_puresky_8k.hdr",
+        "url": "https://dl.polyhaven.org/file/ph-assets/HDRIs/hdr/8k/kloofendal_overcast_puresky_8k.hdr",
+        "page": "https://polyhaven.com/a/kloofendal_overcast_puresky",
+        "license": "CC0 (Poly Haven)",
+        "note": "full overcast, no direct sun (DistantLight off)",
+        "sun_az_pref": 343.091,
+        "post": {
+          "vis_km": 5.0
+        }
+      },
+      "hazy_misty": {
+        "hdri": "kloofendal_28d_misty_puresky",
+        "hdri_file": "kloofendal_28d_misty_puresky_8k.hdr",
+        "url": "https://dl.polyhaven.org/file/ph-assets/HDRIs/hdr/8k/kloofendal_28d_misty_puresky_8k.hdr",
+        "page": "https://polyhaven.com/a/kloofendal_28d_misty_puresky",
+        "license": "CC0 (Poly Haven)",
+        "note": "misty morning, sun 28 deg through haze",
+        "sun_az_pref": 343.091,
+        "post": {
+          "vis_km": 2.0
+        }
+      },
+      "golden_hour": {
+        "hdri": "syferfontein_6d_clear_puresky",
+        "hdri_file": "syferfontein_6d_clear_puresky_8k.hdr",
+        "url": "https://dl.polyhaven.org/file/ph-assets/HDRIs/hdr/8k/syferfontein_6d_clear_puresky_8k.hdr",
+        "page": "https://polyhaven.com/a/syferfontein_6d_clear_puresky",
+        "license": "CC0 (Poly Haven)",
+        "note": "low warm sun ~6 deg",
+        "sun_az_pref": 343.091,
+        "post": {
+          "vis_km": 10.0
+        }
+      }
+    }
+  }
+}
