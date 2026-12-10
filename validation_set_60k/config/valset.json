@@ -319,5 +319,15 @@
         }
       }
     }
+  },
+  "far_forest": {
+    "enabled": true,
+    "note": "band of park trees just outside the park + forest-canopy surface with low hills out to 20 km, so trees meet the sky at the horizon (tools/far_forest.py). Defaults there; keys here override.",
+    "band_trees_m": [
+      3.0,
+      85.0
+    ],
+    "canopy_h_m": 17.0,
+    "hill_m": 140.0
   }
 }

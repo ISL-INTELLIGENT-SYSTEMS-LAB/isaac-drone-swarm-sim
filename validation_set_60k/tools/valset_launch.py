@@ -202,7 +202,7 @@ def finalize_clip(a, cfg, d, cid):
     gts = os.path.join(d, "gt_v2", "stats.json")
     man = dict(dataset=cfg["name"], split="validation", clip_id=cid, pattern=ri["pattern"], seed=ri["seed"], camera=ri["camera"], n_drones=ri["build"]["n_drones"],
                n_distractors=ri["n_distractors"], distractor_level=ri["distractor_level"], frames_total=ri["frames_total"], frames_rendered=len(fr), frames_post=n_rgb, fps=ri["fps"],
-               resolution=ri["resolution"], weather=ri.get("weather"), renderer=dict(ri["renderer"], quality=ri["quality"], rt_subframes=ri["rt_subframes"]), light=ri["light"], exposure=ri["exposure"],
+               resolution=ri["resolution"], weather=ri.get("weather"), far_forest=ri.get("far_forest"), renderer=dict(ri["renderer"], quality=ri["quality"], rt_subframes=ri["rt_subframes"]), light=ri["light"], exposure=ri["exposure"],
                post=json.load(open(os.path.join(d, "post", "exposure_lock.json"))) if os.path.exists(os.path.join(d, "post", "exposure_lock.json")) else None,
                drone_models=dict(models=ri["models"], tints=ri["tints"], counts=dict(models=ri["build"]["models"], tints=ri["build"]["tints"]), instance_check=ri["build"]["instance_check"]),
                events=[{k: v for k, v in e.items()} for e in ri["events"]], swarm_half_extent_m=ri["swarm_half_extent_m"],

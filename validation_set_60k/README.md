@@ -52,6 +52,16 @@ Camera positions are found by a deterministic search (tree trunks, foliage dista
 outside the frame), **approach** (the swarm flies toward the camera). The scripted events (frame, member ids) are in
 `render_info.json` / `manifest.json` and in `drones_static.npz`.
 
+## Distant forest and horizon
+
+The production scene is a 900 x 900 m park; outside it gen_fma_v2.py only has a flat, untextured plane (z = -3 m) out to 20 km.
+From raised cameras (high_far, 45 m) that plane showed as a pale band of bare ground ending in a hard, straight edge against the
+sky. `tools/far_forest.py` (config `far_forest`) adds, without changing gen_fma_v2.py: a ~80 m band of real trees just outside
+the park (copies of the park's own forest trees: species, size, tint), then a forest-canopy surface out to 20 km (canopy height
+with crown-scale roughness, rising into low irregular hills of up to ~140 m at 8-20 km, procedural canopy albedo texture generated
+at run time), so trees meet the sky and the far silhouette is an uneven wooded ridge that the post's distance haze fades into the
+sky colour. Camera poses are unchanged. `"far_forest": {"enabled": false}` turns it off.
+
 ## Weather / sky variants (real HDRIs only)
 
 | Variant | HDRI (Poly Haven, 8k .hdr) | Sun (measured from the HDRI) | Post haze | Clips |
@@ -206,8 +216,12 @@ All with 3,000 drones (60,000 in the park does not fit in 12 GB, see VRAM), 1920
   partly_cloudy, overcast, hazy_misty, golden_hour: label check PASS on all 11; blur check PASS on clear_midday/low_up
   (2,754 / 2,754 drones, 1,839 ids >= 1000). Visual check: no sun / light disc in any view; the pale FillTop disc of under_canopy is
   gone. Sun azimuth used: 343.091 deg except path_level (308.1) and oblique (13.1 in clear) where the sun would otherwise be near the frame.
-* high_far dark line above the tree line: the post treated depths > 10 km as sky, so the last kilometres of the far ground got no
-  haze. Fixed in `post_fx.py` (sky = no hit or > 29 km); checked by re-running the post on the 5 high_far previews.
+* high_far horizon: the post treated depths > 10 km as sky (fixed in `post_fx.py`: sky = no hit or > 29 km), and the scene had only
+  a flat bare plane with a straight edge beyond the park (fixed in the scene: see Distant forest and horizon).
+  Checked on high_far overcast / golden_hour previews: no straight edge, trees then a hazy wooded ridge meet the sky. The far
+  forest adds ~4,150 tree instances and a 63k-face mesh; VRAM peak on the 3060 rose to ~11.5 GB (3,000 drones), path-tracing
+  step ~14 s vs ~8 s for a preview frame. The post also hazes anti-aliased silhouette pixels like the geometry next to them
+  (no dark rim on the ridge).
 * Offline id tests (synthetic masks, no rendering): 60,000 and 200,000 drones (134,465 ids > 65,535 present), all checks PASS;
   uint32 mask .npz ~0.33 MB (60k) / ~1 MB (200k) per frame.
 

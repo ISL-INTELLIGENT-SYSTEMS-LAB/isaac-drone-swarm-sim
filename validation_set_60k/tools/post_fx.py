@@ -40,6 +40,9 @@ def haze(hdr, dep, K, P, air=None):
     # sky = no hit (inf / nan / 0) or beyond the camera far clip (30 km). The far ground of the park extends to ~25 km: with the
     # earlier 1e4 m limit its last kilometres counted as sky, got no haze and showed as a dark line above the tree line (high_far).
     sky = ~np.isfinite(dep) | (dep <= 0) | (dep > 2.9e4); d = np.where(sky, 0.0, dep * ray)
+    # anti-aliased silhouette pixels (partly far hill / tree, partly sky) carry the sky's "no hit" depth but some dark geometry colour:
+    # give sky pixels within 2 px of geometry the largest neighbouring depth so they are hazed like it (no dark rim on the far ridge).
+    dn = ndi.grey_dilation(d, size=(5, 5)); rim = sky & (dn > 0); d = np.where(rim, dn, d)
     if air is None:
         if sky.any(0).sum() > W // 4:
             skyrow = np.where(sky, yy, -1).max(0); band = sky & (yy >= (skyrow[None, :] - 40)) & (yy <= skyrow[None, :])

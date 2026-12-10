@@ -68,6 +68,14 @@ def apply_weather(wname, cam):
             if abs(L_[k_] - float(LC[v_])) > 0.05 * max(1.0, abs(float(LC[v_]))): log("WARNING light", k_, L_[k_], "differs from the approved clip", LC[v_])
     log("VALSET light", json.dumps(L_))
     return L_, dict(el=el, inten=I_, dome=_D), iso_f
+# ---------------------------------------------------------------- distant forest + hills to the horizon (tools/far_forest.py, config "far_forest")
+import far_forest as FF
+_FFP = FF.params(CFG)
+if _FFP.get("enabled", True):
+    _t_ff = time.time()
+    INFO["far_forest"] = FF.build(stage, VS_JOB["cache"], _FFP, TREE_USE, protos, instancer, NV_IDX, NV_SC, edge_x=edge_x, log=log)
+    INFO["far_forest"].update(build_s=round(time.time() - _t_ff, 1), vram_mb=gpu_mb())
+else: INFO["far_forest"] = None
 # ---------------------------------------------------------------- cameras / plans
 CAMS = {k: dict(name=k, eye=np.asarray(v["eye"], float), tgt=np.asarray(v["tgt"], float), fwd=_unit(np.asarray(v["tgt"], float) - np.asarray(v["eye"], float)),
                 hfov=float(v["hfov_deg"]), swarm_dist_m=float(v["swarm_dist_m"]), family=v["family"], kind=v["kind"], placement=v.get("placement", {})) for k, v in VS_JOB["cameras"].items()}
