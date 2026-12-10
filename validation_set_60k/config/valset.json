@@ -37,7 +37,7 @@
     "note": "dome_intensity / rtx_unit_ratio / film_iso_field are the calibrated values of the clear_midday variant; the expected_* values are checked for clear_midday only"
   },
   "post": {
-    "vis_km": 7.0,
+    "vis_km": 20.0,
     "shutter_s": 0.01,
     "ca_px": 0.35,
     "soft_c": 0.45,
@@ -291,7 +291,7 @@
         "note": "full overcast, no direct sun (DistantLight off)",
         "sun_az_pref": 343.091,
         "post": {
-          "vis_km": 5.0
+          "vis_km": 12.0
         }
       },
       "hazy_misty": {
@@ -303,7 +303,7 @@
         "note": "misty morning, sun 28 deg through haze",
         "sun_az_pref": 343.091,
         "post": {
-          "vis_km": 2.0
+          "vis_km": 4.0
         }
       },
       "golden_hour": {
@@ -315,19 +315,13 @@
         "note": "low warm sun ~6 deg",
         "sun_az_pref": 343.091,
         "post": {
-          "vis_km": 10.0
+          "vis_km": 15.0
         }
       }
     }
   },
   "far_forest": {
     "enabled": true,
-    "note": "band of park trees just outside the park + forest-canopy surface with low hills out to 20 km, so trees meet the sky at the horizon (tools/far_forest.py). Defaults there; keys here override.",
-    "band_trees_m": [
-      3.0,
-      85.0
-    ],
-    "canopy_h_m": 17.0,
-    "hill_m": 140.0
+    "note": "park-tree band (3-85 m outside the park) + forest-canopy surface starting under the band's tree tops, with crown-scale relief (12 m grid to 3.5 km) and low hills out to 20 km, so tree cover is continuous from the park tree line to the horizon (tools/far_forest.py). Defaults there; keys here override."
   }
 }

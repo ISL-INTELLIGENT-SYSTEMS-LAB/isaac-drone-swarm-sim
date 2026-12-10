@@ -56,9 +56,9 @@ outside the frame), **approach** (the swarm flies toward the camera). The script
 
 The production scene is a 900 x 900 m park; outside it gen_fma_v2.py only has a flat, untextured plane (z = -3 m) out to 20 km.
 From raised cameras (high_far, 45 m) that plane showed as a pale band of bare ground ending in a hard, straight edge against the
-sky. `tools/far_forest.py` (config `far_forest`) adds, without changing gen_fma_v2.py: a ~80 m band of real trees just outside
-the park (copies of the park's own forest trees: species, size, tint), then a forest-canopy surface out to 20 km (canopy height
-with crown-scale roughness, rising into low irregular hills of up to ~140 m at 8-20 km, procedural canopy albedo texture generated
+sky. `tools/far_forest.py` (config `far_forest`) adds, without changing gen_fma_v2.py: an 85 m band of real trees just outside
+the park (~4,150 copies of the park's own forest trees: species, size, tint; a 350 m band of ~18,000 crashed Isaac Sim on the 12 GB GPU), then a forest-canopy surface out to 20 km whose near
+edge sits below the band's tree tops (canopy height 15 m with crown-scale relief on a 12 m grid out to 3.5 km, rising into low irregular hills of up to ~140 m at 8-20 km, procedural canopy albedo texture generated
 at run time), so trees meet the sky and the far silhouette is an uneven wooded ridge that the post's distance haze fades into the
 sky colour. Camera poses are unchanged. `"far_forest": {"enabled": false}` turns it off.
 
@@ -66,11 +66,11 @@ sky colour. Camera poses are unchanged. `"far_forest": {"enabled": false}` turns
 
 | Variant | HDRI (Poly Haven, 8k .hdr) | Sun (measured from the HDRI) | Post haze | Clips |
 |---|---|---|---|---|
-| `clear_midday` | `kloofendal_43d_clear_puresky` | elevation 42.9 deg, sun:sky 3.39 | 7 km | cruise__path_level, breakoff__edge_along, peeloff__under_canopy, approach__low_up |
-| `partly_cloudy` | `kloofendal_48d_partly_cloudy_puresky` | 47.9 deg, 2.32 | 7 km | cruise__high_far, peeloff__low_up, enter__inside_edge |
-| `overcast` | `kloofendal_overcast_puresky` | no sun disk: DistantLight off | 5 km | split__low_up, approach__path_level |
-| `hazy_misty` | `kloofendal_28d_misty_puresky` | 28.5 deg, 0.19 (sun through mist) | 2 km | breakoff__path_level, enter__oblique |
-| `golden_hour` | `syferfontein_6d_clear_puresky` | 5.8 deg, 0.84 (warm) | 10 km | split__oblique, enter__high_far |
+| `clear_midday` | `kloofendal_43d_clear_puresky` | elevation 42.9 deg, sun:sky 3.39 | 20 km | cruise__path_level, breakoff__edge_along, peeloff__under_canopy, approach__low_up |
+| `partly_cloudy` | `kloofendal_48d_partly_cloudy_puresky` | 47.9 deg, 2.32 | 20 km | cruise__high_far, peeloff__low_up, enter__inside_edge |
+| `overcast` | `kloofendal_overcast_puresky` | no sun disk: DistantLight off | 12 km | split__low_up, approach__path_level |
+| `hazy_misty` | `kloofendal_28d_misty_puresky` | 28.5 deg, 0.19 (sun through mist) | 4 km | breakoff__path_level, enter__oblique |
+| `golden_hour` | `syferfontein_6d_clear_puresky` | 5.8 deg, 0.84 (warm) | 15 km | split__oblique, enter__high_far |
 
 All are CC0 (https://polyhaven.com/license), page `https://polyhaven.com/a/<hdri>`, file
 `https://dl.polyhaven.org/file/ph-assets/HDRIs/hdr/8k/<hdri>_8k.hdr`. "Pure sky" HDRIs contain only the sky, so the park ground is the
@@ -99,7 +99,7 @@ another variant (use a new `--out`). Previews: `--preview --weather all` (one fr
 * Drones: models cf2x, quadcopter, ARL; tints original, graphite, matte black -> 9 instanceable variants; model / tint per drone id
   are the same in every clip.
 * Distractors (birds / planes / helicopters, level "few") have their own mask `masks_dx/` with ids 1..M; they never use drone ids.
-* Post: shutter 1/100 s motion blur along each drone's image velocity, haze (visibility 7 km), chromatic aberration, lens softness,
+* Post: shutter 1/100 s motion blur along each drone's image velocity, haze (visibility 20 km in clear weather, see Weather), chromatic aberration, lens softness,
   vignette, sensor noise, tone curve; exposure locked per clip on its middle frame.
 
 Overrides: `--n` (any count up to 1,000,000 as far as ids go; 100k-200k is the intended range), `--frames`, `--res WxH`, `--clips`. A changed count / frame count / resolution needs its own `--out` folder.
