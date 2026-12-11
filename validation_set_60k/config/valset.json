@@ -944,6 +944,109 @@
       "pattern": "approach",
       "camera": "low_up",
       "weather": "clear_midday"
+    },
+    {
+      "pattern": "split",
+      "camera": "trunks_look_up",
+      "weather": "clear_midday"
+    },
+    {
+      "pattern": "peeloff",
+      "camera": "gap_overhead",
+      "weather": "morning"
+    },
+    {
+      "pattern": "enter",
+      "camera": "edge_branches",
+      "weather": "golden_hour"
+    },
+    {
+      "pattern": "breakoff",
+      "camera": "forest_floor",
+      "weather": "overcast"
+    },
+    {
+      "pattern": "cruise",
+      "camera": "trunks_oblique",
+      "weather": "dusk"
+    },
+    {
+      "pattern": "split",
+      "camera": "clearing_up",
+      "weather": "night"
+    },
+    {
+      "pattern": "approach",
+      "camera": "canopy_perch",
+      "weather": "partly_cloudy"
+    },
+    {
+      "pattern": "enter",
+      "camera": "deep_forest",
+      "weather": "hazy_misty"
+    },
+    {
+      "pattern": "breakoff",
+      "camera": "field_wide",
+      "weather": "morning"
+    },
+    {
+      "pattern": "enter",
+      "camera": "field_low",
+      "weather": "dusk"
+    },
+    {
+      "pattern": "cruise",
+      "camera": "ground_close",
+      "weather": "overcast"
+    },
+    {
+      "pattern": "split",
+      "camera": "long_lens",
+      "weather": "golden_hour",
+      "params": {
+        "parts": 3
+      }
+    },
+    {
+      "pattern": "breakoff",
+      "camera": "mast_20m",
+      "weather": "night"
+    },
+    {
+      "pattern": "peeloff",
+      "camera": "oblique_far",
+      "weather": "clear_midday"
+    },
+    {
+      "pattern": "split",
+      "camera": "edge_field",
+      "weather": "hazy_misty"
+    },
+    {
+      "pattern": "enter",
+      "camera": "wide_angle",
+      "weather": "partly_cloudy"
+    },
+    {
+      "pattern": "cruise",
+      "camera": "zenith",
+      "weather": "clear_midday"
+    },
+    {
+      "pattern": "approach",
+      "camera": "corner_low",
+      "weather": "morning"
+    },
+    {
+      "pattern": "breakoff",
+      "camera": "mast_oblique",
+      "weather": "partly_cloudy"
+    },
+    {
+      "pattern": "peeloff",
+      "camera": "mast_golden",
+      "weather": "golden_hour"
     }
   ],
   "weather": {

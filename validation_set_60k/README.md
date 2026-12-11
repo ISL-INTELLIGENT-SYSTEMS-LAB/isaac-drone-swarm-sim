@@ -1,6 +1,6 @@
 # validation_set_60k: drone-swarm validation set for U-Net testing (photoreal park, 60,000 drones by default, ids ready for 100k-200k)
 
-Renders a held-out validation set: 13 clips (6 motion patterns x 7 camera viewpoints), 60,000 drones per clip by default,
+Renders a held-out validation set: 33 clips (6 motion patterns x 27 camera viewpoints), 60,000 drones per clip by default,
 1920x1080, path traced, in the full photoreal park of `data_collection_v2` (5,224 instanced trees, 3D grass and undergrowth,
 photogrammetry ground) under 5 real-HDRI skies / weathers (clear midday, partly cloudy, overcast, hazy/misty, golden hour;
 Poly Haven pure-sky HDRIs, CC0) with the sun matched to each HDRI and no light disc in view). Every drone has its own
@@ -13,7 +13,7 @@ so trees, grass, ground and exposure are the production ones. Nothing outside `v
 
 | File | What it does |
 |---|---|
-| `config/valset.json` | the set: seed, drone count, frames, resolution, renderer, light, post, drone models / tints, 7 cameras, 13 clips |
+| `config/valset.json` | the set: seed, drone count, frames, resolution, renderer, light, post, drone models / tints, 27 cameras, 33 clips |
 | `scripts/run_valset.sh` | Linux driver (tmux, GPU choice, preview, dry run, resumable) |
 | `tools/valset_launch.py` | setup / dry-run / preview / render / post / finalize / status (called by the script) |
 | `tools/valset_spec.py` | clips, per-clip seeds, camera placement, motion plans; `list`, `cameras`, `dry-run` (no GPU) |
@@ -45,6 +45,26 @@ Clip id = `<pattern>__<camera>`. Seeds are fixed: clip seed = config seed XOR cr
 | `edge_along` | 2 m, along the tree line | breakoff |
 | `under_canopy` | in a clearing under the trees, 70 deg up, sky open ~44 % | peeloff |
 | `inside_edge` | inside the tree line looking out, 1.7 m | enter |
+| `trunks_look_up` | between trunks 25-45 m inside the forest, looking up through the branches | split; sky clear_midday |
+| `gap_overhead` | in a clearing, looking almost straight up through the gap in the crowns | peeloff; sky morning |
+| `edge_branches` | a few metres inside the forest edge, looking up and out through the branches | enter; sky golden_hour |
+| `forest_floor` | forest floor, wide angle, 50-80 m deep, looking up through the canopy | breakoff; sky overcast |
+| `trunks_oblique` | 10-30 m inside the edge between the trunks, looking up and out at the swarm | cruise; sky dusk |
+| `clearing_up` | in a second clearing, looking up through the crowns | split; sky night |
+| `canopy_perch` | 22 m up at the outer crowns of the forest edge, 40 deg lens, looking out and up (24 deg) over the field | approach; sky partly_cloudy |
+| `deep_forest` | deep in the forest between the trunks, looking up at a gap | enter; sky hazy_misty |
+| `field_wide` | wide tripod view across the field | breakoff; sky morning |
+| `field_low` | grass-level view, 1 m | enter; sky dusk |
+| `ground_close` | close, 0.7 m above the grass, looking up | cruise; sky overcast |
+| `long_lens` | telephoto (16 deg) from the far end of the field | split (3 parts); sky golden_hour |
+| `mast_20m` | 20 m mast, 16 deg up, night; post exposure 0.20 (about +2.5 stops over the auto exposure) so the swarm is visible against the night sky | breakoff; sky night |
+| `oblique_far` | oblique to the tree line | peeloff; sky clear_midday |
+| `edge_field` | 3 m up in the field, 90 m from the forest edge, facing the tree line, 24 deg up; replaces edge_along_high, where a big tree covered half the frame | split; sky hazy_misty |
+| `wide_angle` | 90 deg wide angle | enter; sky partly_cloudy |
+| `zenith` | looking steeply up from the field next to the tree line | cruise; sky clear_midday |
+| `corner_low` | low, towards the park corner | approach; sky morning |
+| `mast_oblique` | 25 m mast, oblique | breakoff; sky partly_cloudy |
+| `mast_golden` | 10 m mast | peeloff; sky golden_hour |
 
 Camera positions are found by a deterministic search (tree trunks, foliage distance, sky openness, sun out of the frame);
 `python tools/valset_spec.py cameras` prints them. Patterns: **cruise** (baseline), **split** into 2 or 3 groups,
@@ -62,6 +82,11 @@ swarm is, open to the sky: `center_open`); `under_canopy` accepts `clearing_ids`
 store their result in `pin` (eye, target, placement), so the search is not repeated and the pose is fixed. Render them with
 `valset_launch.py preview --pairs <camera:weather,...>`. Note: an output folder caches `config_used.json` and `cameras.json`; delete
 both after changing cameras, otherwise the old poses are reused.
+
+Each of the 20 cameras has one clip (table above) under the same sky as its approved preview frame, so all 8 skies appear across
+the 33 clips (clear_midday 7, partly_cloudy 6, golden_hour 5, overcast 4, hazy_misty 4, morning 3, dusk 2, night 2; patterns:
+enter 7, split 6, breakoff 6, cruise 5, peeloff 5, approach 4). Dry run of the 20 new clips at 60,000 drones: DRY_RUN_OK (each
+clip has the swarm in frame; the enter clips start out of frame by design).
 
 
 ## Distant forest and horizon
@@ -103,7 +128,7 @@ A variant may set `sun_override` (elevation, sun:sky ratio, colour) for an HDRI 
 
 ## Settings (config/valset.json)
 
-* 60,000 drones, 2.0 m spacing, 60 frames per clip at 10 fps, 1920x1080. 13 clips = 780 frames.
+* 60,000 drones, 2.0 m spacing, 60 frames per clip at 10 fps, 1920x1080. 33 clips = 1,980 frames.
 * Path tracing: 32 spp x 8 subframes = 256 spp, 8 bounces, OptiX denoiser, 2k ground scans (same as the approved photoreal clip).
 * Light: one weather variant per clip (see Weather), dome intensity 1323 on the de-sunned sky (irradiance normalised to 1), sun
   DistantLight at the HDRI sun's elevation with its colour and sun:sky ratio; clear_midday = the approved clip: elevation 42.926 deg,
@@ -136,7 +161,7 @@ Isaac Sim's python is `~/isaacsim/python.sh` (change with `--isaac`).
    tmux new -s valset
    ```
    Detach with **Ctrl+b then d**. Re-attach later with `tmux attach -t valset` (`tmux ls` lists sessions).
-3. Dry run (no rendering: downloads / de-suns the sky, places the cameras, plans all 13 clips, prints what would run):
+3. Dry run (no rendering: downloads / de-suns the sky, places the cameras, plans all 33 clips, prints what would run):
    ```
    bash validation_set_60k/scripts/run_valset.sh --dry-run
    ```
@@ -203,10 +228,10 @@ These are **estimates**, not measurements on the 4090s:
 
 * Per frame at 1920x1080, 256 spp, park scene: measured on an RTX 3060 12 GB with 3,000 drones: ~56 s per steady frame (see Test
   results). An RTX 4090 is typically ~2-3x faster than a 3060 in path tracing, and 60,000 drones add per-frame label work
-  (~2-5 s). **Estimate: about 25-60 s per frame on one 4090**, i.e. 780 frames ~ 5.5-13 h on one GPU, ~ 3-7 h on two.
+  (~2-5 s). **Estimate: about 25-60 s per frame on one 4090**, i.e. 1,980 frames ~ 14-33 h on one GPU, ~ 7-17 h on two.
 * Scene build per Isaac process (park + drones): a few minutes; 60,000 drones took ~130 s to author in the earlier drones-only
-  scale test. Each clip is its own process, so this is paid 13 times (estimate: ~1 h in total).
-* Post: a few seconds per frame per CPU process (`-j`). Disk: ~20 MB per frame measured at 3,000 drones (HDR .npy 12.4 MB, rgb 2.8 MB, rgb_clean / rgb_raw similar; estimate ~16-20 GB for 780 frames at 60k). A uint32 drone mask .npz is ~0.3 MB at 60k drones and ~1 MB at 200k (synthetic test, 1920x1080), 16-45 KB at 3,000 drones (rendered test).
+  scale test. Each clip is its own process, so this is paid 33 times (estimate: ~2.5 h in total).
+* Post: a few seconds per frame per CPU process (`-j`). Disk: ~20 MB per frame measured at 3,000 drones (HDR .npy 12.4 MB, rgb 2.8 MB, rgb_clean / rgb_raw similar; estimate ~40-50 GB for 1,980 frames at 60k). A uint32 drone mask .npz is ~0.3 MB at 60k drones and ~1 MB at 200k (synthetic test, 1920x1080), 16-45 KB at 3,000 drones (rendered test).
 
 VRAM:
 
@@ -247,7 +272,7 @@ All with 3,000 drones (60,000 in the park does not fit in 12 GB, see VRAM), 1920
 
 * Anything on the 4090 machine: Linux paths, `run_valset.sh` end to end with Isaac Sim, two-GPU split, GPU pinning on a multi-GPU
   machine, 60,000 drones in the park (only the id logic was tested at 60k, offline), the time estimates above.
-* Full 60-frame clips and all 13 clips (only preview frames and 2 frames of one clip were rendered); clips in the weather variants
+* Full 60-frame clips and all 33 clips (only preview frames and 2 frames of one clip were rendered); clips in the weather variants
   other than the high_far previews; the other 6 cameras in the 4 non-clear weathers.
 * Whether Kit honours `visibleInPrimaryRay = false` on the lights (the discs are kept out by geometry; see Settings).
 * 20-camera preview set (3,000 drones, 1080p, path traced): label check PASS on all 20 frames. horizon_vis 0.000 on all 20 cameras.
