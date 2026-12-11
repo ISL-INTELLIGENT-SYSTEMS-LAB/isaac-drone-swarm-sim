@@ -72,7 +72,7 @@ def sky_for(cfg, a, names=None):
             if not os.path.exists(jref): fetch_sky.ensure_sky(cfg, cfg["weather"]["default"], src=a.sky_src, log=log)
             ref = float(json.load(open(jref))["sun_to_sky_horizontal_ratio"])
         out[w] = dict(sky_hdr=os.path.abspath(nosun), sky_json=os.path.abspath(js), hdri=v["hdri"], url=v["url"], license=v["license"],
-                      sun_az_pref=v.get("sun_az_pref", cfg["light"]["sun_az_deg"]), post=v.get("post") or {}, ratio_ref=ref)
+                      sun_az_pref=v.get("sun_az_pref", cfg["light"]["sun_az_deg"]), post=v.get("post") or {}, ratio_ref=ref, sun_override=v.get("sun_override"), keep_peak_out=bool(v.get("keep_peak_out", False)))
     return out
 
 
@@ -135,6 +135,9 @@ def cmd_preview(a, out):
     """one frame per (weather, camera): out/preview/<weather>/<camera>/ and out/preview/<weather>/<camera>.png. --weather a,b | all (default: the default weather)."""
     cfg = config_for(out, a); cams = a.cameras.split(",") if a.cameras else list(cfg["cameras"]); ws = weather_list(cfg, a)
     pj = [(w, c) for w in ws for c in cams]
+    if a.pairs:                       # explicit (camera:weather) pairs, e.g. the 20-camera set of config "preview_set"
+        pj = [(p.split(":")[1], p.split(":")[0]) for p in a.pairs.split(",")]
+        for w, c in pj: VSS.clip_weather(cfg, {}, w); assert c in cfg["cameras"], c
     if a.shard: i, n = [int(x) for x in a.shard.split("/")]; pj = [p for k, p in enumerate(pj) if k % n == i]
     todo = [(w, c) for w, c in pj if not glob.glob(os.path.join(out, "preview", w, c, "frames", "*.json"))]
     if not todo: log("preview: every (weather, camera) already has its frame (delete out/preview/<weather>/<camera> to redo)"); return 0
@@ -143,7 +146,7 @@ def cmd_preview(a, out):
     rc = run_isaac(a, cfg, job, f"preview_gpu{a.gpu}", out)
     if rc == 0 and not a.dry_run and not a.no_post:
         for w, c in todo:
-            d = os.path.join(out, "preview", w, c); subprocess.call([sys.executable, os.path.join(HERE, "post_fx.py"), d, "-j", "1", "--exp", "auto"])
+            d = os.path.join(out, "preview", w, c); subprocess.call([sys.executable, os.path.join(HERE, "post_fx.py"), d, "-j", "1", "--exp", str((cfg["cameras"].get(c) or {}).get("post_exp", "auto"))])
             for f in sorted(glob.glob(os.path.join(d, "rgb", "*.png"))): shutil.copy2(f, os.path.join(out, "preview", w, f"{c}.png"))
         log("preview images:", os.path.join(out, "preview", "<weather>", "<camera>.png"))
     return rc
@@ -251,7 +254,7 @@ def main():
     ap.add_argument("--clips"); ap.add_argument("--shard", help="i/n: this process takes clips (or preview cameras) i, i+n, ... (two GPUs: 0/2 and 1/2)")
     ap.add_argument("--n", type=int); ap.add_argument("--frames", type=int, help="frames per clip"); ap.add_argument("--res", help="WxH")
     ap.add_argument("--frame-list", help="render / post only these frames (1-based), e.g. 1,2"); ap.add_argument("--quality", choices=["max", "preview"])
-    ap.add_argument("--cameras"); ap.add_argument("--preview-frame", type=int); ap.add_argument("--no-post", action="store_true")
+    ap.add_argument("--cameras"); ap.add_argument("--pairs", help="preview: camera:weather,camera:weather,... (instead of weather x camera)"); ap.add_argument("--preview-frame", type=int); ap.add_argument("--no-post", action="store_true")
     ap.add_argument("--isaac"); ap.add_argument("--sky-src"); ap.add_argument("--dry-run", action="store_true"); ap.add_argument("--keep-going", action="store_true")
     ap.add_argument("-j", "--jobs", type=int, default=6); ap.add_argument("--sample", type=int, default=0); ap.add_argument("--no-check", action="store_true")
     ap.add_argument("--no-gt", action="store_true"); ap.add_argument("--mp4", action="store_true")

@@ -74,6 +74,12 @@ class Park:
         return float((~hit.any(1)).mean())
 
 
+def center_open(park, eye, fwd, hfov, W=1920, H=1080, frac=0.35, n=5, reach=60.0):
+    """fraction of rays over the central `frac` of the frame (where the swarm sits) that leave every tree crown within reach m."""
+    h2 = math.degrees(2 * math.atan(frac * math.tan(math.radians(hfov) / 2) / 0.8))
+    return park.sky_open(eye, fwd, h2, W, H, n=n, reach=reach)
+
+
 def cam_from(eye, fwd, hfov):
     eye = np.asarray(eye, float); fwd = unit(fwd)
     return dict(eye=eye, fwd=fwd, tgt=eye + 100.0 * fwd, hfov=float(hfov))
@@ -92,7 +98,9 @@ def resolve_cameras(park, specs, W=1920, H=1080, sun=None):
     out = {}
     for name, c in specs.items():
         kind = c["kind"]; place = {}
-        if kind == "fixed":                     # explicit eye + target
+        if c.get("pin"):                        # result of the placement search of this kind, stored so the search need not be rerun (see "pin_note")
+            pn = c["pin"]; cam = cam_from(pn["eye"], np.asarray(pn["tgt"], float) - np.asarray(pn["eye"], float), c["hfov"]); place = dict(pn.get("placement", {}), pinned=True)
+        elif kind == "fixed":                     # explicit eye + target
             cam = cam_from(c["eye"], np.asarray(c["tgt"], float) - np.asarray(c["eye"], float), c["hfov"])
         elif kind == "field":                   # field tripod / mast: x offset from the forest edge at y, azimuth, elevation
             y = float(c["y"]); x = park.edge_x(y) + float(c["dx_from_edge"]); eye = np.array([x, y, float(c["height_m"])])
@@ -105,17 +113,19 @@ def resolve_cameras(park, specs, W=1920, H=1080, sun=None):
         elif kind == "under_canopy":            # inside a forest clearing, looking up through the gaps between the crowns
             best = None
             for ci, cl in enumerate(park.clearings[: int(c.get("max_clearings", 12))]):
-                for rr, aa in ((0.0, 0.0), (0.3, 0.0), (0.3, 120.0), (0.3, 240.0)):
+                if c.get("clearing_ids") is not None and ci not in c["clearing_ids"]: continue
+                for rr, aa in [tuple(x) for x in c.get("rr_aa", ((0.0, 0.0), (0.3, 0.0), (0.3, 120.0), (0.3, 240.0)))]:
                     e = np.array([cl["x"] + rr * cl["r_m"] * math.cos(math.radians(aa)), cl["y"] + rr * cl["r_m"] * math.sin(math.radians(aa)), float(c["height_m"])])
                     if not park.trunk_clear(e): continue
                     fd = park.foliage_dist(e)
                     if fd < float(c.get("min_foliage_m", 2.5)): continue
                     for el in c["el_choices"]:
-                        for az in range(0, 360, 30):
-                            if not sun_ok(dir_from(el, az), c["hfov"], sun): continue
+                        for az in c.get("az_choices", range(0, 360, 30)):
+                            if not c.get("sun_free") and not sun_ok(dir_from(el, az), c["hfov"], sun): continue
                             so = park.sky_open(e, dir_from(el, az), c["hfov"], W, H)
                             lo, hi = c["sky_open_range"]
                             score = -abs(so - 0.5 * (lo + hi)) if lo <= so <= hi else -1.0 - min(abs(so - lo), abs(so - hi))
+                            if c.get("center_open"): score -= 3.0 * max(0.0, float(c["center_open"]) - center_open(park, e, dir_from(el, az), c["hfov"], W, H, reach=100.0))
                             key = (score, -ci, el, az)
                             if best is None or key > best[0]: best = (key, e, el, az, so, fd, ci)
             if best is None: raise RuntimeError(f"camera {name}: no clearing spot found")
@@ -137,6 +147,28 @@ def resolve_cameras(park, specs, W=1920, H=1080, sun=None):
             if best is None: raise RuntimeError(f"camera {name}: no spot found")
             _, e, so, fd = best
             cam = cam_from(e, dir_from(c["el_deg"], c["az_deg"]), c["hfov"]); place = dict(sky_open_frac=round(so, 3), foliage_dist_m=round(fd, 2))
+        elif kind == "in_forest":               # inside the forest at dx metres behind the edge: between trunks / under the crowns, looking out or up
+            best = None; lo, hi = c["sky_open_range"]; yy0, yy1 = c["y_range"]; d0, d1 = c["dx_range"]
+            for cthr in ([float(c["center_open"]), 0.85, 0.75] if c.get("center_open") else [0.0]):      # the swarm (frame centre) must be seen through a gap; relax only if there is none
+                for y in np.arange(float(yy0), float(yy1) + 1e-6, float(c.get("y_step", 6.0))):
+                    for dx in np.arange(float(d0), float(d1) + 1e-6, float(c.get("dx_step", 5.0))):
+                        e = np.array([park.edge_x(y) + dx, y, float(c["height_m"])])
+                        if not park.trunk_clear(e, float(c.get("trunk_margin", 0.8))): continue
+                        fd = park.foliage_dist(e)
+                        if fd < float(c.get("min_foliage_m", 1.5)): continue
+                        for el in c.get("el_choices", [c.get("el_deg", 20.0)]):
+                            for az in c.get("az_choices", [c.get("az_deg", 180.0)]):
+                                f = dir_from(el, az); R_ = float(c.get("reach_m", 90.0))
+                                cen = center_open(park, e, f, c["hfov"], W, H, reach=R_)
+                                if cen < cthr: continue
+                                so = park.sky_open(e, f, c["hfov"], W, H, reach=R_)
+                                score = -abs(so - 0.5 * (lo + hi)) if lo <= so <= hi else -1.0 - min(abs(so - lo), abs(so - hi))
+                                key = (score, -abs(y - 0.5 * (yy0 + yy1)), -dx, el, az)
+                                if best is None or key > best[0]: best = (key, e, el, az, so, fd, cen)
+                if best is not None: break
+            if best is None: raise RuntimeError(f"camera {name}: no in-forest spot found")
+            _, e, el, az, so, fd, cen = best
+            cam = cam_from(e, dir_from(el, az), c["hfov"]); place = dict(sky_open_frac=round(so, 3), center_open_frac=round(cen, 3), foliage_dist_m=round(fd, 2), el_deg=el, az_deg=az, in_forest_m=round(float(e[0] - park.edge_x(e[1])), 1))
         else:
             raise ValueError(f"unknown camera kind {kind}")
         cam["sun_angle_deg"] = None if sun is None else round(math.degrees(math.acos(float(np.clip(np.dot(cam["fwd"], dir_from(*sun)), -1, 1)))), 1)

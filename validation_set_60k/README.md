@@ -52,6 +52,18 @@ Camera positions are found by a deterministic search (tree trunks, foliage dista
 outside the frame), **approach** (the swarm flies toward the camera). The scripted events (frame, member ids) are in
 `render_info.json` / `manifest.json` and in `drones_static.npz`.
 
+## 20-camera preview set (Dec 10)
+
+`config/valset.json` has 20 more cameras on top of the 7 above (`inside_edge` and `high_far` unchanged) and a `preview_set` list of
+`camera:weather` pairs covering 8 skies: the 5 above plus `morning`, `dusk` and `night`. 8 of the 20 are in or under the trees
+(`trunks_look_up`, `gap_overhead`, `edge_branches`, `forest_floor`, `trunks_oblique`, `clearing_up`, `canopy_perch`, `deep_forest`).
+New camera kind `in_forest` (inside the forest, searched for a spot with trunks and foliage around and the frame centre, where the
+swarm is, open to the sky: `center_open`); `under_canopy` accepts `clearing_ids`, `az_choices` and `sun_free`. The searched tree cameras
+store their result in `pin` (eye, target, placement), so the search is not repeated and the pose is fixed. Render them with
+`valset_launch.py preview --pairs <camera:weather,...>`. Note: an output folder caches `config_used.json` and `cameras.json`; delete
+both after changing cameras, otherwise the old poses are reused.
+
+
 ## Distant forest and horizon
 
 The production scene is a 900 x 900 m park; outside it gen_fma_v2.py only has a flat, untextured plane (z = -3 m) out to 20 km.
@@ -72,6 +84,10 @@ sky colour. Camera poses are unchanged. `"far_forest": {"enabled": false}` turns
 | `hazy_misty` | `kloofendal_28d_misty_puresky` | 28.5 deg, 0.19 (sun through mist) | 4 km | breakoff__path_level, enter__oblique |
 | `golden_hour` | `syferfontein_6d_clear_puresky` | 5.8 deg, 0.84 (warm) | 15 km | split__oblique, enter__high_far |
 
+| `morning` | `qwantani_sunrise_puresky` | no usable sun disk in the HDRI: a warm DistantLight at 3.5 deg, sun:sky 0.6, is put at the HDRI sun position | 12 km | preview set |
+| `dusk` | `qwantani_dusk_2_puresky` | sun below the horizon: DistantLight off; the glow is kept out of the frame | 10 km, ev -1.2 | preview set |
+| `night` | `qwantani_night_puresky` | moonless starry sky (de-sunned); a cool moonlight DistantLight at 38 deg, sun:sky 0.45, from out of frame; no moon disc | 25 km, ev -3 | preview set |
+
 All are CC0 (https://polyhaven.com/license), page `https://polyhaven.com/a/<hdri>`, file
 `https://dl.polyhaven.org/file/ph-assets/HDRIs/hdr/8k/<hdri>_8k.hdr`. "Pure sky" HDRIs contain only the sky, so the park ground is the
 renderer's. `tools/fetch_sky.py` removes the sun disk (the repo's `desun()`, unchanged) and measures the sun; the renderer puts that
@@ -81,7 +97,9 @@ fog in the renderer, which would cost path-tracing time). The variant is recorde
 (`weather`: name, hdri, source, licence; `light`: sun elevation / azimuth / intensity, dome rotation, ISO) and in the split.
 The clip -> weather assignment is in `config/valset.json` (`clips[].weather`); `--weather <name>` renders the selected clips in
 another variant (use a new `--out`). Previews: `--preview --weather all` (one frame per camera and variant) or e.g.
-`--preview --weather overcast,golden_hour`.
+`--preview --weather overcast,golden_hour`, or `--preview --pairs camera:weather,camera:weather,...` for explicit pairs.
+A variant may set `sun_override` (elevation, sun:sky ratio, colour) for an HDRI without a usable direct sun, and `keep_peak_out`
+(the bright glow of a dusk HDRI is kept out of the frame like the sun). A camera may set `post_exp` (preview post exposure scale).
 
 ## Settings (config/valset.json)
 
@@ -232,3 +250,8 @@ All with 3,000 drones (60,000 in the park does not fit in 12 GB, see VRAM), 1920
 * Full 60-frame clips and all 13 clips (only preview frames and 2 frames of one clip were rendered); clips in the weather variants
   other than the high_far previews; the other 6 cameras in the 4 non-clear weathers.
 * Whether Kit honours `visibleInPrimaryRay = false` on the lights (the discs are kept out by geometry; see Settings).
+* 20-camera preview set (3,000 drones, 1080p, path traced): label check PASS on all 20 frames. horizon_vis 0.000 on all 20 cameras.
+  Re-rendered after review: trunks_look_up and edge_branches (swarm hidden by leaves / a blocky trunk), deep_forest (blown sky, swarm
+  behind branches; now looking up into an open gap), canopy_perch (swarm too small; 40 deg lens, aimed higher), long_lens (a nearby
+  Red_Cedar looked like a smooth cone; yawed 4 deg), edge_along_high (a big tree covered half the frame; replaced by edge_field, facing
+  the tree line, 24 deg up), mast_20m night (post exposure 0.20). Not verified: moire was only checked by eye.

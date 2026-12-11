@@ -48,10 +48,13 @@ _SKY_CUR = [None]
 def apply_weather(wname, cam):
     W_ = VS_JOB["weathers"][wname]; P_ = json.load(open(W_["sky_json"])); el = float(P_["sun_centroid_el_deg"]); u = float(P_["sun_centroid_u"])
     has_sun = bool(P_.get("has_sun", True)); ratio = float(P_["sun_to_sky_horizontal_ratio"]) if has_sun else 0.0
-    az, daz = VSS.sun_az_for(el, float(W_.get("sun_az_pref", LC["sun_az_deg"])), cam["fwd"], cam["hfov"], has_sun)
-    I_ = ratio * _D / (_K * math.sin(math.radians(max(el, 1.0)))) if has_sun else 0.0
     c_ = np.asarray(P_["sun_horiz_irradiance_rgb_raw"], float)
     c_ = c_ / max(1e-9, 0.2126 * c_[0] + 0.7152 * c_[1] + 0.0722 * c_[2]) if c_.sum() > 0 else np.ones(3)
+    ov = W_.get("sun_override")     # sky whose HDRI has no usable direct sun (soft sunrise, moonlit night): a DistantLight of given elevation / sun:sky ratio / colour
+    if ov:
+        has_sun = True; el = float(ov["el_deg"]); ratio = float(ov["ratio"]); c_ = np.asarray(ov["rgb"], float); c_ = c_ / max(1e-9, 0.2126 * c_[0] + 0.7152 * c_[1] + 0.0722 * c_[2])
+    az, daz = VSS.sun_az_for(el, float(W_.get("sun_az_pref", LC["sun_az_deg"])), cam["fwd"], cam["hfov"], has_sun or bool(W_.get("keep_peak_out", False)))
+    I_ = ratio * _D / (_K * math.sin(math.radians(max(el, 1.0)))) if has_sun else 0.0
     # Kit latlong dome: HDRI column u at world azimuth (dome_rot - 360 u) (measured on the Dec 9 previews), so dome_rot = az + 360 u puts the
     # de-sunned HDRI sun patch on the DistantLight sun. "vipl55": the older formula az - (u - 0.5) 360 (patch 108 deg off; kept for reference).
     rot = float((az - (u - 0.5) * 360.0) % 360.0) if LC.get("dome_az_convention", "kit") == "vipl55" else float((az + 360.0 * u) % 360.0)
@@ -62,7 +65,7 @@ def apply_weather(wname, cam):
     L_ = dict(weather=wname, hdri=W_["hdri"], sky_file=os.path.basename(W_["sky_hdr"]), source=W_["url"], license=W_["license"], has_sun=has_sun,
               sun_el_deg=round(el, 3), sun_az_deg=round(az, 3), sun_az_shift_deg=daz, dome_rot_deg=round(rot, 3), dome_intensity=_D, sun_intensity=round(I_, 2),
               sun_rgb=[round(float(x), 4) for x in c_], sun_to_sky_ratio=ratio, rtx_unit_ratio=_K, film_iso_field=round(iso_f, 2), post=W_.get("post") or {},
-              fill_top="off (FillTop intensity 0; its share on FillCam behind the camera)")
+              fill_top="off (FillTop intensity 0; its share on FillCam behind the camera)", sun_override=ov or None)
     if wname == CFG["weather"]["default"] and daz == 0:
         for k_, v_ in (("sun_el_deg", "expected_sun_el_deg"), ("dome_rot_deg", "expected_dome_rot_deg"), ("sun_intensity", "expected_sun_intensity")):
             if abs(L_[k_] - float(LC[v_])) > 0.05 * max(1.0, abs(float(LC[v_]))): log("WARNING light", k_, L_[k_], "differs from the approved clip", LC[v_])
