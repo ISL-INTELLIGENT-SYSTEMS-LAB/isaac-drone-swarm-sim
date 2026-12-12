@@ -242,6 +242,7 @@ def cmd_finalize(a, out):
         d = os.path.join(out, "clips", c["clip_id"])
         if os.path.isdir(d): ok &= finalize_clip(a, cfg, d, c["clip_id"])
     if not a.clips: subprocess.call([sys.executable, os.path.join(HERE, "make_split.py"), out])
+    if not a.clips: subprocess.call([sys.executable, os.path.join(HERE, "eval_index.py"), out])      # splits/eval_index.json: strata + event latency per clip
     return 0 if ok else 1
 
 

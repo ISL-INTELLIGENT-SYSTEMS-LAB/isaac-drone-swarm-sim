@@ -125,7 +125,8 @@ def main():
         out = a.synthetic_clip; t0 = time.time(); synthetic_clip(out, plan, cams[clip["camera"]], W, H, list(range(1, a.frames + 1)), cfg); rep["synthetic_write_s"] = round(time.time() - t0, 1)
         t0 = time.time(); rc = subprocess.call([sys.executable, os.path.join(HERE, "label_check.py"), out]); rep["label_check"] = dict(exit=rc, seconds=round(time.time() - t0, 1),
                                                                                                                                   result=json.load(open(os.path.join(out, "label_check.json")))["PASS"])
-        t0 = time.time(); rc = subprocess.call([sys.executable, os.path.join(HERE, "blur_check.py"), out, "2", "--out", os.path.join(out, "blur_check_2.json")])
+        bf = 2 if a.frames <= 3 else a.frames // 2        # a mid-clip frame: converge / flyby clips have no drone in view in the first frames
+        t0 = time.time(); rc = subprocess.call([sys.executable, os.path.join(HERE, "blur_check.py"), out, str(bf), "--out", os.path.join(out, "blur_check_2.json")])
         rep["blur_check"] = dict(exit=rc, seconds=round(time.time() - t0, 1), **{k: v for k, v in json.load(open(os.path.join(out, "blur_check_2.json"))).items() if k != "stats"})
         t0 = time.time(); rc = subprocess.call([sys.executable, os.path.join(HERE, "build_gt_v2_valset.py"), out]); rep["gt_v2"] = dict(exit=rc, seconds=round(time.time() - t0, 1))
     rep["PASS"] = bool(rep["lut"]["PASS"] and rep["limit"]["PASS"] and (not a.synthetic_clip or (rep["label_check"]["result"] and rep["blur_check"]["PASS"] and rep["gt_v2"]["exit"] == 0)))

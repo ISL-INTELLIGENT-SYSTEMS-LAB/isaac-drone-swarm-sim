@@ -239,7 +239,7 @@ class Plan:
         nst = int(self.params.get("streams", int(rng.integers(4, 7))))
         a = np.arctan2(self.L[:, 2], self.L[:, 0]); rot = rng.uniform(0, 2 * math.pi)
         self.grp = (np.floor(((a + rot) % (2 * math.pi)) / (2 * math.pi) * nst)).astype(np.int32)
-        Ts, Ys = [], []
+        Ts, Ys = [], []; joins = []
         for g in range(nst):
             ids = np.nonzero(self.grp == g)[0]; ac = (g + 0.5) / nst * 2 * math.pi - rot
             side = unit(math.cos(ac) * self.ex + max(math.sin(ac), 0.25) * self.ez + rng.uniform(-0.3, 0.3) * self.ey)
@@ -249,7 +249,13 @@ class Plan:
             Ts.append(T + ((1 - e) * m)[:, None] * side[None]); Ys.append(yaw + (1 - e) * math.radians(rng.uniform(-30, 30)))
             self._event("enter", int(round(t0)), ids, None, subtype="converge", stream=g + 1, start_offset_m=round(m, 1), arrive_frame=int(round(t1)),
                         direction=[round(float(x), 4) for x in side])
+            near = np.nonzero((1 - e) * m <= float(self.ext[0]))[0]            # first frame the stream is within one swarm half-width of its final place
+            joins.append((int(near[0]) if len(near) else int(round(t1)), g, ids))
         self._set(Ts, Ys)
+        joins.sort(key=lambda x: (x[0], x[1])); base = [joins[0][2]]
+        for tj, g, ids in joins[1:]:                                           # scripted merges: each later stream joins the streams that arrived before it
+            self._event("merge", max(1, tj), ids, np.concatenate(base), subtype="converge_join", stream=g + 1)
+            base.append(ids)
 
     def _flyby(self, rng):
         """the swarm starts completely outside the frame, crosses the view and leaves on the other side (a trailing group lags behind)."""

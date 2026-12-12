@@ -34,7 +34,8 @@ so trees, grass, ground and exposure are the production ones. Nothing outside `v
 | `tools/label_check.py` | label check (resolution-aware) |
 | `tools/blur_check.py` | motion-blur check per drone id (ids >= 1000 included) |
 | `tools/build_gt_v2_valset.py` | GT v2 (same rules as `swarm_detection/gt_v2`), resolution-aware, scales to 60k-500k drones |
-| `tools/build_eval_gt.py` | evaluation GT for the metric suite: occupancy, density, spec-format polygons and lineage, strata (`gt_eval/`); run by `finalize` |
+| `tools/build_eval_gt.py` | evaluation GT for the metric suite: occupancy, density, cluster instance maps, spec-format polygons and lineage, event latency, terrain / sky mask and tree-line band, strata (`gt_eval/`); run by `finalize` |
+| `tools/eval_index.py` | `splits/eval_index.json`: strata and event latency of every clip; run by `finalize` |
 | `tools/make_split.py` | `out/splits/validation.json` + `validation_frames.txt` |
 | `tools/id_mapping_test.py` | offline 60k id-mapping test (no GPU) |
 | `ASSETS.md` | where the scene assets and the sky come from |
@@ -109,21 +110,34 @@ Clips with the new patterns: `multi_breakoff__mast_20m` (ring, 30k), `multi_brea
 (sphere, 3 parts, 500k), `split_merge__edge_field` (vee, 100k). Plans at 3,000 drones were rendered as previews for converge, flyby,
 multi_breakoff and split_merge (see Test results); the exact clips above at their counts were not rendered.
 
-## Evaluation ground truth (`gt_eval/`, `tools/build_eval_gt.py`)
+## Evaluation ground truth (`gt_eval/`, `tools/build_eval_gt.py`, `tools/eval_index.py`)
 
-Built after `gt_v2/` by `finalize` (or `python tools/build_eval_gt.py <clip>`), from the masks, `drones/*.npz` and `gt_v2/` already on disk:
+Built after `gt_v2/` by `finalize` (or `python tools/build_eval_gt.py <clip>`), from the masks, `drones/*.npz`, `depth/*.npz`, `frames/*.json` and `gt_v2/` already on disk (no
+re-render). `finalize` also writes `splits/eval_index.json` (`tools/eval_index.py <out>`): every clip's strata and event latency, plus the clip lists per stratum.
 
-| File | Content | Metric it serves |
+| File | Content | Spec 6b metric |
 |---|---|---|
 | `occupancy/<f>.npz` `occ` | uint8 (H, W), 1 where a drone has a mask pixel | occupancy IoU / Dice |
-| `density/<f>.npz` `density`, `count`, `n_points` | every in-image drone centre (also drones with 0 mask pixels) splatted, Gaussian sigma 2 px; `count` = drones per pixel before smoothing; sums to `n_points` | density maps, count MAE / RMSE per cluster |
-| `clusters_spec.jsonl` | per frame: `timestamp`, `cluster_id`, `polygon` (outer contour of the cluster, ~2 px simplification), `centroid` (mean of the cluster's drone centres), `area_px`, `est_count`, `state` (confirmed / tentative) | cluster F1, boundary, centroid error |
-| `lineage_spec.json` | events birth / death / split / merge in the spec convention (a split ends the parent id, every child gets a new id; a merge ends all parents, the child gets a new id; ids never reused) with the mapping to the gt_v2 ids; the gt_v2 events (largest part keeps the parent id) are included | split / merge F1, lineage matching, ID policy flag |
-| `strata.json` | sky, camera, pattern, drone count, density class, motion class, tree-line camera, starts out of view, event counts | per-stratum reporting |
-| `summary.json` | per-frame totals | |
+| `density/<f>.npz` `density`, `count`, `n_points` | every in-image drone centre (also drones with 0 mask pixels) splatted, Gaussian sigma 2 px; `count` = drones per pixel before smoothing; sums to `n_points` | density methods, count MAE / RMSE per cluster |
+| `cluster_ids/<f>.npz` `gt_v2`, `spec` | int32 (H, W) cluster instance maps: every pixel within the 10 px link radius of a drone pixel takes the cluster of the nearest drone pixel; `gt_v2` = ids of `gt_v2/` (largest part keeps the parent id), `spec` = ids of `lineage_spec.json` | cluster detection at mask IoU >= 0.5 ... 0.95, HOTA / IDF1 / MOTA with mask IoU |
+| `clusters_spec.jsonl` | per frame (`frame`, `time_s`): `clusters` = scored clusters with `cluster_id` (spec ids), `gt_v2_cluster_id`, `polygon` (outer contour, ~2 px simplification), `centroid` (mean of the cluster's drone centres), `area_px`, `est_count`, `n_visible`, `state`; `stragglers` = groups of < 3 drones | boundary F-score, Hausdorff, centroid error, count |
+| `lineage_spec.json` | `events` birth / death / split / merge / absorb in the spec ID policy (a split ends the parent id and every child gets a new id; a merge ends all parents and the child gets a new id; ids never reused; groups < 3 drones do not end their parent), `clusters` (id, start and end frame), `id_map_by_frame` {frame: {gt_v2 id: spec id}}, and the `gt_v2_events` (largest part keeps the id, the other convention of the spec's open question) | topology (split / merge F1 with +-k tolerance, parents and children mapped to tracks), lineage AOGM / graph edit distance, ID switches |
+| `event_latency.json` | every scripted split AND merge (`split`, `breakoff`, `peeloff`, `multi_breakoff`, `split_merge`; merges of `split_merge` and the stream joins of `converge`): scripted frame, frame at which the clusters are separated / joined in the rendered pixels (same rule for both, `event_hold` frames), latency in frames, status; summary per type with the share of events within k = 0 / 2 / 5 / 10 frames and a suggested annotation uncertainty k | event latency, +-k annotation uncertainty (spec 6a) |
+| `terrain_sky/<f>.npz` `cls`, `band`, `empty_sky` | `cls` uint8 0 sky / 1 ground / 2 trees and vegetation; `band` = tree-line band (pixels within 24 px of the sky / terrain boundary, both sides); `empty_sky` = sky pixels outside the band | clutter: false clusters per minute in the tree-line band and in empty sky; terrain mask as an input |
+| `strata.json` | condition (clear sky, broken cloud, overcast, haze, low sun, dusk, night), sky, camera, tree-line camera, tree-line overlap (frames with swarm pixels in the band), drone count and density class, motion class, starts out of view, event counts and frequency | per-stratum reporting |
+| `summary.json` | per-frame occupancy, drones in image, swarm pixels in the tree-line band, sky / band fraction, cluster counts; clip duration in seconds | false clusters per minute |
 
-Not covered: sun glare (no sky has a sun disc in view by design; golden_hour and dusk are the nearest strata). Spec terms such as `confidence` are
-detector outputs, not ground truth.
+How `terrain_sky` is made: sky = no depth hit in `depth/` (inf); other pixels are back-projected with the frame's K, R, t and called trees / vegetation when the
+surface point is more than 2.5 m above the ground plane, otherwise ground. Pixels of drones and distractors (the depth there is the drone's) take the class of the nearest
+non-object pixel. It is derived from depth, not from a rendered segmentation: low shrubs and grass under 2.5 m count as ground, and the far
+hills / tree line at km distance as trees. Checked by eye on two real preview frames (flyby, sky + tree band + grass); not on a full clip.
+
+Event latency rule: a scripted split is `resolved` at the first frame the two member sets are in different clusters for `event_hold` frames (after being in one); a scripted merge at
+the first frame they are in one cluster for `event_hold` frames (after being apart). Simultaneous joins of several `converge` streams resolve to the same image frame.
+
+Known gaps: sun glare (no sky has a sun disc in view by design; golden_hour, morning and dusk are the nearest strata, `strata.json` has `sun_glare: false`);
+`confidence` and other detector outputs are not ground truth; the hand review of event frames the spec asks for has not been done; compute / FPS is measured on the
+method side. Event timing of splits has a median image-vs-script latency of a few frames (see `event_latency.json`).
 
 ## 20-camera preview set (Dec 10)
 
@@ -255,7 +269,7 @@ out/
     drones_static.npz               id, model, tint, span, group, motion arrays, event member ids
     frames/<frame>.json, frames.jsonl   camera K / R / t, counts (n_visible >= 4 px, n_ignore 1-3 px), distractors, timing, VRAM
     gt_v2/                          clusters.jsonl, drones_gt/<frame>.npz, lineage.json, stats.json
-    gt_eval/                        occupancy/, density/, clusters_spec.jsonl, lineage_spec.json, strata.json, summary.json (see Evaluation ground truth)
+    gt_eval/                        occupancy/, density/, cluster_ids/, terrain_sky/, clusters_spec.jsonl, lineage_spec.json, event_latency.json, strata.json, summary.json
     render_info.json  manifest.json  label_check.json  post/  clip.mp4
   splits/validation.json  splits/validation_frames.txt
 ```
@@ -326,7 +340,8 @@ All with 3,000 drones (60,000 in the park does not fit in 12 GB, see VRAM), 1920
   flyby (oblique_far, clear, vee; frames 1 / 10 / 30 / 50), multi_breakoff (low_up, ring; frames 1 / 30 / 60) and split_merge (mast_golden, sheet; frames 1 / 30 / 60):
   label check PASS on all 13 frames, every drone mask uint32. Frame 1 of converge and flyby has no drone in view, as designed. The drones are small grey specks against the bright sky.
 * Offline (no GPU): all 41 clips plan at their own counts without warnings (`dry-run`); id test PASS at 200k (converge, flyby, split_merge) and 500k; `build_eval_gt.py`
-  run on synthetic 60k and 200k clips (density sums to the number of in-image drones).
+  run on synthetic clips (8,000 drones, 60 frames: split_merge and converge; 60k and 200k earlier): density sums to the number of in-image drones; label check PASS; scripted merge latency in the
+  synthetic split_merge clip -3 frames (split +3), converge stream joins -3 to +2 frames. The terrain / sky mask was checked on real preview depth maps only (see above).
 
 ## Not tested
 

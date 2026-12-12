@@ -182,23 +182,25 @@ def main():
     def maj(a): v, c = np.unique(a, return_counts=True); return int(v[np.argmax(c)])
     scripted = []
     for e in ri.get("events", []):
-        if e["type"] != "split" or not e.get("members_key_b"): continue
+        if e["type"] not in ("split", "merge") or not e.get("members_key_b"): continue
         A = stc[e["members_key_a"]]; B = stc[e["members_key_b"]]; fs = e["start_frame"]; ok = {}
         for f in frames:
             ca = cl_of[f][A]; cb = cl_of[f][B]; ca = ca[ca > 0]; cb = cb[cb > 0]
-            ok[f] = None if (not len(ca) or not len(cb)) else (maj(ca) != maj(cb))
-        hold = RULES["event_hold"]; fi = None; seen_not = False
+            ok[f] = None if (not len(ca) or not len(cb)) else (maj(ca) != maj(cb))      # True: A and B are in different clusters in this frame
+        # split: A and B in one cluster, then in different clusters for event_hold frames; merge: the other way round (same rule, mirrored)
+        want = e["type"] == "split"; hold = RULES["event_hold"]; fi = None; seen_before = False
         for k, f in enumerate(frames):
             if f < fs - 15: continue
-            if ok.get(f) is False: seen_not = True; continue
+            if ok.get(f) is (not want): seen_before = True; continue
             win = [ok.get(g) for g in frames[k:k + hold]]
-            if seen_not and len(win) == hold and all(w is True for w in win): fi = f; break
+            if seen_before and len(win) == hold and all(w is want for w in win): fi = f; break
         support = None; weak = True
         if fi is not None:
             ca = cl_of[fi][A]; cb = cl_of[fi][B]; ca = ca[ca > 0]; cb = cb[cb > 0]; ma, mb = maj(ca), maj(cb)
             support = dict(n_a=int(len(A)), n_a_seen=int(len(ca)), a_in_main=round(float((ca == ma).mean()), 3), n_b=int(len(B)), n_b_seen=int(len(cb)), b_in_main=round(float((cb == mb).mean()), 3), cluster_a=ma, cluster_b=mb)
             weak = len(ca) < min(3, len(A)) or len(cb) < min(3, len(B)) or support["a_in_main"] < RULES["event_support"] or support["b_in_main"] < RULES["event_support"]
-        cands = [x for x in events if x["event"] in ("split", "peel") and fi is not None and abs(x["frame"] - fi) <= 3]
+        kinds = ("split", "peel") if e["type"] == "split" else ("merge", "absorb")
+        cands = [x for x in events if x["event"] in kinds and fi is not None and abs(x["frame"] - fi) <= 3]
         scripted.append(dict(type=e["type"], subtype=e.get("subtype"), scripted_frame=fs, size=int(len(A)), image_frame=fi, delta_frames=None if fi is None else fi - fs, support=support,
                              status=("resolved_weak" if weak else "resolved") if fi is not None else ("not_visible" if all(v is None for v in ok.values()) else "not_resolved_in_image"),
                              lineage_event=min(cands, key=lambda x: abs(x["frame"] - fi)) if cands else None))
