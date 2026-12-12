@@ -16,7 +16,7 @@ MAX_ID = 1_000_000          # drone ids are uint32 in the masks (idmap.MAX_DRONE
 
 def load_config(path=None):
     cfg = json.load(open(path or os.environ.get("VS_CONFIG") or os.path.join(PKG, "config", "valset.json")))
-    if os.environ.get("VS_N"): cfg["n_drones"] = int(os.environ["VS_N"])
+    if os.environ.get("VS_N"): cfg["n_drones"] = int(os.environ["VS_N"]); cfg["_n_override"] = True   # --n / VS_N: one count for every clip
     if os.environ.get("VS_FRAMES"): cfg["frames"] = int(os.environ["VS_FRAMES"])
     if os.environ.get("VS_RES"): cfg["resolution"] = [int(x) for x in os.environ["VS_RES"].lower().split("x")]
     assert 1 <= cfg["n_drones"] <= MAX_ID, f"n_drones must be 1..{MAX_ID}"
@@ -24,6 +24,13 @@ def load_config(path=None):
 
 
 def clip_id(c): return f"{c['pattern']}__{c['camera']}"
+
+
+def clip_n(cfg, c):
+    """drone count of a clip: clip["n_drones"] if the clip sets one, else cfg["n_drones"]. A global override (--n / VS_N) wins over both."""
+    n = int(cfg["n_drones"]) if cfg.get("_n_override") or c.get("n_drones") is None else int(c["n_drones"])
+    assert 1 <= n <= MAX_ID, f"{clip_id(c)}: n_drones must be 1..{MAX_ID}, got {n}"
+    return n
 
 
 def clip_seed(cfg, c): return (int(cfg["seed"]) ^ zlib.crc32(clip_id(c).encode())) & 0x7FFFFFFF
@@ -82,7 +89,7 @@ def cameras(cfg):
 
 def make_plan(cfg, clip, cams=None):
     cams = cams or cameras(cfg); W, H = cfg["resolution"]
-    return Plan(cfg["n_drones"], cfg["frames"], cfg["fps"], cams[clip["camera"]], W, H, clip["pattern"], clip["seed"], park(),
+    return Plan(clip_n(cfg, clip), cfg["frames"], cfg["fps"], cams[clip["camera"]], W, H, clip["pattern"], clip["seed"], park(),
                 spacing=float(cfg.get("drone_spacing_m", 2.0)), params=clip.get("params"))
 
 
@@ -96,13 +103,15 @@ def main():
     ap = argparse.ArgumentParser(); ap.add_argument("cmd", choices=["list", "dry-run", "cameras"]); ap.add_argument("--out", default=None)
     a = ap.parse_args(); cfg = load_config(); cl = clips(cfg)
     if a.cmd == "list":
-        for c in cl: print(f"{c['clip_id']:28s} seed {c['seed']:>10d}  params {c.get('params', {})}")
-        print(f"{len(cl)} clips x {cfg['frames']} frames, {cfg['n_drones']} drones, {cfg['resolution'][0]}x{cfg['resolution'][1]}"); return
+        for c in cl: print(f"{c['clip_id']:28s} seed {c['seed']:>10d}  n_drones {clip_n(cfg, c):>7d}  params {c.get('params', {})}")
+        print(f"{len(cl)} clips x {cfg['frames']} frames, default {cfg['n_drones']} drones, {sum(clip_n(cfg, c) for c in cl)} drone-clips, "
+              f"{cfg['resolution'][0]}x{cfg['resolution'][1]}"); return
     cams = cameras(cfg)
     if a.cmd == "cameras":
         print(json.dumps({k: cam_json(v) for k, v in cams.items()}, indent=1)); return
     out = a.out or os.path.join(os.getcwd(), "valset_out"); os.makedirs(os.path.join(out, "plans"), exist_ok=True); ok = True
-    print(f"dry run: {len(cl)} clips, N={cfg['n_drones']} (max id {cfg['n_drones']} <= {MAX_ID}), {cfg['frames']} frames, {cfg['resolution']}")
+    print(f"dry run: {len(cl)} clips, default N={cfg['n_drones']}{' (global override)' if cfg.get('_n_override') else ''}, max id <= {MAX_ID}, {cfg['frames']} frames, {cfg['resolution']}")
+    print(f"{'clip_id':26s} {'N':>7s}  groups  in-frame     span px med  min cam dist  clearance  lift")
     for c in cl:
         t0 = time.time(); p = make_plan(cfg, c, cams); sm = p.summary()
         rec = dict(clip_id=c["clip_id"], pattern=c["pattern"], camera=cam_json(cams[c["camera"]]), seed=c["seed"], n_drones=p.N, n_groups=p.G, frames=p.F,
@@ -113,7 +122,7 @@ def main():
         if max(fin) < 0.2: warn.append("swarm mostly out of frame")
         if clr < -1e-6: warn.append(f"clearance {clr} m < 0")
         ok &= not warn
-        print(f"{c['clip_id']:26s} groups {p.G:3d}  in-frame {min(fin):.2f}-{max(fin):.2f}  span px med {sm[len(sm)//2]['span_px_median']}  "
+        print(f"{c['clip_id']:26s} {p.N:7d}  groups {p.G:3d}  in-frame {min(fin):.2f}-{max(fin):.2f}  span px med {sm[len(sm)//2]['span_px_median']}  "
               f"min cam dist {min(s['min_cam_dist_m'] for s in sm):6.1f} m  clearance {clr:5.2f} m  lift {p.lift.max():5.1f} m  {time.time()-t0:4.1f}s  {' / '.join(warn)}")
     print("DRY_RUN_OK" if ok else "DRY_RUN_WARNINGS"); sys.exit(0)
 

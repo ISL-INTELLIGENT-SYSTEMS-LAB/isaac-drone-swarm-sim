@@ -1,10 +1,16 @@
-# validation_set_60k: drone-swarm validation set for U-Net testing (photoreal park, 60,000 drones by default, ids ready for 100k-200k)
+# validation_set_60k: drone-swarm validation set for U-Net testing (photoreal park, 2,000 to 500,000 drones per clip, 32-bit ids)
 
-Renders a held-out validation set: 33 clips (6 motion patterns x 27 camera viewpoints), 60,000 drones per clip by default,
+Renders a held-out validation set: 41 clips (10 motion patterns, 6 formation shapes, 27 camera viewpoints), a drone count per clip
+(2,000 to 500,000; config default 60,000),
 1920x1080, path traced, in the full photoreal park of `data_collection_v2` (5,224 instanced trees, 3D grass and undergrowth,
-photogrammetry ground) under 5 real-HDRI skies / weathers (clear midday, partly cloudy, overcast, hazy/misty, golden hour;
+photogrammetry ground) under 8 real-HDRI skies / weathers (clear midday, partly cloudy, overcast, hazy/misty, golden hour, morning, dusk, night;
 Poly Haven pure-sky HDRIs, CC0) with the sun matched to each HDRI and no light disc in view). Every drone has its own
-32-bit id in the masks (lossless uint32, so 100k-200k drones fit); per-frame labels, GT v2 clusters, manifests and a validation split are written next to the images.
+32-bit id in the masks (lossless uint32, so 100k-500k drones fit); per-frame labels, GT v2 clusters, manifests and a validation split are written next to the images.
+
+**Hardware.** The clips are meant for 24 GB GPUs (RTX 4090). A 12 GB card (RTX 3060) can render single preview frames at 3,000 drones
+but cannot render clips: on the development machine the clip render crashes with an access violation right after the drone groups are
+authored, even for the plain cruise pattern, and 60,000 drones did not fit in 12 GB earlier. Treat that as a VRAM limit. Nothing in this package
+was rendered as a full clip on a 12 GB card, and no 100k+ clip has been rendered at all (see Not tested).
 
 The scene is built by the unchanged `data_collection_v2/tools/gen_fma_v2.py` (its showcase hook runs `tools/render_clip.py`),
 so trees, grass, ground and exposure are the production ones. Nothing outside `validation_set_60k/` is modified.
@@ -13,11 +19,11 @@ so trees, grass, ground and exposure are the production ones. Nothing outside `v
 
 | File | What it does |
 |---|---|
-| `config/valset.json` | the set: seed, drone count, frames, resolution, renderer, light, post, drone models / tints, 27 cameras, 33 clips |
+| `config/valset.json` | the set: seed, drone count, frames, resolution, renderer, light, post, drone models / tints, 27 cameras, 41 clips (each may set `n_drones`) |
 | `scripts/run_valset.sh` | Linux driver (tmux, GPU choice, preview, dry run, resumable) |
 | `tools/valset_launch.py` | setup / dry-run / preview / render / post / finalize / status (called by the script) |
 | `tools/valset_spec.py` | clips, per-clip seeds, camera placement, motion plans; `list`, `cameras`, `dry-run` (no GPU) |
-| `tools/swarm_motion.py` | seeded motion patterns (cruise, split, breakoff, peeloff, enter, approach), tree / ground clearance |
+| `tools/swarm_motion.py` | seeded motion patterns (cruise, split, breakoff, peeloff, enter, approach, multi_breakoff, converge, flyby, split_merge), formation shapes, tree / ground clearance |
 | `tools/park_geom.py` | park geometry (tree line, canopy heights, clearings, sky openness), camera search, projection |
 | `tools/render_clip.py` | runs inside Isaac Sim: sky + sun, instanceable drones in batches, per-frame images and labels |
 | `tools/variants.py` | the 9 instanceable drone variants (3 models x 3 tints) |
@@ -27,7 +33,8 @@ so trees, grass, ground and exposure are the production ones. Nothing outside `v
 | `tools/post_fx.py` | camera-model post (haze, motion blur for every drone id, lens, noise, tone) -> `rgb/` |
 | `tools/label_check.py` | label check (resolution-aware) |
 | `tools/blur_check.py` | motion-blur check per drone id (ids >= 1000 included) |
-| `tools/build_gt_v2_valset.py` | GT v2 (same rules as `swarm_detection/gt_v2`), resolution-aware, scales to 60k drones |
+| `tools/build_gt_v2_valset.py` | GT v2 (same rules as `swarm_detection/gt_v2`), resolution-aware, scales to 60k-500k drones |
+| `tools/build_eval_gt.py` | evaluation GT for the metric suite: occupancy, density, spec-format polygons and lineage, strata (`gt_eval/`); run by `finalize` |
 | `tools/make_split.py` | `out/splits/validation.json` + `validation_frames.txt` |
 | `tools/id_mapping_test.py` | offline 60k id-mapping test (no GPU) |
 | `ASSETS.md` | where the scene assets and the sky come from |
@@ -71,6 +78,52 @@ Camera positions are found by a deterministic search (tree trunks, foliage dista
 **breakoff** (a subgroup leaves), **peeloff** (many single drones leave the main swarm), **enter** (the swarm enters from
 outside the frame), **approach** (the swarm flies toward the camera). The scripted events (frame, member ids) are in
 `render_info.json` / `manifest.json` and in `drones_static.npz`.
+
+## Drone counts, patterns and shapes (Dec 11)
+
+**Per-clip drone count.** A clip may set `"n_drones"`; otherwise `n_drones` of the config (60,000) is used. `--n` / `VS_N` still overrides
+every clip (smoke tests). The 41 clips use 2,000 (4 clips), 5,000 (4), 10,000 (4), 30,000 (4), 60,000 (14), 100,000 (4), 200,000 (4) and
+500,000 (3): 3,728,000 drones in total over 2,460 frames. `valset_spec.py list` prints each clip's count; `dry-run` plans every clip at its
+own count. Above 60,000 drones the swarm is moved back from the camera by (N / 60,000)^(1/3) (`params.dist_ref_n`, `params.dist_m`
+override), so it still fits the frame; the drones then get smaller (median ~4 px at 60k, ~2.6-3 px at 200k, ~2 px at 500k). Drones under
+4 px are in the "ignore" tier of GT v2, so at 200k+ most drones are ignore-tier. Plans at 60,000 are bit-identical to the earlier code.
+`valset_launch.py preview --preview-clip <clip_id> --frame-list 1,30,60` renders a clip's own motion on a few frames through the preview path.
+
+**New patterns** (`tools/swarm_motion.py`):
+
+| Pattern | What happens | Starts out of frame |
+|---|---|---|
+| `multi_breakoff` | 3-5 chunks (8-16 % each) leave the main swarm one after another in different directions | no |
+| `converge` | 4-6 groups start outside the frame (sides, top) and fly in and join into one swarm | yes |
+| `flyby` | the whole swarm starts outside the frame, crosses the view, leaves on the other side, a trailing group lags behind | yes |
+| `split_merge` | splits into 2-3 groups that drift apart, then merge again before the end | no |
+
+**Formation shapes** (`params.shape`, any pattern): `ellipsoid` (default), `sphere`, `sheet` (thin wall facing the camera), `column`
+(long thin line), `ring` (standing torus, facing the camera), `vee` (V / chevron). Shapes are jittered grids (+-0.2 spacing), so
+the grid can show faintly at 2 m spacing. The ring on a camera that is low and close needs a large lift at 60k+ drones (tens to hundreds of
+metres above the tree tops); the clips use it on `mast_20m` instead.
+Partial in-frame clips are intended: flyby and split_merge clips deliberately lose part or most of the swarm for some frames.
+
+Clips with the new patterns: `multi_breakoff__mast_20m` (ring, 30k), `multi_breakoff__corner_low` (column, 5k), `converge__zenith` (sphere, 60k),
+`converge__wide_angle` (vee, 2k), `flyby__mast_golden` (sheet, 200k), `flyby__field_low` (column, 10k), `split_merge__mast_oblique`
+(sphere, 3 parts, 500k), `split_merge__edge_field` (vee, 100k). Plans at 3,000 drones were rendered as previews for converge, flyby,
+multi_breakoff and split_merge (see Test results); the exact clips above at their counts were not rendered.
+
+## Evaluation ground truth (`gt_eval/`, `tools/build_eval_gt.py`)
+
+Built after `gt_v2/` by `finalize` (or `python tools/build_eval_gt.py <clip>`), from the masks, `drones/*.npz` and `gt_v2/` already on disk:
+
+| File | Content | Metric it serves |
+|---|---|---|
+| `occupancy/<f>.npz` `occ` | uint8 (H, W), 1 where a drone has a mask pixel | occupancy IoU / Dice |
+| `density/<f>.npz` `density`, `count`, `n_points` | every in-image drone centre (also drones with 0 mask pixels) splatted, Gaussian sigma 2 px; `count` = drones per pixel before smoothing; sums to `n_points` | density maps, count MAE / RMSE per cluster |
+| `clusters_spec.jsonl` | per frame: `timestamp`, `cluster_id`, `polygon` (outer contour of the cluster, ~2 px simplification), `centroid` (mean of the cluster's drone centres), `area_px`, `est_count`, `state` (confirmed / tentative) | cluster F1, boundary, centroid error |
+| `lineage_spec.json` | events birth / death / split / merge in the spec convention (a split ends the parent id, every child gets a new id; a merge ends all parents, the child gets a new id; ids never reused) with the mapping to the gt_v2 ids; the gt_v2 events (largest part keeps the parent id) are included | split / merge F1, lineage matching, ID policy flag |
+| `strata.json` | sky, camera, pattern, drone count, density class, motion class, tree-line camera, starts out of view, event counts | per-stratum reporting |
+| `summary.json` | per-frame totals | |
+
+Not covered: sun glare (no sky has a sun disc in view by design; golden_hour and dusk are the nearest strata). Spec terms such as `confidence` are
+detector outputs, not ground truth.
 
 ## 20-camera preview set (Dec 10)
 
@@ -128,7 +181,7 @@ A variant may set `sun_override` (elevation, sun:sky ratio, colour) for an HDRI 
 
 ## Settings (config/valset.json)
 
-* 60,000 drones, 2.0 m spacing, 60 frames per clip at 10 fps, 1920x1080. 33 clips = 1,980 frames.
+* Default 60,000 drones (41 clips, each with its own count, see above), 2.0 m spacing, 60 frames per clip at 10 fps, 1920x1080. 41 clips = 2,460 frames.
 * Path tracing: 32 spp x 8 subframes = 256 spp, 8 bounces, OptiX denoiser, 2k ground scans (same as the approved photoreal clip).
 * Light: one weather variant per clip (see Weather), dome intensity 1323 on the de-sunned sky (irradiance normalised to 1), sun
   DistantLight at the HDRI sun's elevation with its colour and sun:sky ratio; clear_midday = the approved clip: elevation 42.926 deg,
@@ -145,7 +198,7 @@ A variant may set `sun_override` (elevation, sun:sky ratio, colour) for an HDRI 
 * Post: shutter 1/100 s motion blur along each drone's image velocity, haze (visibility 20 km in clear weather, see Weather), chromatic aberration, lens softness,
   vignette, sensor noise, tone curve; exposure locked per clip on its middle frame.
 
-Overrides: `--n` (any count up to 1,000,000 as far as ids go; 100k-200k is the intended range), `--frames`, `--res WxH`, `--clips`. A changed count / frame count / resolution needs its own `--out` folder.
+Overrides: `--n` (one count for every clip, up to 1,000,000 as far as ids go), `--frames`, `--res WxH`, `--clips`. A changed count / frame count / resolution needs its own `--out` folder.
 
 ## On the render machine (Linux, 2x RTX 4090)
 
@@ -161,7 +214,7 @@ Isaac Sim's python is `~/isaacsim/python.sh` (change with `--isaac`).
    tmux new -s valset
    ```
    Detach with **Ctrl+b then d**. Re-attach later with `tmux attach -t valset` (`tmux ls` lists sessions).
-3. Dry run (no rendering: downloads / de-suns the sky, places the cameras, plans all 33 clips, prints what would run):
+3. Dry run (no rendering: downloads / de-suns the sky, places the cameras, plans all 41 clips, prints what would run):
    ```
    bash validation_set_60k/scripts/run_valset.sh --dry-run
    ```
@@ -202,6 +255,7 @@ out/
     drones_static.npz               id, model, tint, span, group, motion arrays, event member ids
     frames/<frame>.json, frames.jsonl   camera K / R / t, counts (n_visible >= 4 px, n_ignore 1-3 px), distractors, timing, VRAM
     gt_v2/                          clusters.jsonl, drones_gt/<frame>.npz, lineage.json, stats.json
+    gt_eval/                        occupancy/, density/, clusters_spec.jsonl, lineage_spec.json, strata.json, summary.json (see Evaluation ground truth)
     render_info.json  manifest.json  label_check.json  post/  clip.mp4
   splits/validation.json  splits/validation_frames.txt
 ```
@@ -220,7 +274,7 @@ per-drone arrays are in `drones/<frame>.npz` because 60,000 drones per JSON line
   `frames.jsonl` equal to `frames/*.json`. Run by `finalize` on every clip.
 * `tools/blur_check.py <clip> <frame>`: post with and without motion blur; PASS only if every moving drone in the mask changed,
   including all ids >= 1000 (the older post blurred ids 1..999 only).
-* `tools/id_mapping_test.py --n 200000 --synthetic-clip /tmp/synth200k`: offline id test at 60k / 200k (see Test results).
+* `tools/id_mapping_test.py --n 200000 --synthetic-clip /tmp/synth200k [--clip <clip_id>]`: offline id test at 60k / 200k / 500k (see Test results).
 
 ## Time and memory (estimates)
 
@@ -228,10 +282,10 @@ These are **estimates**, not measurements on the 4090s:
 
 * Per frame at 1920x1080, 256 spp, park scene: measured on an RTX 3060 12 GB with 3,000 drones: ~56 s per steady frame (see Test
   results). An RTX 4090 is typically ~2-3x faster than a 3060 in path tracing, and 60,000 drones add per-frame label work
-  (~2-5 s). **Estimate: about 25-60 s per frame on one 4090**, i.e. 1,980 frames ~ 14-33 h on one GPU, ~ 7-17 h on two.
+  (~2-5 s). **Estimate: about 25-60 s per frame on one 4090**, i.e. 2,460 frames at 60k ~ 17-41 h on one GPU, ~ 9-21 h on two (the 100k-500k clips cost more per frame, the 2k-30k clips less; not measured above 60k).
 * Scene build per Isaac process (park + drones): a few minutes; 60,000 drones took ~130 s to author in the earlier drones-only
-  scale test. Each clip is its own process, so this is paid 33 times (estimate: ~2.5 h in total).
-* Post: a few seconds per frame per CPU process (`-j`). Disk: ~20 MB per frame measured at 3,000 drones (HDR .npy 12.4 MB, rgb 2.8 MB, rgb_clean / rgb_raw similar; estimate ~40-50 GB for 1,980 frames at 60k). A uint32 drone mask .npz is ~0.3 MB at 60k drones and ~1 MB at 200k (synthetic test, 1920x1080), 16-45 KB at 3,000 drones (rendered test).
+  scale test. Each clip is its own process, so this is paid 41 times (estimate: ~3 h in total).
+* Post: a few seconds per frame per CPU process (`-j`). Disk: ~20 MB per frame measured at 3,000 drones (HDR .npy 12.4 MB, rgb 2.8 MB, rgb_clean / rgb_raw similar; estimate ~50-60 GB for 2,460 frames at the mixed counts). A uint32 drone mask .npz is ~0.3 MB at 60k drones and ~1 MB at 200k (synthetic test, 1920x1080), 16-45 KB at 3,000 drones (rendered test).
 
 VRAM:
 
@@ -268,11 +322,18 @@ All with 3,000 drones (60,000 in the park does not fit in 12 GB, see VRAM), 1920
 * Offline id tests (synthetic masks, no rendering): 60,000 and 200,000 drones (134,465 ids > 65,535 present), all checks PASS;
   uint32 mask .npz ~0.33 MB (60k) / ~1 MB (200k) per frame.
 
+* Swarm patterns (Dec 11, 3,000 drones, 1080p, path traced, 12 GB card, `preview --preview-clip`): converge (field_wide, morning, sphere; frames 1 / 19 / 60),
+  flyby (oblique_far, clear, vee; frames 1 / 10 / 30 / 50), multi_breakoff (low_up, ring; frames 1 / 30 / 60) and split_merge (mast_golden, sheet; frames 1 / 30 / 60):
+  label check PASS on all 13 frames, every drone mask uint32. Frame 1 of converge and flyby has no drone in view, as designed. The drones are small grey specks against the bright sky.
+* Offline (no GPU): all 41 clips plan at their own counts without warnings (`dry-run`); id test PASS at 200k (converge, flyby, split_merge) and 500k; `build_eval_gt.py`
+  run on synthetic 60k and 200k clips (density sums to the number of in-image drones).
+
 ## Not tested
 
+* Any clip render on a 12 GB card (crashes, see Hardware) and any clip at 100k+ drones; the clips with the new patterns at their counts.
 * Anything on the 4090 machine: Linux paths, `run_valset.sh` end to end with Isaac Sim, two-GPU split, GPU pinning on a multi-GPU
   machine, 60,000 drones in the park (only the id logic was tested at 60k, offline), the time estimates above.
-* Full 60-frame clips and all 33 clips (only preview frames and 2 frames of one clip were rendered); clips in the weather variants
+* Full 60-frame clips and all 41 clips (only preview frames and 2 frames of one clip were rendered); clips in the weather variants
   other than the high_far previews; the other 6 cameras in the 4 non-clear weathers.
 * Whether Kit honours `visibleInPrimaryRay = false` on the lights (the discs are kept out by geometry; see Settings).
 * 20-camera preview set (3,000 drones, 1080p, path traced): label check PASS on all 20 frames. horizon_vis 0.000 on all 20 cameras.

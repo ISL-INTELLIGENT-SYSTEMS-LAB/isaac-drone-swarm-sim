@@ -21,7 +21,7 @@ def log(*a):
 
 
 def apply_overrides(a):
-    if a.n: os.environ["VS_N"] = str(a.n)
+    if a.n: os.environ["VS_N"] = str(a.n); os.environ["VS_N_FORCE"] = "1"
     if a.frames: os.environ["VS_FRAMES"] = str(a.frames)
     if a.res: os.environ["VS_RES"] = a.res
     if a.clips: os.environ["VS_CLIPS"] = a.clips
@@ -126,7 +126,7 @@ def cmd_setup(a, out):
 
 
 def cmd_dry(a, out):
-    cfg = config_for(out, a); env = dict(os.environ, VS_N=str(cfg["n_drones"]), VS_FRAMES=str(cfg["frames"]), VS_RES="%dx%d" % tuple(cfg["resolution"]))
+    cfg = config_for(out, a); env = dict(os.environ, VS_FRAMES=str(cfg["frames"]), VS_RES="%dx%d" % tuple(cfg["resolution"]))
     if a.clips: env["VS_CLIPS"] = a.clips
     return subprocess.call([sys.executable, os.path.join(HERE, "valset_spec.py"), "dry-run", "--out", out], env=env)
 
@@ -138,6 +138,14 @@ def cmd_preview(a, out):
     if a.pairs:                       # explicit (camera:weather) pairs, e.g. the 20-camera set of config "preview_set"
         pj = [(p.split(":")[1], p.split(":")[0]) for p in a.pairs.split(",")]
         for w, c in pj: VSS.clip_weather(cfg, {}, w); assert c in cfg["cameras"], c
+    if a.preview_clip:                # one clip's own motion on --frame-list frames: out/preview/<weather>/<clip_id>/
+        c = [x for x in VSS.clips(cfg) if x["clip_id"] == a.preview_clip][0]; w = VSS.clip_weather(cfg, c)
+        job = base_job(a, cfg, out, "preview", [w]); fl = [int(x) for x in (a.frame_list or "1").split(",")]
+        job.update(out=os.path.join(out, "preview"), preview_jobs=[(w, c["camera"])], preview_clip=c, preview_frames=fl); os.makedirs(job["out"], exist_ok=True)
+        rc = run_isaac(a, cfg, job, f"previewclip_{c['clip_id']}_gpu{a.gpu}", out)
+        if rc == 0 and not a.no_post:
+            d = os.path.join(out, "preview", w, c["clip_id"]); subprocess.call([sys.executable, os.path.join(HERE, "post_fx.py"), d, "-j", "1", "--exp", str((cfg["cameras"].get(c["camera"]) or {}).get("post_exp", "auto"))])
+        return rc
     if a.shard: i, n = [int(x) for x in a.shard.split("/")]; pj = [p for k, p in enumerate(pj) if k % n == i]
     todo = [(w, c) for w, c in pj if not glob.glob(os.path.join(out, "preview", w, c, "frames", "*.json"))]
     if not todo: log("preview: every (weather, camera) already has its frame (delete out/preview/<weather>/<camera> to redo)"); return 0
@@ -198,6 +206,7 @@ def finalize_clip(a, cfg, d, cid):
         import label_check; res = label_check.check_clip(d, a.sample); json.dump(res, open(os.path.join(d, "label_check.json"), "w"), indent=1)
         lc = dict(PASS=res["PASS"], frames_checked=res["frames_checked"], frames_failed=res["frames_failed"]); log("label check", cid, "PASS" if res["PASS"] else "FAIL", res["frames_failed"][:10])
     if not a.no_gt: subprocess.call([sys.executable, os.path.join(HERE, "build_gt_v2_valset.py"), d])
+    if not a.no_gt: subprocess.call([sys.executable, os.path.join(HERE, "build_eval_gt.py"), d])   # spec metric GT: occupancy, density, spec polygons, spec lineage, strata
     n_rgb = len(glob.glob(os.path.join(d, "rgb", "*.png")))
     if a.mp4 and n_rgb and shutil.which("ffmpeg"):
         subprocess.call(["ffmpeg", "-y", "-loglevel", "error", "-framerate", str(cfg["fps"]), "-start_number", str(int(os.path.basename(fr[0])[:6])), "-i", os.path.join(d, "rgb", "%06d.png"),
@@ -254,7 +263,7 @@ def main():
     ap.add_argument("--clips"); ap.add_argument("--shard", help="i/n: this process takes clips (or preview cameras) i, i+n, ... (two GPUs: 0/2 and 1/2)")
     ap.add_argument("--n", type=int); ap.add_argument("--frames", type=int, help="frames per clip"); ap.add_argument("--res", help="WxH")
     ap.add_argument("--frame-list", help="render / post only these frames (1-based), e.g. 1,2"); ap.add_argument("--quality", choices=["max", "preview"])
-    ap.add_argument("--cameras"); ap.add_argument("--pairs", help="preview: camera:weather,camera:weather,... (instead of weather x camera)"); ap.add_argument("--preview-frame", type=int); ap.add_argument("--no-post", action="store_true")
+    ap.add_argument("--cameras"); ap.add_argument("--pairs", help="preview: camera:weather,camera:weather,... (instead of weather x camera)"); ap.add_argument("--preview-frame", type=int); ap.add_argument("--preview-clip", help="preview: render this clip's own motion on --frame-list frames (one Isaac process)"); ap.add_argument("--no-post", action="store_true")
     ap.add_argument("--isaac"); ap.add_argument("--sky-src"); ap.add_argument("--dry-run", action="store_true"); ap.add_argument("--keep-going", action="store_true")
     ap.add_argument("-j", "--jobs", type=int, default=6); ap.add_argument("--sample", type=int, default=0); ap.add_argument("--no-check", action="store_true")
     ap.add_argument("--no-gt", action="store_true"); ap.add_argument("--mp4", action="store_true")

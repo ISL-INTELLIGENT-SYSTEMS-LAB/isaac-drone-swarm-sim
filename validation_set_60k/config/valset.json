@@ -880,17 +880,20 @@
     {
       "pattern": "cruise",
       "camera": "path_level",
-      "weather": "clear_midday"
+      "weather": "clear_midday",
+      "n_drones": 2000
     },
     {
       "pattern": "cruise",
       "camera": "high_far",
-      "weather": "partly_cloudy"
+      "weather": "partly_cloudy",
+      "n_drones": 100000
     },
     {
       "pattern": "split",
       "camera": "low_up",
-      "weather": "overcast"
+      "weather": "overcast",
+      "n_drones": 30000
     },
     {
       "pattern": "split",
@@ -903,7 +906,8 @@
     {
       "pattern": "breakoff",
       "camera": "path_level",
-      "weather": "hazy_misty"
+      "weather": "hazy_misty",
+      "n_drones": 5000
     },
     {
       "pattern": "breakoff",
@@ -918,7 +922,8 @@
     {
       "pattern": "peeloff",
       "camera": "under_canopy",
-      "weather": "clear_midday"
+      "weather": "clear_midday",
+      "n_drones": 10000
     },
     {
       "pattern": "enter",
@@ -933,7 +938,8 @@
     {
       "pattern": "enter",
       "camera": "inside_edge",
-      "weather": "partly_cloudy"
+      "weather": "partly_cloudy",
+      "n_drones": 200000
     },
     {
       "pattern": "approach",
@@ -943,17 +949,20 @@
     {
       "pattern": "approach",
       "camera": "low_up",
-      "weather": "clear_midday"
+      "weather": "clear_midday",
+      "n_drones": 500000
     },
     {
       "pattern": "split",
       "camera": "trunks_look_up",
-      "weather": "clear_midday"
+      "weather": "clear_midday",
+      "n_drones": 10000
     },
     {
       "pattern": "peeloff",
       "camera": "gap_overhead",
-      "weather": "morning"
+      "weather": "morning",
+      "n_drones": 5000
     },
     {
       "pattern": "enter",
@@ -963,12 +972,14 @@
     {
       "pattern": "breakoff",
       "camera": "forest_floor",
-      "weather": "overcast"
+      "weather": "overcast",
+      "n_drones": 2000
     },
     {
       "pattern": "cruise",
       "camera": "trunks_oblique",
-      "weather": "dusk"
+      "weather": "dusk",
+      "n_drones": 30000
     },
     {
       "pattern": "split",
@@ -978,7 +989,8 @@
     {
       "pattern": "approach",
       "camera": "canopy_perch",
-      "weather": "partly_cloudy"
+      "weather": "partly_cloudy",
+      "n_drones": 100000
     },
     {
       "pattern": "enter",
@@ -988,7 +1000,8 @@
     {
       "pattern": "breakoff",
       "camera": "field_wide",
-      "weather": "morning"
+      "weather": "morning",
+      "n_drones": 200000
     },
     {
       "pattern": "enter",
@@ -998,7 +1011,8 @@
     {
       "pattern": "cruise",
       "camera": "ground_close",
-      "weather": "overcast"
+      "weather": "overcast",
+      "n_drones": 5000
     },
     {
       "pattern": "split",
@@ -1006,7 +1020,8 @@
       "weather": "golden_hour",
       "params": {
         "parts": 3
-      }
+      },
+      "n_drones": 100000
     },
     {
       "pattern": "breakoff",
@@ -1016,7 +1031,8 @@
     {
       "pattern": "peeloff",
       "camera": "oblique_far",
-      "weather": "clear_midday"
+      "weather": "clear_midday",
+      "n_drones": 30000
     },
     {
       "pattern": "split",
@@ -1026,12 +1042,14 @@
     {
       "pattern": "enter",
       "camera": "wide_angle",
-      "weather": "partly_cloudy"
+      "weather": "partly_cloudy",
+      "n_drones": 500000
     },
     {
       "pattern": "cruise",
       "camera": "zenith",
-      "weather": "clear_midday"
+      "weather": "clear_midday",
+      "n_drones": 10000
     },
     {
       "pattern": "approach",
@@ -1041,12 +1059,87 @@
     {
       "pattern": "breakoff",
       "camera": "mast_oblique",
-      "weather": "partly_cloudy"
+      "weather": "partly_cloudy",
+      "n_drones": 2000
     },
     {
       "pattern": "peeloff",
       "camera": "mast_golden",
-      "weather": "golden_hour"
+      "weather": "golden_hour",
+      "n_drones": 200000
+    },
+    {
+      "pattern": "multi_breakoff",
+      "camera": "mast_20m",
+      "weather": "night",
+      "n_drones": 30000,
+      "params": {
+        "shape": "ring"
+      }
+    },
+    {
+      "pattern": "multi_breakoff",
+      "camera": "corner_low",
+      "weather": "morning",
+      "n_drones": 5000,
+      "params": {
+        "shape": "column"
+      }
+    },
+    {
+      "pattern": "converge",
+      "camera": "zenith",
+      "weather": "clear_midday",
+      "n_drones": 60000,
+      "params": {
+        "shape": "sphere"
+      }
+    },
+    {
+      "pattern": "converge",
+      "camera": "wide_angle",
+      "weather": "partly_cloudy",
+      "n_drones": 2000,
+      "params": {
+        "shape": "vee"
+      }
+    },
+    {
+      "pattern": "flyby",
+      "camera": "mast_golden",
+      "weather": "golden_hour",
+      "n_drones": 200000,
+      "params": {
+        "shape": "sheet"
+      }
+    },
+    {
+      "pattern": "flyby",
+      "camera": "field_low",
+      "weather": "dusk",
+      "n_drones": 10000,
+      "params": {
+        "shape": "column"
+      }
+    },
+    {
+      "pattern": "split_merge",
+      "camera": "mast_oblique",
+      "weather": "partly_cloudy",
+      "n_drones": 500000,
+      "params": {
+        "shape": "sphere",
+        "parts": 3
+      }
+    },
+    {
+      "pattern": "split_merge",
+      "camera": "edge_field",
+      "weather": "hazy_misty",
+      "n_drones": 100000,
+      "params": {
+        "shape": "vee"
+      }
     }
   ],
   "weather": {

@@ -18,7 +18,12 @@ from park_geom import unit as _unit, basis as PG_basis
 from common import asset_url
 from pxr import Vt
 CFG = VS_JOB["cfg"]; MODE = VS_JOB["mode"]; OUTR = VS_JOB["out"]; GPU = int(VS_JOB.get("gpu", 0))
-RTS = int(os.environ["RT"]); FPS_ = float(CFG["fps"]); NDR = int(CFG["n_drones"]); assert NDR <= IDM.MAX_DRONES
+RTS = int(os.environ["RT"]); FPS_ = float(CFG["fps"]); NDR = int(CFG["n_drones"])
+# per-clip drone count: clip["n_drones"] (clip jobs and preview --preview-clip); --n (VS_N_FORCE) overrides every clip; plain previews use the default
+_CLIPJ = VS_JOB.get("clip") or VS_JOB.get("preview_clip")
+if _CLIPJ is not None and _CLIPJ.get("n_drones") is not None and not (os.environ.get("VS_N_FORCE") or CFG.get("_n_override")):
+    NDR = int(_CLIPJ["n_drones"])
+assert 1 <= NDR <= IDM.MAX_DRONES, NDR
 assert (W, H) == tuple(CFG["resolution"]), ((W, H), CFG["resolution"])
 def gpu_mb():
     try: return int(subprocess.check_output(["nvidia-smi", f"--id={GPU}", "--query-gpu=memory.used", "--format=csv,noheader,nounits"], timeout=10).decode().split()[0])
@@ -93,6 +98,10 @@ else:   # preview: one frame per camera, cruise formation (same drones and same 
         if cn not in _PL: _PL[cn] = Plan(NDR, int(CFG["frames"]), FPS_, CAMS[cn], W, H, "cruise", PSEED, PARK_, spacing=float(CFG.get("drone_spacing_m", 2.0)))
         return _PL[cn]
     JOBS = [dict(out=os.path.join(OUTR, wn, cn), cam=cn, plan=_pplan(cn), frames=[PF], seed=PSEED, weather=wn) for wn, cn in VS_JOB["preview_jobs"]]
+    if VS_JOB.get("preview_clip"):   # a clip's own pattern / seed on a few frames, through the preview path (one job)
+        CLIP = VS_JOB["preview_clip"]; wn = VS_JOB["preview_jobs"][0][0]
+        JOBS = [dict(out=os.path.join(OUTR, wn, CLIP["clip_id"]), cam=CLIP["camera"], plan=Plan(NDR, int(CFG["frames"]), FPS_, CAMS[CLIP["camera"]], W, H, CLIP["pattern"],
+                     CLIP["seed"], PARK_, spacing=float(CFG.get("drone_spacing_m", 2.0)), params=CLIP.get("params")), frames=VS_JOB["preview_frames"], seed=CLIP["seed"], weather=wn)]
 P0 = JOBS[0]["plan"]; NG = P0.G; NB = P0.J.shape[2]
 # ---------------------------------------------------------------- drone variants (instanceable)
 DM = CFG["drone_models"]; MODELS = list(DM["models"]); TINTS = DM["tints"]

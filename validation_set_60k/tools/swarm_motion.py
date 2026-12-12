@@ -11,7 +11,8 @@ import math
 import numpy as np
 from park_geom import unit, basis, project
 
-PATTERNS = ("cruise", "split", "breakoff", "peeloff", "enter", "approach")
+PATTERNS = ("cruise", "split", "breakoff", "peeloff", "enter", "approach", "multi_breakoff", "converge", "flyby", "split_merge")
+SHAPES = ("ellipsoid", "ring", "vee", "sheet", "column", "sphere")
 N_BUCKETS = 8
 
 
@@ -25,17 +26,41 @@ def rotz_apply(O, yaw):
     return np.stack([c * O[..., 0] - s * O[..., 1], s * O[..., 0] + c * O[..., 1], O[..., 2]], -1)
 
 
-def formation(N, spacing, rng, aspect=(1.0, 0.5, 0.3)):
-    """N offsets (swarm-local u = right, v = depth, w = up; metres) on a jittered grid inside an ellipsoid; jitter +-0.2 spacing,
-    so neighbouring drones are >= 0.6 x spacing apart (no N x N check needed). Returns (N, 3) and the ellipsoid semi-axes."""
-    a_, b_, c_ = aspect
-    k = (N * spacing ** 3 / (4.0 / 3.0 * math.pi * a_ * b_ * c_)) ** (1.0 / 3.0) * 1.12
-    ax = np.array([a_, b_, c_]) * k
-    gs = [np.arange(-math.ceil(x / spacing), math.ceil(x / spacing) + 1) * spacing for x in ax]
-    U, V, Wg = np.meshgrid(*gs, indexing="ij"); G = np.c_[U.ravel(), V.ravel(), Wg.ravel()]
-    r = np.sqrt(((G / ax) ** 2).sum(1)); assert len(G) >= N, (len(G), N)
+def formation(N, spacing, rng, aspect=(1.0, 0.5, 0.3), shape="ellipsoid"):
+    """N offsets (swarm-local u = right, v = depth, w = up; metres) on a jittered grid inside a shape; jitter +-0.2 spacing,
+    so neighbouring drones are >= 0.6 x spacing apart (no N x N check needed). Returns (N, 3) and the half extents.
+    shape: ellipsoid (semi-axes ~ aspect), sphere, sheet (thin wall facing the camera), column (long thin line), ring (torus standing
+    in the u-w plane, facing the camera), vee (V / chevron in the u-w plane). Any N up to 1,000,000."""
+    assert shape in SHAPES, shape
+    if shape in ("ellipsoid", "sphere", "sheet", "column"):
+        a_, b_, c_ = dict(sphere=(1.0, 1.0, 1.0), sheet=(1.0, 0.08, 0.5), column=(1.0, 0.1, 0.1)).get(shape, aspect)
+        k = (N * spacing ** 3 / (4.0 / 3.0 * math.pi * a_ * b_ * c_)) ** (1.0 / 3.0) * 1.12
+        ax = np.array([a_, b_, c_]) * k
+        gs = [np.arange(-math.ceil(x / spacing), math.ceil(x / spacing) + 1) * spacing for x in ax]
+        U, V, Wg = np.meshgrid(*gs, indexing="ij"); G = np.c_[U.ravel(), V.ravel(), Wg.ravel()]
+        r = np.sqrt(((G / ax) ** 2).sum(1))
+    else:
+        k = (N * spacing ** 3) ** (1.0 / 3.0)            # grow the shape until it holds N grid points
+        while True:
+            if shape == "ring": R, rr = k, 0.3 * k; box = (R + rr, rr, R + rr)
+            else: L_, rr = k, 0.16 * k; box = (L_ + rr, rr, 0.55 * L_ + rr)
+            gs = [np.arange(-math.ceil(x / spacing), math.ceil(x / spacing) + 1) * spacing for x in box]
+            U, V, Wg = np.meshgrid(*gs, indexing="ij"); G = np.c_[U.ravel(), V.ravel(), Wg.ravel()]
+            if shape == "ring":
+                r = np.sqrt((np.hypot(G[:, 0], G[:, 2]) - R) ** 2 + G[:, 1] ** 2) / rr
+            else:   # two arms from the apex (0, -0.55 L) up to (+-L, +0.55 L)
+                A = np.array([0.0, -0.55 * L_]); dmin = None
+                for sx in (-1.0, 1.0):
+                    B = np.array([sx * L_, 0.55 * L_]); d = B - A; q = G[:, [0, 2]] - A
+                    tt = np.clip(q @ d / (d @ d), 0, 1); dd = np.hypot(q[:, 0] - tt * d[0], q[:, 1] - tt * d[1])
+                    dmin = dd if dmin is None else np.minimum(dmin, dd)
+                r = np.sqrt(dmin ** 2 + G[:, 1] ** 2) / rr
+            if (r <= 1.0).sum() >= N: break
+            k *= 1.08
+    assert len(G) >= N, (len(G), N)
     sel = np.argsort(r, kind="stable")[:N]; G = G[sel]
     G = G + rng.uniform(-0.2, 0.2, G.shape) * spacing
+    G = G - np.r_[0.0, 0.0, 1.0] * G[:, 2].mean() * (shape == "vee")   # centre the chevron vertically
     perm = rng.permutation(N); G = G[perm]                      # drone ids are not ordered by position
     ext = np.abs(G).max(0)
     return G, ext
@@ -53,11 +78,15 @@ class Plan:
         rt, up, fw = basis(cam["fwd"]); fh = fw.copy(); fh[2] = 0
         if np.linalg.norm(fh) < 1e-3: fh = up.copy(); fh[2] = 0      # camera looking straight up: depth axis = image up direction
         self.ey = unit(fh); self.ez = np.array([0.0, 0.0, 1.0]); self.ex = unit(np.cross(self.ey, self.ez))
-        L, ext = formation(N, spacing, rng, tuple(self.params.get("aspect", (1.0, 0.5, 0.3))))
+        self.shape = str(self.params.get("shape", "ellipsoid"))
+        L, ext = formation(N, spacing, rng, tuple(self.params.get("aspect", (1.0, 0.5, 0.3))), self.shape)
         self.ext = ext                                           # half extents (u, v, w) in metres
         self.O = L[:, :1] * self.ex + L[:, 1:2] * self.ey + L[:, 2:3] * self.ez
         self.L = L
         D = float(self.params.get("dist_m", cam["swarm_dist_m"]))
+        n_ref = float(self.params.get("dist_ref_n", 60000))     # camera distances are set for 60k drones; a bigger swarm (2 m spacing) is
+        if N > n_ref and "dist_m" not in self.params:            # moved back by (N / 60k)^(1/3) so it still fits the frame (drones get smaller)
+            D *= (N / n_ref) ** (1.0 / 3.0)
         self.D = D; self.C0 = np.asarray(cam["eye"], float) + fw * D
         self.TT = F + 2; t = np.arange(self.TT, dtype=float); self.t = t
         self.grp = np.zeros(N, np.int32); self.G = 1
@@ -176,6 +205,81 @@ class Plan:
         T = T + self.ex[None] * (rng.uniform(-0.05, 0.05) * self.D * np.sin(self.t / self.TT * math.pi))[:, None]
         self._set([T], [np.zeros(self.TT)])
         self._event("approach", 1, np.arange(self.N), None, start_dist_m=round(D0, 1), end_dist_m=round(float(D1), 1), min_cam_dist_m=dmin)
+
+
+    def _offscreen_offset(self, P0, side, step=10.0):
+        """smallest offset along side (+15 m margin) that puts every point of P0 (a subsample) outside the frame."""
+        m = 0.0
+        for m in np.arange(step, 6000.0, step):
+            uv, z = project(P0 + side * m, self.cam, self.W, self.H)
+            if not ((z > 0) & (uv[:, 0] > -20) & (uv[:, 0] < self.W + 20) & (uv[:, 1] > -20) & (uv[:, 1] < self.H + 20)).any(): break
+        return float(m + 15.0)
+
+    def _multi_breakoff(self, rng):
+        """cascade: 3-5 chunks (8-16 % each) break off one after another in different directions (side, up, away), the rest cruises on."""
+        T, yaw, _ = self.cruise_track(rng=rng)
+        K = int(self.params.get("chunks", int(rng.integers(3, 6)))); left = np.ones(self.N, bool); Ts, Ys = [T], [yaw]
+        base = rng.uniform(0, 2 * math.pi); fss = np.linspace(0.15, 0.65, K) * self.F
+        for j in range(K):
+            ang = base + 2 * math.pi * j / K + rng.uniform(-0.3, 0.3)
+            d = unit(math.cos(ang) * self.ex + max(math.sin(ang), -0.15) * self.ez + rng.uniform(-0.4, 0.4) * self.ey)
+            idx = np.nonzero(left)[0]; s_ = self.O[idx] @ d; frac = rng.uniform(0.08, 0.16)
+            k = int(frac * self.N); pick = idx[np.argpartition(-s_, k - 1)[:k]]; left[pick] = False; self.grp[pick] = len(Ts)
+            fs = int(round(fss[j])); ramp = np.clip((self.t - fs) / max(1, self.F - fs), 0, None) ** 1.4
+            dist = rng.uniform(0.7, 1.2) * 2 * self.ext[0]
+            Ts.append(T + (ramp * dist)[:, None] * d[None]); Ys.append(yaw + ramp * math.radians(rng.uniform(-25, 25)))
+            self._event("split", fs, pick, None, subtype="breakoff", chunk_index=j + 1, fraction=round(k / self.N, 4), direction=[round(float(x), 4) for x in d])
+        main = np.nonzero(left)[0]; self.member_sets["breakoff_main"] = (main + 1).astype(np.int32)
+        for e in self.events: e["members_key_b"] = "breakoff_main"; e["n_b"] = int(len(main))
+        self._set(Ts, Ys)
+
+    def _converge(self, rng):
+        """the swarm starts in 4-6 groups OUTSIDE the frame (left, right, top and the diagonals) and they fly in and join into one formation."""
+        T, yaw, _ = self.cruise_track(rng=rng, speed=1.5)
+        nst = int(self.params.get("streams", int(rng.integers(4, 7))))
+        a = np.arctan2(self.L[:, 2], self.L[:, 0]); rot = rng.uniform(0, 2 * math.pi)
+        self.grp = (np.floor(((a + rot) % (2 * math.pi)) / (2 * math.pi) * nst)).astype(np.int32)
+        Ts, Ys = [], []
+        for g in range(nst):
+            ids = np.nonzero(self.grp == g)[0]; ac = (g + 0.5) / nst * 2 * math.pi - rot
+            side = unit(math.cos(ac) * self.ex + max(math.sin(ac), 0.25) * self.ez + rng.uniform(-0.3, 0.3) * self.ey)
+            sub = ids[:: max(1, len(ids) // 3000)]; m = self._offscreen_offset(T[0][None] + self.O[sub], side)
+            t0 = rng.uniform(0.0, 0.2) * self.F; t1 = t0 + rng.uniform(0.45, 0.65) * self.F
+            e = smoothstep((self.t - t0) / max(1.0, t1 - t0))
+            Ts.append(T + ((1 - e) * m)[:, None] * side[None]); Ys.append(yaw + (1 - e) * math.radians(rng.uniform(-30, 30)))
+            self._event("enter", int(round(t0)), ids, None, subtype="converge", stream=g + 1, start_offset_m=round(m, 1), arrive_frame=int(round(t1)),
+                        direction=[round(float(x), 4) for x in side])
+        self._set(Ts, Ys)
+
+    def _flyby(self, rng):
+        """the swarm starts completely outside the frame, crosses the view and leaves on the other side (a trailing group lags behind)."""
+        dirn = self.ex * rng.choice([-1.0, 1.0]); tilt = rng.uniform(-0.12, 0.12); dirn = unit(dirn + tilt * self.ez)
+        sub = np.arange(0, self.N, max(1, self.N // 3000)); P = self.C0[None] + self.O[sub]
+        m0 = self._offscreen_offset(P, -dirn); m1 = self._offscreen_offset(P, dirn)
+        s_ = self.O @ dirn; tail = s_ < np.quantile(s_, float(self.params.get("tail_frac", 0.2))); self.grp = tail.astype(np.int32)
+        lag = rng.uniform(0.08, 0.15)
+        Ts, Ys = [], []
+        for g, l in ((0, 0.0), (1, lag)):
+            u = np.clip((self.t / (self.TT - 1)) * (1 + lag) - l, 0, 1)
+            Ts.append(self.C0[None] + ((-m0 + (m0 + m1) * u))[:, None] * dirn[None]); Ys.append(np.full(self.TT, math.radians(rng.uniform(-5, 5))))
+        self._set(Ts, Ys)
+        self._event("enter", 1, np.nonzero(~tail)[0], np.nonzero(tail)[0], subtype="flyby", start_offset_m=round(m0, 1), exit_offset_m=round(m1, 1), tail_lag=round(lag, 3))
+
+    def _split_merge(self, rng):
+        """split into 2 (or 3) groups that drift apart, then turn back and merge into one swarm again before the end."""
+        parts = int(self.params.get("parts", 2)); T, yaw, _ = self.cruise_track(rng=rng)
+        a0 = math.radians(rng.uniform(-30, 30)); n = unit(math.cos(a0) * self.ex + math.sin(a0) * self.ez)
+        s_ = self.O @ n; q = np.quantile(s_, np.linspace(0, 1, parts + 1)[1:-1]); self.grp = np.digitize(s_, q).astype(np.int32)
+        fs = int(round(rng.uniform(0.1, 0.2) * self.F)); fe = int(round(rng.uniform(0.8, 0.9) * self.F))
+        bump = np.sin(math.pi * np.clip((self.t - fs) / max(1, fe - fs), 0, 1)) ** 2
+        sep = rng.uniform(0.8, 1.2) * 2 * self.ext[0]; Ts, Ys = [], []
+        for g in range(parts):
+            sign = (g - (parts - 1) / 2) / max(1e-9, (parts - 1) / 2)
+            Ts.append(T + (bump * sep * 0.5 * sign)[:, None] * n[None] + (bump * sep * rng.uniform(-0.1, 0.2))[:, None] * self.ey[None]); Ys.append(yaw)
+        self._set(Ts, Ys)
+        ids = [np.nonzero(self.grp == g)[0] for g in range(parts)]
+        self._event("split", fs, ids[0], np.concatenate(ids[1:]), subtype="split_merge", parts=parts, normal=[round(float(x), 4) for x in n])
+        self._event("merge", fe, ids[0], np.concatenate(ids[1:]), subtype="split_merge")
 
     # ---------------------------------------------------------------- terrain / trees
     def _lift(self):
