@@ -1,6 +1,6 @@
 # validation_set_60k: drone-swarm validation set for U-Net testing (photoreal park, 2,000 to 200,000 drones per clip, 32-bit ids)
 
-Renders a held-out validation set: 41 clips (10 motion patterns, 13 formation shapes, 27 camera viewpoints), a drone count per clip
+Renders a held-out validation set: 41 clips (10 motion patterns, 9 cumulus swarm styles, 27 camera viewpoints), a drone count per clip
 (2,000 to 200,000; config default 60,000),
 1920x1080, path traced, in the full photoreal park of `data_collection_v2` (5,224 instanced trees, 3D grass and undergrowth,
 photogrammetry ground) under 8 real-HDRI skies / weathers (clear midday, partly cloudy, overcast, hazy/misty, golden hour, morning, dusk, night;
@@ -99,20 +99,19 @@ override), so it still fits the frame; the drones then get smaller (median ~4 px
 | `flyby` | the whole swarm starts outside the frame, crosses the view, leaves on the other side, a trailing group lags behind | yes |
 | `split_merge` | splits into 2-3 groups that drift apart, then merge again before the end | no |
 
-**Formation shapes** (`params.shape`, any pattern): `ellipsoid` (default), `sphere`, `sheet` (thin wall facing the camera), `column`
-(long thin line), `ring` (standing torus, facing the camera), `vee` (V / chevron). Shapes are jittered grids (+-0.2 spacing), so
-the grid can show faintly at 2 m spacing. The ring on a camera that is low and close needs a large lift at 60k+ drones (tens to hundreds of
-metres above the tree tops); the clips use it on `mast_20m` instead.
-**Irregular shapes** (`params.shape`): `blob` (noise-deformed lumpy blob, dense core, sparse edge), `lobes` (2-4 connected lobes of
-unequal size), `crescent` (arc facing the camera, thick middle, tapering horns), `stream` (long curved ribbon, dense head, thin sparse
-tail), `pancake` (flat disc with ragged edges, tilted 25-50 deg), `core_halo` (dense core in a sparse halo), `scatter` (loose field with
-5-12 sub-clumps). Each is a seeded subset of the same jittered 2 m grid (points are only removed), so drones stay >= 0.6 x spacing apart;
-the size, lumps and orientation come from the clip seed, so two clips with the same shape still differ. `params.plane` ("uw" / "uv")
-sets which plane faces the camera; by default "uv" for cameras pitched up more than ~45 deg (zenith, gap views), else "uw".
-Low-density shapes (`scatter`, `core_halo`) and long ones (`stream`, `crescent`) cover more space than an ellipsoid of the same count,
-so they are partly out of frame or lifted above the trees on some cameras. Clips using the six original shapes plan exactly as before.
-Each drone also moves on its own around its formation slot (see Per-drone motion). Shapes per clip (no shape on more than 5 clips): `ellipsoid` 5, `blob` 5, `lobes` 4, `crescent` 4, `pancake` 4,
-`core_halo` 4, `scatter` 4, `stream` 3, `column` 2, `sphere` 2, `vee` 2, `ring` 1, `sheet` 1; `valset_spec.py list` prints them.
+**Swarm shapes (Dec 14): cumulus swarms** (`params.shape`, default `cu_deck`). Every clip uses a lumpy cumulus / metaball swarm instead of
+a geometric primitive: a few primary lobes, each carrying two or three generations of smaller lobes on its surface, a surface warped by
+smooth 3-D noise, drones thinned by a multi-octave density noise (internal clumps and gaps) and towards the edge (soft, ragged outline).
+The swarm is long across the image, about 0.3-0.5 of that up the image and shallow along the view (depth about 0.1-0.2 of the length).
+Drones sit on a randomly rotated, jittered lattice (pitch U(1.15, 1.4) m per clip, nearest neighbour `1.1 m); slots closer than 0.96 m are
+removed (never moved). Styles (`CUMULUS` in `swarm_motion.py`) vary the lobe layout, proportions, warp, density noise and edge softness:
+`cu_deck` (one lumpy deck), `cu_billow` (taller, more billowy), `cu_lobes` (3-5 lobes in a row), `cu_sheet` (wide flat sheet),
+`cu_stream` (elongated stream with a thinning tail), `cu_wedge` (lobes shrinking towards one end), `cu_arc` (lobes on a bow),
+`cu_loose` (sparse, clumpy, very soft edge), `cu_dense` (dense, soft fading edge). The clips' earlier shapes map to them as
+ellipsoid -> cu_deck, sphere / blob -> cu_billow, lobes -> cu_lobes, core_halo -> cu_dense, scatter -> cu_loose, pancake / sheet -> cu_sheet,
+crescent / ring -> cu_arc, stream / column -> cu_stream, vee -> cu_wedge. After a split / break-off each child re-forms into a lumpy blob.
+The older primitive and irregular shapes are still accepted by `formation()` but no clip uses them. Shapes per clip: `cu_billow` 7,
+`cu_deck` 5, `cu_stream` 5, `cu_sheet` 5, `cu_arc` 5, `cu_lobes` 4, `cu_dense` 4, `cu_loose` 4, `cu_wedge` 2; `valset_spec.py list` prints them.
 
 **Per-drone motion** (default on; `params.drone_motion: false` turns it off for a clip; `tools/swarm_motion.py` `_setup_dynamics`). The swarm no
 longer moves as a rigid block. Each drone follows its target (formation slot on the group track) with a critically damped spring with velocity
@@ -122,8 +121,8 @@ changes run from the front of the swarm to the back with a 1.0 s lag. Inside the
 wavelength, 4-6 s period, displacement across the direction of travel) plus one slow swarm-scale bend wave (wavelength 1.5 x swarm length, amplitude 5 % of it, plus a front-to-back accordion wave, 4 % of it) and Ornstein-Uhlenbeck drift (sigma 0.35 m, tau 3 s, random-access
 spectral form). Splits / break-offs / peel-offs: ragged cut line (5-10 m noise at a 40 m scale), reaction wave (drones facing the new direction
 go first, the rest up to 1.0-1.5 s late; the leaving group trails out), separation ramp 2.7-5.3 s to a peak relative speed of 8.5-12 m/s (peel-offs 8.5-11), group tracks capped at 12 m/s horizontal / 2.5 m/s climb / 1.2 m/s descent, children
-re-form into rounded blobs over 3-4 s; merges / joins use a 1.5 s lag. Neighbours closer than 1.3 m are pushed apart every frame (four smooth passes, target minimum
-0.96 m). Approach closing speed <= 9.5 m/s, fly-by <= 9.5 m/s, enter / converge arrivals <= 13 m/s. Shapes, cameras, skies, counts, frames and event lists are unchanged. The renderer writes each drone prim's translate per frame
+re-form into lumpy blobs over 3-4 s; merges / joins use a 1.5 s lag. Neighbours closer than 1.25 m are pushed apart every frame (eight smooth passes, target minimum
+0.96 m). Approach closing speed <= 9.5 m/s, fly-by <= 9.5 m/s, enter / converge arrivals <= 13 m/s. Cameras, skies, counts, frames and event lists are unchanged. The renderer writes each drone prim's translate per frame
 (`Plan.drone_local`); labels, `gt_v2` and `gt_eval` use the same positions (`Plan.positions_t`).
 
 **Clip length and timing (200 frames = 20 s at 10 fps).** All event timing is in frames, so speeds do not depend on the clip length.

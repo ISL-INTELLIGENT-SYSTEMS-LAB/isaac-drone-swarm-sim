@@ -34,11 +34,14 @@ def rotz_apply(O, yaw):
 def formation(N, spacing, rng, aspect=(1.0, 0.5, 0.3), shape="ellipsoid", plane="uw", return_jitter=False):
     """N offsets (swarm-local u = right, v = depth, w = up; metres) on a jittered grid inside a shape; jitter +-0.2 spacing,
     so neighbouring drones are >= 0.6 x spacing apart (no N x N check needed). Returns (N, 3) and the half extents.
-    shape: ellipsoid (semi-axes ~ aspect), sphere, sheet (thin wall facing the camera), column (long thin line), ring (torus standing
+    shape: cu_* = cumulus swarms (CUMULUS, the validation set's shapes; see _cumulus). Older primitives: ellipsoid (semi-axes ~ aspect), sphere, sheet (thin wall facing the camera), column (long thin line), ring (torus standing
     in the u-w plane, facing the camera), vee (V / chevron in the u-w plane). Any N up to 1,000,000.
     Irregular shapes (IRREGULAR: blob, lobes, crescent, stream, pancake, core_halo, scatter) are seeded subsets of the same jittered grid,
     see _field(); plane ("uw" / "uv") only applies to them."""
     assert shape in SHAPES, shape
+    if shape in CUMULUS:                     # cumulus swarm on its own rotated lattice (pitch 1.15-1.4 m, >= 0.96 m apart); spacing / aspect unused
+        G = _cumulus(N, rng, shape, plane); perm = rng.permutation(N); G = G[perm]; jit = np.zeros_like(G)
+        return (G, np.abs(G).max(0), jit) if return_jitter else (G, np.abs(G).max(0))
     if shape in IRREGULAR:
         G = _irregular(N, spacing, rng, shape, plane)
         jit = rng.uniform(-0.2, 0.2, G.shape) * spacing; G = G + jit
@@ -202,6 +205,123 @@ def _irregular(N, spacing, rng, shape, plane="uw", chunk=1_000_000):
     return G
 
 
+# ---------------------------------------------------------------- cumulus swarms (default shapes of the validation set)
+# A swarm is a lumpy metaball cloud: a few primary lobes, each carrying generations of smaller lobes on its surface; the surface is
+# warped by smooth 3-D noise, and drones are thinned by a multi-octave density noise (clumps and gaps) and towards the edge (soft,
+# ragged outline). Drones sit on a randomly rotated, jittered lattice (pitch U(1.15, 1.4) m per clip); points closer than
+# CUMULUS_MIN_SEP are removed (never moved), so every pair of slots is >= 0.96 m apart. Canonical axes: a = across the image (long
+# axis), b = depth along the view (shallow), c = image-up; mapped to the swarm frame by plane like the irregular shapes.
+# Variety comes from the style parameters (lobe layout, proportions, warp, density noise, edge softness), not from primitives.
+CUMULUS_MIN_SEP = 0.96
+CUMULUS = {   # proportions (a, c, b), lobe layout, sub-lobe levels / children, surface warp, density noise, octaves, edge softness
+    "cu_deck":       dict(aspect=(2.4, 1.3, 0.5), layout="single", levels=3, children=6, warp=0.22, dn=0.13, oct=2, edge=0.12),
+    "cu_billow":     dict(aspect=(2.0, 1.5, 0.55), layout="single", levels=3, children=6, warp=0.28, dn=0.2, oct=2, edge=0.2),
+    "cu_lobes":      dict(aspect=(3.4, 1.4, 0.5), layout="row", lobes=(3, 5), levels=2, children=5, warp=0.24, dn=0.15, oct=2, edge=0.15),
+    "cu_sheet":      dict(aspect=(3.6, 1.5, 0.38), layout="single", levels=3, children=6, warp=0.22, dn=0.12, oct=2, edge=0.12),
+    "cu_stream":     dict(aspect=(4.5, 1.0, 0.42), layout="tail", lobes=(4, 6), levels=2, children=5, warp=0.2, dn=0.15, oct=2, edge=0.18),
+    "cu_wedge":      dict(aspect=(3.0, 1.5, 0.48), layout="wedge", lobes=(3, 5), levels=2, children=5, warp=0.22, dn=0.15, oct=2, edge=0.15),
+    "cu_arc":        dict(aspect=(3.2, 1.4, 0.48), layout="arc", lobes=(4, 6), levels=2, children=5, warp=0.24, dn=0.15, oct=2, edge=0.15),
+    "cu_loose":      dict(aspect=(2.6, 1.4, 0.55), layout="single", levels=3, children=6, warp=0.3, dn=0.35, oct=3, edge=0.4),
+    "cu_dense": dict(aspect=(2.2, 1.4, 0.52), layout="single", levels=3, children=6, warp=0.25, dn=0.18, oct=2, edge=0.45),
+}
+CUMULUS_ALIAS = dict(ellipsoid="cu_deck", sphere="cu_billow", blob="cu_billow", lobes="cu_lobes", core_halo="cu_dense", scatter="cu_loose",
+                     pancake="cu_sheet", sheet="cu_sheet", crescent="cu_arc", ring="cu_arc", stream="cu_stream", column="cu_stream", vee="cu_wedge")   # old shape -> style used for it in valset.json
+SHAPES = SHAPES + tuple(CUMULUS)
+
+
+def _fbm(rng, freq, octaves, waves=10):
+    fs = [_fourier(rng, waves, freq * 2.0 ** o) for o in range(octaves)]; w = 0.5 ** np.arange(octaves); w = w / math.sqrt((w ** 2).sum())
+    return lambda X: sum(wi * f(X) for wi, f in zip(w, fs))
+
+
+def _cumulus_lobes(st, r):
+    """(centres (K, 3), radii (K, 3)) in canonical unit coords (a, b, c) after the proportions."""
+    lay = st["layout"]; prim = []
+    if lay == "single":
+        prim = [(np.zeros(3), 0.75)]
+    else:
+        m = int(r.integers(st["lobes"][0], st["lobes"][1] + 1)); s = np.linspace(-1, 1, m)
+        for i, x in enumerate(s):
+            if lay == "row": rad = 0.5 * r.uniform(0.75, 1.15); c = np.array([x * 0.42, r.uniform(-0.1, 0.1), r.uniform(-0.18, 0.18)])
+            elif lay == "tail": q = 1.0 - i / max(m - 1, 1); rad = 0.22 + 0.25 * q * r.uniform(0.8, 1.1); c = np.array([x * 0.55, r.uniform(-0.05, 0.05), 0.15 * math.sin(2.2 * x + r.uniform(0, 6.28))])
+            elif lay == "wedge": q = 1.0 - i / max(m - 1, 1); rad = 0.25 + 0.4 * q * r.uniform(0.85, 1.1); c = np.array([x * 0.45, r.uniform(-0.08, 0.08), r.uniform(-0.1, 0.1) + 0.12 * q])
+            else:   # arc: lobes on a bow across the image
+                rad = 0.4 * r.uniform(0.8, 1.15); c = np.array([0.5 * math.sin(1.1 * x), r.uniform(-0.08, 0.08), 0.6 * (math.cos(1.1 * x) - 0.75)])
+            prim.append((c, rad))
+    blobs = list(prim); level = list(prim)
+    for _ in range(st["levels"]):
+        nxt = []
+        for c, rad in level:
+            d = r.normal(size=(st["children"], 3)); d /= np.linalg.norm(d, axis=1, keepdims=True)
+            for dv in d: nxt.append((c + dv * rad * r.uniform(0.55, 0.95), rad * 0.55 * r.uniform(0.7, 1.25)))
+        blobs += nxt; level = nxt
+    a_, c_, b_ = st["aspect"]; asp = np.array([a_, b_, c_]) * r.uniform(0.88, 1.12, 3)
+    return np.array([c for c, _ in blobs]) * asp, np.array([rd for _, rd in blobs])[:, None] * asp
+
+
+def _cumulus(N, rng, style, plane="uw", chunk=2_000_000):
+    """N drone slots of a cumulus swarm (canonical a, b, c -> swarm frame by plane), centred on the centroid, >= CUMULUS_MIN_SEP apart."""
+    from scipy.spatial import cKDTree
+    st = CUMULUS[style]; r = np.random.default_rng(int(rng.integers(0, 2 ** 62)))
+    pitch = r.uniform(1.15, 1.4); jit = 0.3
+    C, R = _cumulus_lobes(st, r); C = C.astype(np.float32); iR2 = (1.0 / R ** 2).astype(np.float32); TH = math.exp(-2.0)
+    wf = [_fbm(r, 1.8, 4) for _ in range(3)]; dfs = [_fbm(r, 0.8 * 2 ** o, 2) for o in range(st["oct"])]
+    sk = _fourier(r, 10, 3.0); sst = np.array([0.35, 1.0, 2.2]) * r.uniform(0.8, 1.25, 3)      # density streaks along the long axis
+    hf = r.uniform(0.10, 0.18)                                                               # fraction of stragglers in the outer halo
+    def field(U):
+        Wp = U + st["warp"] * np.stack([f(U) for f in wf], 1)
+        f = np.zeros(len(U), np.float32); Wp = Wp.astype(np.float32)
+        for k in range(len(C)): f += np.exp(-2.0 * (((Wp - C[k]) ** 2) * iR2[k]).sum(1))
+        return f
+    def dens(U):
+        d = np.ones(len(U))
+        for g in dfs: d *= 1.0 - st["dn"] * (1.0 - smoothstep((g(U) / 0.8 + 1.0) / 2.0))
+        return d * (1.0 - 0.35 * (1.0 - smoothstep((np.clip(sk(U * sst), -2, 2) + 1.0) / 2.0)))
+    def keep_p(U, f):     # body: dense cores, broad soft fall-off towards the surface
+        mg = np.log(np.maximum(f, 1e-30) / TH); core = (0.18 + 0.82 * smoothstep(mg / 2.5)) ** (1.0 + st["edge"])
+        return dens(U) * core
+    def halo_p(U, f):     # outside the surface: sparse stragglers, thinning with distance
+        mg = np.log(np.maximum(f, 1e-30) / TH); return dens(U) * 0.5 * np.exp(1.1 * np.minimum(mg, 0.0)) * (mg > -5.5)
+    lo = (C - 2.4 * R).min(0); hi = (C + 2.4 * R).max(0)
+    mc = r.uniform(lo, hi, (20000, 3)); fm = field(mc); ins = fm > TH
+    frac = float(np.mean(np.where(ins, keep_p(mc, fm), 0.0)))
+    scale = (N * pitch ** 3 / (np.prod(hi - lo) * frac * 0.8)) ** (1.0 / 3.0)
+    q, _ = np.linalg.qr(r.normal(size=(3, 3))); Rot = q * np.sign(np.linalg.det(q))       # random lattice orientation
+    # coarse occupancy (unit coords) to skip empty lattice regions
+    nc = np.maximum(np.ceil((hi - lo) / (R.min() * 0.6)).astype(int), 4); nc = np.minimum(nc, 96)
+    gx = [np.linspace(lo[i], hi[i], nc[i] + 1) for i in range(3)]; cc = np.stack(np.meshgrid(*[(g[1:] + g[:-1]) / 2 for g in gx], indexing="ij"), -1).reshape(-1, 3)
+    occ = (field(cc) > TH * math.exp(-6.0)).reshape(nc)
+    from scipy import ndimage; occ = ndimage.binary_dilation(occ, iterations=1)
+    for it in range(40):
+        lo_m, hi_m = lo * scale, hi * scale; ctr = (lo_m + hi_m) / 2; hw = (hi_m - lo_m) / 2
+        hl = np.abs(Rot.T) @ hw                                                     # box half extents in lattice coords
+        ax = [np.arange(-math.ceil(h / pitch), math.ceil(h / pitch) + 1) * pitch for h in hl]
+        per = len(ax[1]) * len(ax[2]); step = max(1, chunk // per); keep = []
+        for s0 in range(0, len(ax[0]), step):
+            B = np.stack(np.meshgrid(ax[0][s0:s0 + step], ax[1], ax[2], indexing="ij"), -1).reshape(-1, 3)
+            B = B + r.uniform(-jit, jit, B.shape) * pitch
+            Pw = ctr + B @ Rot.T; U = Pw / scale
+            ii = np.floor((U - lo) / (hi - lo) * nc).astype(np.int64)
+            ok = np.all((ii >= 0) & (ii < nc), 1); ii = ii[ok]; Pw = Pw[ok]
+            ok = occ[ii[:, 0], ii[:, 1], ii[:, 2]]; keep.append(Pw[ok])
+        P = np.concatenate(keep); U = P / scale; f = field(U); ins = f > TH
+        kb = ins & (r.random(len(P)) < keep_p(U, f)); kh = ~ins & (r.random(len(P)) < halo_p(U, f))
+        P = P[kb | kh]; isb = kb[kb | kh]
+        Nh = int(round(hf * N)); Nb = N - Nh
+        if isb.sum() >= Nb and (~isb).sum() >= Nh:
+            pr = cKDTree(P).query_pairs(CUMULUS_MIN_SEP, output_type="ndarray")
+            if len(pr):
+                pri = r.random(len(P)); lose = np.where(pri[pr[:, 0]] < pri[pr[:, 1]], pr[:, 0], pr[:, 1])
+                m = np.ones(len(P), bool); m[lose] = False; P = P[m]; isb = isb[m]
+            ib, ih = np.nonzero(isb)[0], np.nonzero(~isb)[0]
+            if len(ib) >= Nb and len(ih) >= Nh:
+                sel = np.sort(np.r_[r.choice(ib, Nb, replace=False), r.choice(ih, Nh, replace=False)])
+                P = P[sel]; P = P - P.mean(0)
+                return P[:, [0, 2, 1]] if plane == "uv" else P
+        scale *= 1.06 if isb.sum() > 0.7 * Nb else 1.15
+    raise RuntimeError(f"cumulus {style}: could not fit {N} drones")
+
+
 class Plan:
     """Trajectories of one clip. Arrays: T (F+2, G, 3), yaw (F+2, G), J (F+2, G, B, 3), grp (N,), bkt (N,), O (N, 3)."""
 
@@ -214,7 +334,7 @@ class Plan:
         rt, up, fw = basis(cam["fwd"]); fh = fw.copy(); fh[2] = 0
         if np.linalg.norm(fh) < 1e-3: fh = up.copy(); fh[2] = 0      # camera looking straight up: depth axis = image up direction
         self.ey = unit(fh); self.ez = np.array([0.0, 0.0, 1.0]); self.ex = unit(np.cross(self.ey, self.ez))
-        self.shape = str(self.params.get("shape", "ellipsoid"))
+        self.shape = str(self.params.get("shape", "cu_deck"))
         self.plane = str(self.params.get("plane", "uv" if fw[2] > 0.7 else "uw"))   # irregular shapes: image plane of the shape
         L, ext, jit = formation(N, spacing, rng, tuple(self.params.get("aspect", (1.0, 0.5, 0.3))), self.shape, self.plane, return_jitter=True)
         self.ext = ext                                           # half extents (u, v, w) in metres
@@ -226,6 +346,7 @@ class Plan:
         n_ref = float(self.params.get("dist_ref_n", 60000))     # camera distances are set for 60k drones; a bigger swarm (2 m spacing) is
         if N > n_ref and "dist_m" not in self.params:            # moved back by (N / 60k)^(1/3) so it still fits the frame (drones get smaller)
             D *= (N / n_ref) ** (1.0 / 3.0)
+        D *= float(self.params.get("dist_scale", 1.1 if self.shape in CUMULUS else 1.0))   # cumulus swarms (soft halo) sit 10 % further out by default
         self.D = D; self.C0 = np.asarray(cam["eye"], float) + fw * D
         self.TT = F + 2; t = np.arange(self.TT, dtype=float); self.t = t
         self.grp = np.zeros(N, np.int32); self.G = 1
@@ -284,7 +405,7 @@ class Plan:
         # spring-follow natural frequency per drone, U(0.6, 1.4) rad/s, quantised to N_WBINS values (filter tables are per bin)
         self.n_wbins = 16; self.wbins = np.linspace(0.6, 1.4, self.n_wbins); w = rng.uniform(0.6, 1.4, N)
         self.wbin = np.clip(np.rint((w - 0.6) / 0.8 * (self.n_wbins - 1)), 0, self.n_wbins - 1).astype(np.int16)
-        self.min_sep_hard = float(P.get("min_sep_m", 0.96)); self.push_r = float(P.get("push_r_m", 1.3))
+        self.min_sep_hard = float(P.get("min_sep_m", 0.96)); self.push_r = float(P.get("push_r_m", 1.25))
         self.dyn = False; self.L32 = self.L.astype(np.float32)
 
     @staticmethod
@@ -313,9 +434,9 @@ class Plan:
                     so only changes of heading / speed run back through the swarm.
           d_ev,k:   reaction wave of an event: drones facing the group's new direction go first, the rest follow up to ev_lag_s late
                     (U(1.0, 1.5) s; merges / joins: merge_lag_s = 1.5 s); c_g(t) = 1 (late drones stay behind: the leaving group trails out).
-          r_g R_k:  after a split / break-off each child re-forms into a rounded blob over 3-4 s (no flat cut faces).
+          r_g R_k:  after a split / break-off each child re-forms into a lumpy blob over 3-4 s (no flat cut faces, no circles).
           ripple:   travelling waves (default ~3 m, ~80 m wavelength, ~5 s period); ou_k: OU drift (sigma 0.35 m, tau 3 s).
-        Neighbours closer than push_r_m (1.3 m) are pushed apart (four smooth passes) at every frame; hard minimum min_sep_m (0.96 m), measured by check tools."""
+        Neighbours closer than push_r_m (1.25 m; the lattice slots are >= 0.96 m apart) are pushed apart (eight smooth passes) at every frame; hard minimum min_sep_m (0.96 m), measured by check tools."""
         P = self.params; TT, fps, G = self.TT, self.fps, self.G
         self.dyn = True; self.T_raw = self.T.copy(); self.yaw_raw = self.yaw.copy()
         # group yaw changes: the drone farthest from the group axis moves at most yaw_tip_mps (2 m/s) from the turn (large groups turn less)
@@ -381,8 +502,9 @@ class Plan:
             cs = (qn / r[:, None]) @ Dn.T; bi = np.argmax(cs, 1)
             rmax = np.array([np.percentile(r[bi == j], 97) if (bi == j).sum() >= 8 else np.nan for j in range(nb)])
             rmax = np.where(np.isnan(rmax), np.nanmedian(rmax), rmax); Rb = float(np.median(rmax))
-            wsoft = np.exp(8.0 * (cs - 1.0)); ratio = (wsoft @ (Rb / rmax)) / wsoft.sum(1)
-            ql = q * (0.5 * (ratio - 1.0))[:, None]
+            Rt = Rb * (1.0 + 0.3 * np.clip(_fourier(rng, 8, 2.5)(Dn), -1.5, 1.5))      # lumpy target outline (not a sphere)
+            wsoft = np.exp(8.0 * (cs - 1.0)); ratio = (wsoft @ (Rt / rmax)) / wsoft.sum(1)
+            ql = q * (0.35 * (ratio - 1.0))[:, None]
             self.R[ids] = (ql[:, :1] * self.ex + ql[:, 1:2] * self.ey + ql[:, 2:3] * self.ez).astype(np.float32)
             fs_r = fs + ramps[g][1] if g in ramps else fs                       # after the separation ramp: no bulging into the other side
             dur_r = max(dur_r, float(np.percentile(np.linalg.norm(self.R[ids], axis=1), 99)) * fps / 1.5)   # re-form speed <= ~1.5 m/s (big groups take longer)
@@ -415,7 +537,7 @@ class Plan:
         if push: P = self._push(P)
         return P
 
-    def _push(self, P, passes=4):
+    def _push(self, P, passes=8):
         """separation: a fixed number of passes of a smooth pairwise push (C1 kernel, zero beyond push_r_m), so the pushed positions are a
         smooth function of the unpushed ones and therefore smooth in time (no frame-to-frame jumps)."""
         from scipy.spatial import cKDTree
@@ -486,8 +608,9 @@ class Plan:
         t1 = t0 + dur; return float(t1 - need), float(need)
 
     def _cut(self, X):
-        """cut-line noise (m) for splitting the formation: smooth seeded noise, 40 m scale, 5-10 m amplitude."""
-        return self._cut_amp * np.clip(self._cut_fn(X), -2.5, 2.5)
+        """cut-line noise (m) for splitting the formation: smooth seeded noise, 40 m scale, 5-10 m amplitude, plus per-drone interleaving."""
+        jr = np.random.default_rng([self.seed, 8])     # plus a per-drone interleaving band (~1.2 x amplitude): the seam is a soft density dip, not a crack
+        return self._cut_amp * (np.clip(self._cut_fn(X), -2.5, 2.5) + 1.2 * jr.normal(size=len(X)))
 
     def _set(self, T_list, yaw_list):
         self.T = np.stack(T_list, 1); self.yaw = np.stack(yaw_list, 1)

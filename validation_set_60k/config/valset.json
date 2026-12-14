@@ -899,7 +899,8 @@
       "pattern": "split",
       "camera": "oblique",
       "params": {
-        "parts": 3
+        "parts": 3,
+        "speed_mps": 8.5
       },
       "weather": "golden_hour"
     },
@@ -914,7 +915,7 @@
       "camera": "edge_along",
       "weather": "clear_midday",
       "params": {
-        "shape": "lobes"
+        "shape": "cu_lobes"
       }
     },
     {
@@ -922,7 +923,7 @@
       "camera": "low_up",
       "weather": "partly_cloudy",
       "params": {
-        "shape": "core_halo"
+        "shape": "cu_dense"
       }
     },
     {
@@ -931,7 +932,7 @@
       "weather": "clear_midday",
       "n_drones": 10000,
       "params": {
-        "shape": "scatter"
+        "shape": "cu_loose"
       }
     },
     {
@@ -939,7 +940,7 @@
       "camera": "oblique",
       "weather": "hazy_misty",
       "params": {
-        "shape": "stream"
+        "shape": "cu_stream"
       }
     },
     {
@@ -947,7 +948,7 @@
       "camera": "high_far",
       "weather": "golden_hour",
       "params": {
-        "shape": "core_halo"
+        "shape": "cu_dense"
       }
     },
     {
@@ -956,7 +957,7 @@
       "weather": "partly_cloudy",
       "n_drones": 200000,
       "params": {
-        "shape": "blob"
+        "shape": "cu_billow"
       }
     },
     {
@@ -964,7 +965,7 @@
       "camera": "path_level",
       "weather": "overcast",
       "params": {
-        "shape": "blob"
+        "shape": "cu_billow"
       }
     },
     {
@@ -973,7 +974,7 @@
       "weather": "clear_midday",
       "n_drones": 200000,
       "params": {
-        "shape": "pancake"
+        "shape": "cu_sheet"
       }
     },
     {
@@ -982,7 +983,7 @@
       "weather": "clear_midday",
       "n_drones": 10000,
       "params": {
-        "shape": "crescent"
+        "shape": "cu_arc"
       }
     },
     {
@@ -991,7 +992,7 @@
       "weather": "morning",
       "n_drones": 5000,
       "params": {
-        "shape": "crescent"
+        "shape": "cu_arc"
       }
     },
     {
@@ -999,7 +1000,7 @@
       "camera": "edge_branches",
       "weather": "golden_hour",
       "params": {
-        "shape": "scatter"
+        "shape": "cu_loose"
       }
     },
     {
@@ -1008,7 +1009,7 @@
       "weather": "overcast",
       "n_drones": 2000,
       "params": {
-        "shape": "stream"
+        "shape": "cu_stream"
       }
     },
     {
@@ -1017,7 +1018,7 @@
       "weather": "dusk",
       "n_drones": 30000,
       "params": {
-        "shape": "core_halo"
+        "shape": "cu_dense"
       }
     },
     {
@@ -1025,7 +1026,7 @@
       "camera": "clearing_up",
       "weather": "night",
       "params": {
-        "shape": "lobes"
+        "shape": "cu_lobes"
       }
     },
     {
@@ -1034,7 +1035,7 @@
       "weather": "partly_cloudy",
       "n_drones": 100000,
       "params": {
-        "shape": "blob"
+        "shape": "cu_billow"
       }
     },
     {
@@ -1042,7 +1043,7 @@
       "camera": "deep_forest",
       "weather": "hazy_misty",
       "params": {
-        "shape": "pancake"
+        "shape": "cu_sheet"
       }
     },
     {
@@ -1051,7 +1052,8 @@
       "weather": "morning",
       "n_drones": 200000,
       "params": {
-        "shape": "crescent"
+        "shape": "cu_arc",
+        "dist_scale": 1.25
       }
     },
     {
@@ -1059,7 +1061,7 @@
       "camera": "field_low",
       "weather": "dusk",
       "params": {
-        "shape": "core_halo"
+        "shape": "cu_dense"
       }
     },
     {
@@ -1068,7 +1070,7 @@
       "weather": "overcast",
       "n_drones": 5000,
       "params": {
-        "shape": "scatter"
+        "shape": "cu_loose"
       }
     },
     {
@@ -1076,7 +1078,7 @@
       "camera": "long_lens",
       "weather": "golden_hour",
       "params": {
-        "shape": "blob",
+        "shape": "cu_billow",
         "parts": 3
       },
       "n_drones": 100000
@@ -1086,7 +1088,7 @@
       "camera": "mast_20m",
       "weather": "night",
       "params": {
-        "shape": "pancake"
+        "shape": "cu_sheet"
       }
     },
     {
@@ -1095,7 +1097,7 @@
       "weather": "clear_midday",
       "n_drones": 30000,
       "params": {
-        "shape": "lobes"
+        "shape": "cu_lobes"
       }
     },
     {
@@ -1103,7 +1105,7 @@
       "camera": "edge_field",
       "weather": "hazy_misty",
       "params": {
-        "shape": "crescent"
+        "shape": "cu_arc"
       }
     },
     {
@@ -1112,7 +1114,7 @@
       "weather": "partly_cloudy",
       "n_drones": 200000,
       "params": {
-        "shape": "blob"
+        "shape": "cu_billow"
       }
     },
     {
@@ -1121,7 +1123,7 @@
       "weather": "clear_midday",
       "n_drones": 10000,
       "params": {
-        "shape": "scatter"
+        "shape": "cu_loose"
       }
     },
     {
@@ -1129,7 +1131,7 @@
       "camera": "corner_low",
       "weather": "morning",
       "params": {
-        "shape": "lobes"
+        "shape": "cu_lobes"
       }
     },
     {
@@ -1138,7 +1140,7 @@
       "weather": "partly_cloudy",
       "n_drones": 2000,
       "params": {
-        "shape": "pancake"
+        "shape": "cu_sheet"
       }
     },
     {
@@ -1147,7 +1149,7 @@
       "weather": "golden_hour",
       "n_drones": 200000,
       "params": {
-        "shape": "stream"
+        "shape": "cu_stream"
       }
     },
     {
@@ -1156,7 +1158,7 @@
       "weather": "night",
       "n_drones": 30000,
       "params": {
-        "shape": "ring"
+        "shape": "cu_arc"
       }
     },
     {
@@ -1165,7 +1167,7 @@
       "weather": "morning",
       "n_drones": 5000,
       "params": {
-        "shape": "column"
+        "shape": "cu_stream"
       }
     },
     {
@@ -1174,7 +1176,7 @@
       "weather": "clear_midday",
       "n_drones": 60000,
       "params": {
-        "shape": "sphere"
+        "shape": "cu_billow"
       }
     },
     {
@@ -1183,7 +1185,7 @@
       "weather": "partly_cloudy",
       "n_drones": 2000,
       "params": {
-        "shape": "vee"
+        "shape": "cu_wedge"
       }
     },
     {
@@ -1192,7 +1194,7 @@
       "weather": "golden_hour",
       "n_drones": 200000,
       "params": {
-        "shape": "sheet"
+        "shape": "cu_sheet"
       }
     },
     {
@@ -1201,7 +1203,7 @@
       "weather": "dusk",
       "n_drones": 10000,
       "params": {
-        "shape": "column"
+        "shape": "cu_stream"
       }
     },
     {
@@ -1210,7 +1212,7 @@
       "weather": "partly_cloudy",
       "n_drones": 200000,
       "params": {
-        "shape": "sphere",
+        "shape": "cu_billow",
         "parts": 3
       }
     },
@@ -1220,7 +1222,7 @@
       "weather": "hazy_misty",
       "n_drones": 100000,
       "params": {
-        "shape": "vee"
+        "shape": "cu_wedge"
       }
     }
   ],
