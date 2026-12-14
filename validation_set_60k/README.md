@@ -1,6 +1,6 @@
 # validation_set_60k: drone-swarm validation set for U-Net testing (photoreal park, 2,000 to 500,000 drones per clip, 32-bit ids)
 
-Renders a held-out validation set: 41 clips (10 motion patterns, 6 formation shapes, 27 camera viewpoints), a drone count per clip
+Renders a held-out validation set: 41 clips (10 motion patterns, 13 formation shapes, 27 camera viewpoints), a drone count per clip
 (2,000 to 500,000; config default 60,000),
 1920x1080, path traced, in the full photoreal park of `data_collection_v2` (5,224 instanced trees, 3D grass and undergrowth,
 photogrammetry ground) under 8 real-HDRI skies / weathers (clear midday, partly cloudy, overcast, hazy/misty, golden hour, morning, dusk, night;
@@ -103,6 +103,18 @@ override), so it still fits the frame; the drones then get smaller (median ~4 px
 (long thin line), `ring` (standing torus, facing the camera), `vee` (V / chevron). Shapes are jittered grids (+-0.2 spacing), so
 the grid can show faintly at 2 m spacing. The ring on a camera that is low and close needs a large lift at 60k+ drones (tens to hundreds of
 metres above the tree tops); the clips use it on `mast_20m` instead.
+**Irregular shapes** (`params.shape`): `blob` (noise-deformed lumpy blob, dense core, sparse edge), `lobes` (2-4 connected lobes of
+unequal size), `crescent` (arc facing the camera, thick middle, tapering horns), `stream` (long curved ribbon, dense head, thin sparse
+tail), `pancake` (flat disc with ragged edges, tilted 25-50 deg), `core_halo` (dense core in a sparse halo), `scatter` (loose field with
+5-12 sub-clumps). Each is a seeded subset of the same jittered 2 m grid (points are only removed), so drones stay >= 0.6 x spacing apart;
+the size, lumps and orientation come from the clip seed, so two clips with the same shape still differ. `params.plane` ("uw" / "uv")
+sets which plane faces the camera; by default "uv" for cameras pitched up more than ~45 deg (zenith, gap views), else "uw".
+Low-density shapes (`scatter`, `core_halo`) and long ones (`stream`, `crescent`) cover more space than an ellipsoid of the same count,
+so they are partly out of frame or lifted above the trees on some cameras. Clips using the six original shapes plan exactly as before.
+The formation is fixed for the whole clip (drones are rigid children of their group, as the renderer builds them); there is no per-drone
+shape morph. Shapes per clip (no shape on more than 5 clips): `ellipsoid` 5, `blob` 5, `lobes` 4, `crescent` 4, `pancake` 4,
+`core_halo` 4, `scatter` 4, `stream` 3, `column` 2, `sphere` 2, `vee` 2, `ring` 1, `sheet` 1; `valset_spec.py list` prints them.
+
 Partial in-frame clips are intended: flyby and split_merge clips deliberately lose part or most of the swarm for some frames.
 
 Clips with the new patterns: `multi_breakoff__mast_20m` (ring, 30k), `multi_breakoff__corner_low` (column, 5k), `converge__zenith` (sphere, 60k),

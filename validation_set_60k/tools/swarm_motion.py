@@ -26,12 +26,19 @@ def rotz_apply(O, yaw):
     return np.stack([c * O[..., 0] - s * O[..., 1], s * O[..., 0] + c * O[..., 1], O[..., 2]], -1)
 
 
-def formation(N, spacing, rng, aspect=(1.0, 0.5, 0.3), shape="ellipsoid"):
+def formation(N, spacing, rng, aspect=(1.0, 0.5, 0.3), shape="ellipsoid", plane="uw"):
     """N offsets (swarm-local u = right, v = depth, w = up; metres) on a jittered grid inside a shape; jitter +-0.2 spacing,
     so neighbouring drones are >= 0.6 x spacing apart (no N x N check needed). Returns (N, 3) and the half extents.
     shape: ellipsoid (semi-axes ~ aspect), sphere, sheet (thin wall facing the camera), column (long thin line), ring (torus standing
-    in the u-w plane, facing the camera), vee (V / chevron in the u-w plane). Any N up to 1,000,000."""
+    in the u-w plane, facing the camera), vee (V / chevron in the u-w plane). Any N up to 1,000,000.
+    Irregular shapes (IRREGULAR: blob, lobes, crescent, stream, pancake, core_halo, scatter) are seeded subsets of the same jittered grid,
+    see _field(); plane ("uw" / "uv") only applies to them."""
     assert shape in SHAPES, shape
+    if shape in IRREGULAR:
+        G = _irregular(N, spacing, rng, shape, plane)
+        G = G + rng.uniform(-0.2, 0.2, G.shape) * spacing
+        perm = rng.permutation(N); G = G[perm]                      # drone ids are not ordered by position
+        return G, np.abs(G).max(0)
     if shape in ("ellipsoid", "sphere", "sheet", "column"):
         a_, b_, c_ = dict(sphere=(1.0, 1.0, 1.0), sheet=(1.0, 0.08, 0.5), column=(1.0, 0.1, 0.1)).get(shape, aspect)
         k = (N * spacing ** 3 / (4.0 / 3.0 * math.pi * a_ * b_ * c_)) ** (1.0 / 3.0) * 1.12
@@ -66,6 +73,130 @@ def formation(N, spacing, rng, aspect=(1.0, 0.5, 0.3), shape="ellipsoid"):
     return G, ext
 
 
+
+# ---------------------------------------------------------------- irregular formations
+# All irregular shapes are a SUBSET of the same jittered 2 m grid as the shapes above (grid points are only removed, never added
+# or moved closer), so the minimum drone separation is unchanged (>= 0.6 x spacing). Each shape is a scalar "level" field
+# (<= 1 inside) and a density field in (0, 1]; a grid point is kept when level <= 1 and a seeded uniform draw < density, which gives
+# dense cores and sparse edges. The field is scaled up until it holds N kept points; the N points with the lowest level are used.
+# Fields are written in canonical coordinates (a = across the image, b = depth / thickness, c = up in the image) and mapped to the
+# swarm frame by plane: "uw" (camera looks roughly horizontally: c = up) or "uv" (camera looks up steeply: c = image-up depth axis).
+IRREGULAR = ("blob", "lobes", "crescent", "stream", "pancake", "core_halo", "scatter")
+SHAPES = SHAPES + IRREGULAR
+
+
+def _fourier(rng, n, freq, dim=3):
+    """smooth seeded noise R^dim -> R (sum of n random plane waves), roughly unit variance."""
+    d = rng.normal(size=(n, dim)); d /= np.linalg.norm(d, axis=1, keepdims=True)
+    K = (d * (freq * rng.uniform(0.7, 1.4, n))[:, None]).T; ph = rng.uniform(0, 2 * math.pi, n)
+    a = 1.0 / np.sqrt(np.arange(1, n + 1)); a = a / math.sqrt((a ** 2).sum() / 2.0)
+    return lambda X: np.sin(np.asarray(X, np.float64).reshape(len(X), dim) @ K + ph) @ a
+
+
+def _harm(rng, kmin, kmax, amp):
+    """seeded 1-D periodic roughness r(theta) = sum_k amp / k^0.8 * cos(k theta + phi_k)."""
+    ks = np.arange(kmin, kmax + 1); ph = rng.uniform(0, 2 * math.pi, len(ks)); am = amp / ks ** 0.8 * rng.uniform(0.5, 1.2, len(ks))
+    return lambda th: (am[None] * np.cos(np.asarray(th)[:, None] * ks[None] + ph[None])).sum(1)
+
+
+def _field(shape, r):
+    """(box half extents (a, b, c) in unit coords, fn(X unit coords (M, 3)) -> (level, density), rough unit volume x mean density)."""
+    ss = lambda x: smoothstep(x)
+    if shape == "blob":                       # noise-deformed lumpy blob, dense core -> sparse edge
+        ax = np.array([1.0, r.uniform(0.5, 0.75), r.uniform(0.5, 0.8)]); nd = _fourier(r, 12, 2.2); nx = _fourier(r, 8, 6.0)
+        def fn(X):
+            Y = X / ax; rr = np.linalg.norm(Y, axis=1); dirs = Y / np.maximum(rr, 1e-9)[:, None]
+            lev = rr / (1.0 + 0.3 * np.clip(nd(dirs), -2, 2)) + 0.05 * nx(X)
+            return lev, 1.0 - 0.65 * ss((lev - 0.3) / 0.7)
+        return ax * 1.8, fn, 4.19 * ax.prod() * 0.6
+    if shape == "lobes":                      # 2-4 connected lobes of unequal size
+        m = int(r.integers(2, 5)); rad = np.r_[1.0, r.uniform(0.4, 0.85, m - 1)]; cen = [np.zeros(3)]
+        axs = [rad[i] * np.array([1.0, r.uniform(0.6, 0.9), r.uniform(0.6, 1.0)]) for i in range(m)]
+        for i in range(1, m):
+            j = int(r.integers(0, i)); a_ = r.uniform(0, 2 * math.pi)
+            d = unit(np.array([math.cos(a_), r.uniform(-0.4, 0.4), math.sin(a_)]))
+            cen.append(cen[j] + d * (rad[j] + rad[i]) * r.uniform(0.55, 0.8))
+        cen = np.array(cen); cen -= cen.mean(0); nx = _fourier(r, 8, 4.0)
+        def fn(X):
+            lev = np.min(np.stack([np.linalg.norm((X - cen[i]) / axs[i], axis=1) for i in range(m)]), 0) + 0.06 * nx(X)
+            return lev, 1.0 - 0.45 * ss((lev - 0.4) / 0.6)
+        box = np.abs(cen).max(0) + 1.3
+        return box, fn, sum(4.19 * a.prod() for a in axs) * 0.7
+    if shape == "crescent":                   # arc in the image plane, thick in the middle, tapering horns
+        span = r.uniform(2.4, 3.8); th0 = r.uniform(0, 2 * math.pi); w0 = r.uniform(0.25, 0.38); bf = r.uniform(0.6, 1.0); nx = _fourier(r, 8, 5.0)
+        def fn(X):
+            rel = (np.arctan2(X[:, 2], X[:, 0]) - th0) % (2 * math.pi); s = rel / span; inside = s <= 1.0
+            w = w0 * (0.08 + 0.92 * np.sin(math.pi * np.clip(s, 0, 1)) ** 0.6) * (1.0 + 0.15 * nx(X))
+            dr = np.hypot(X[:, 0], X[:, 2]) - 1.0; lev = np.sqrt(dr ** 2 + (X[:, 1] / bf) ** 2) / np.maximum(w, 1e-3)
+            lev = np.where(inside, lev, 9.0)
+            return lev, 1.0 - 0.35 * ss((lev - 0.5) / 0.5)
+        return np.array([1.0 + w0, w0 * bf + 0.05, 1.0 + w0]) * 1.05, fn, span * 1.0 * math.pi * w0 * w0 * bf * 0.55
+    if shape == "stream":                     # long curved ribbon: blunt dense head, thin sparse tail
+        A1 = r.uniform(0.08, 0.22); bend = r.uniform(-0.25, 0.25); f1 = r.uniform(0.6, 1.4); p1 = r.uniform(0, 2 * math.pi)
+        A2 = r.uniform(0.03, 0.1); f2 = r.uniform(0.5, 1.2); p2 = r.uniform(0, 2 * math.pi)
+        h0 = r.uniform(0.11, 0.17); t0 = h0 * r.uniform(0.7, 1.0); head = float(r.choice([-1.0, 1.0])); n1 = _fourier(r, 6, 4.0, dim=1)
+        def fn(X):
+            a = X[:, 0]; cc = A1 * np.sin(math.pi * f1 * a + p1) + bend * a ** 2; cb = A2 * np.sin(math.pi * f2 * a + p2)
+            slope = A1 * math.pi * f1 * np.cos(math.pi * f1 * a + p1) + 2 * bend * a
+            q = np.clip((head * a + 1) / 2, 0, 1); h = h0 * (0.3 + 0.7 * np.sqrt(q)) * (1 + 0.2 * np.clip(n1(a[:, None]), -2, 2))
+            lev = np.sqrt(((X[:, 2] - cc) / (h * np.sqrt(1 + slope ** 2))) ** 2 + ((X[:, 1] - cb) / (t0 * (0.4 + 0.6 * np.sqrt(q)))) ** 2)
+            lev = np.where(np.abs(a) <= 1.0, lev, 9.0)
+            return lev, (0.45 + 0.55 * q) * (1.0 - 0.3 * ss((lev - 0.5) / 0.5))
+        return np.array([1.02, A2 + t0 + 0.05, A1 + abs(bend) + 1.3 * h0 + 0.05]), fn, 2 * math.pi * h0 * t0 * 0.45
+    if shape == "pancake":                    # flat ragged-edged disc, tilted out of the image plane
+        Rr = _harm(r, 2, 9, 0.22); cs = r.uniform(0.65, 0.95); t0 = r.uniform(0.07, 0.13); tilt = math.radians(r.uniform(25, 50)) * r.choice([-1, 1])
+        ct, st = math.cos(tilt), math.sin(tilt); nx = _fourier(r, 8, 6.0)
+        def fn(X):
+            a = X[:, 0]; b = ct * X[:, 1] - st * X[:, 2]; c = (st * X[:, 1] + ct * X[:, 2]) / cs
+            th = np.arctan2(c, a); rr = np.hypot(a, c) / np.maximum(1.0 + Rr(th) + 0.05 * nx(X), 0.3)
+            tr = t0 * (1.0 - 0.5 * np.minimum(rr, 1.0) ** 2); lev = np.maximum(rr, np.abs(b) / tr)
+            return lev, 1.0 - 0.55 * ss((rr - 0.6) / 0.4)
+        return np.array([1.6, 1.6 * abs(st) + 0.2, 1.6]), fn, math.pi * cs * 2 * t0 * 0.75 * 0.75
+    if shape == "core_halo":                  # dense core with a sparse halo around it
+        rc = r.uniform(0.28, 0.4) * np.array([1.0, r.uniform(0.7, 1.0), r.uniform(0.7, 1.0)]); c0 = r.uniform(-0.12, 0.12, 3)
+        ax = np.array([1.0, r.uniform(0.6, 0.85), r.uniform(0.6, 0.9)]); hb = r.uniform(0.08, 0.14); nd = _fourier(r, 10, 2.0)
+        def fn(X):
+            Y = X / ax; rr = np.linalg.norm(Y, axis=1); lev = rr / (1.0 + 0.15 * np.clip(nd(Y / np.maximum(rr, 1e-9)[:, None]), -2, 2))
+            rcn = np.linalg.norm((X - c0) / rc, axis=1)
+            return lev, np.maximum(hb * (1.0 - 0.6 * ss(lev)), np.exp(-(np.maximum(rcn - 1.0, 0) / 0.25) ** 2))
+        return ax * 1.35, fn, 4.19 * ax.prod() * hb * 0.8 + 4.19 * rc.prod()
+    if shape == "scatter":                    # loose scattered field with sub-clumps
+        ax = np.array([1.0, r.uniform(0.45, 0.7), r.uniform(0.4, 0.6)]); bg = r.uniform(0.05, 0.09); nd = _fourier(r, 10, 2.0)
+        k = int(r.integers(5, 13)); cc = []
+        while len(cc) < k:
+            p = r.uniform(-1, 1, 3)
+            if np.linalg.norm(p) < 0.8: cc.append(p * ax)
+        cc = np.array(cc); cr = r.uniform(0.06, 0.18, k)
+        def fn(X):
+            Y = X / ax; rr = np.linalg.norm(Y, axis=1); lev = rr / (1.0 + 0.2 * np.clip(nd(Y / np.maximum(rr, 1e-9)[:, None]), -2, 2))
+            den = np.full(len(X), bg)
+            for i in range(k): den = np.maximum(den, np.exp(-(np.linalg.norm(X - cc[i], axis=1) / cr[i]) ** 2))
+            return lev, den
+        return ax * 1.3, fn, 4.19 * ax.prod() * bg * 1.3 + 4.19 * (cr ** 3).sum() * 0.5
+    raise ValueError(shape)
+
+
+def _irregular(N, spacing, rng, shape, plane="uw", chunk=1_000_000):
+    srng = np.random.default_rng(int(rng.integers(0, 2 ** 62)))     # one draw from the clip rng; everything else from srng
+    box_u, fn, vol = _field(shape, srng)
+    k = (N * spacing ** 3 / max(vol, 1e-6)) ** (1.0 / 3.0)
+    for it in range(80):
+        gs = [np.arange(-math.ceil(x * k / spacing), math.ceil(x * k / spacing) + 1) * spacing for x in box_u]
+        M = len(gs[0]) * len(gs[1]) * len(gs[2]); lev = np.empty(M, np.float32); den = np.empty(M, np.float32)
+        U, V, Wg = np.meshgrid(*[g.astype(np.float32) for g in gs], indexing="ij"); G = np.c_[U.ravel(), V.ravel(), Wg.ravel()]; del U, V, Wg
+        for s in range(0, M, chunk):
+            l_, d_ = fn(G[s:s + chunk].astype(np.float64) / k); lev[s:s + chunk] = l_; den[s:s + chunk] = d_
+        ok = (lev <= 1.0) & (srng.random(M) < den); n_ok = int(ok.sum())
+        if n_ok >= N: break
+        k *= min(1.6, max(1.03, (N / max(n_ok, 1)) ** (1.0 / 3.0) * 1.02)) if it == 0 else 1.04
+    else:
+        raise RuntimeError(f"{shape}: could not fit {N} drones")
+    idx = np.nonzero(ok)[0]; idx = idx[np.argsort(lev[idx], kind="stable")[:N]]
+    G = G[idx].astype(np.float64); G = G - G.mean(0)                        # centre on the swarm centroid
+    if plane == "uv": G = G[:, [0, 2, 1]]
+    return G
+
+
 class Plan:
     """Trajectories of one clip. Arrays: T (F+2, G, 3), yaw (F+2, G), J (F+2, G, B, 3), grp (N,), bkt (N,), O (N, 3)."""
 
@@ -79,7 +210,8 @@ class Plan:
         if np.linalg.norm(fh) < 1e-3: fh = up.copy(); fh[2] = 0      # camera looking straight up: depth axis = image up direction
         self.ey = unit(fh); self.ez = np.array([0.0, 0.0, 1.0]); self.ex = unit(np.cross(self.ey, self.ez))
         self.shape = str(self.params.get("shape", "ellipsoid"))
-        L, ext = formation(N, spacing, rng, tuple(self.params.get("aspect", (1.0, 0.5, 0.3))), self.shape)
+        self.plane = str(self.params.get("plane", "uv" if fw[2] > 0.7 else "uw"))   # irregular shapes: image plane of the shape
+        L, ext = formation(N, spacing, rng, tuple(self.params.get("aspect", (1.0, 0.5, 0.3))), self.shape, self.plane)
         self.ext = ext                                           # half extents (u, v, w) in metres
         self.O = L[:, :1] * self.ex + L[:, 1:2] * self.ey + L[:, 2:3] * self.ez
         self.L = L
