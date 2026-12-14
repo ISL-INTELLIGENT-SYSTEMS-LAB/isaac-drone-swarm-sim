@@ -4,7 +4,7 @@
   "seed": 20261210,
   "n_drones": 60000,
   "drone_spacing_m": 2.0,
-  "frames": 60,
+  "frames": 200,
   "fps": 10,
   "resolution": [
     1920,

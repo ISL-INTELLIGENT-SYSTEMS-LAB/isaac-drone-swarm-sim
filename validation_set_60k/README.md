@@ -84,7 +84,7 @@ outside the frame), **approach** (the swarm flies toward the camera). The script
 
 **Per-clip drone count.** A clip may set `"n_drones"`; otherwise `n_drones` of the config (60,000) is used. `--n` / `VS_N` still overrides
 every clip (smoke tests). The 41 clips use 2,000 (4 clips), 5,000 (4), 10,000 (4), 30,000 (4), 60,000 (14), 100,000 (4), 200,000 (4) and
-500,000 (3): 3,728,000 drones in total over 2,460 frames. `valset_spec.py list` prints each clip's count; `dry-run` plans every clip at its
+500,000 (3): 3,728,000 drones per frame, over 8,200 frames (41 clips x 200). `valset_spec.py list` prints each clip's count; `dry-run` plans every clip at its
 own count. Above 60,000 drones the swarm is moved back from the camera by (N / 60,000)^(1/3) (`params.dist_ref_n`, `params.dist_m`
 override), so it still fits the frame; the drones then get smaller (median ~4 px at 60k, ~2.6-3 px at 200k, ~2 px at 500k). Drones under
 4 px are in the "ignore" tier of GT v2, so at 200k+ most drones are ignore-tier. Plans at 60,000 are bit-identical to the earlier code.
@@ -124,6 +124,15 @@ translate every frame (Sdf, change blocks of `VS_POSE_CHUNK`, default 50,000); d
 `gt_v2` and `gt_eval` use the same per-drone positions (`Plan.positions_t`). `render_info.json` and the dry-run plans record the motion
 settings under `drone_motion`. Separation between different groups while they cross or re-merge (converge, split_merge) is not enforced,
 as before.
+
+**Clip length and timing (200 frames = 20 s at 10 fps).** All event timing is in frames, so speeds do not depend on the clip length.
+Events start at fractions of the clip (split 20-40 %, break-off 25-45 %, peel-offs 8-85 %, multi break-off 12-75 %, enter streams at 0 / 12 / 25 / 37 / 50 %,
+converge streams over the first half, split_merge `params.cycles` = 2 cycles) and last a fixed number of frames (split 40, break-off 45, peel 25,
+enter 30, converge 28-40, split_merge about 44 each way). A group that has left keeps drifting away slowly (`Plan.leave`: smoothstep, then a C1-blended
+constant drift), so nothing freezes at the end of the clip. Enter / converge streams stay outside the frame while they wait. Approach closes at a
+constant speed over the whole clip (start distance 1.6 x the camera's swarm distance); flyby crosses the view in the whole 20 s, so it is about 3 x slower
+than in 6 s clips. split_merge group separation is capped at 0.7 x the frame width at the swarm distance (`params.max_sep_frames`). Swarms that cruise
+or split may leave the frame during the 20 s; `valset_spec.py dry-run` prints the planned in-frame range and `plans/<clip>.json` has it every 10th frame.
 
 Partial in-frame clips are intended: flyby and split_merge clips deliberately lose part or most of the swarm for some frames.
 
@@ -217,7 +226,7 @@ A variant may set `sun_override` (elevation, sun:sky ratio, colour) for an HDRI 
 
 ## Settings (config/valset.json)
 
-* Default 60,000 drones (41 clips, each with its own count, see above), 2.0 m spacing, 60 frames per clip at 10 fps, 1920x1080. 41 clips = 2,460 frames.
+* Default 60,000 drones (41 clips, each with its own count, see above), 2.0 m spacing, 200 frames per clip at 10 fps (20 s), 1920x1080. 41 clips = 8,200 frames.
 * Path tracing: 32 spp x 8 subframes = 256 spp, 8 bounces, OptiX denoiser, 2k ground scans (same as the approved photoreal clip).
 * Light: one weather variant per clip (see Weather), dome intensity 1323 on the de-sunned sky (irradiance normalised to 1), sun
   DistantLight at the HDRI sun's elevation with its colour and sun:sky ratio; clear_midday = the approved clip: elevation 42.926 deg,
@@ -318,10 +327,10 @@ These are **estimates**, not measurements on the 4090s:
 
 * Per frame at 1920x1080, 256 spp, park scene: measured on an RTX 3060 12 GB with 3,000 drones: ~56 s per steady frame (see Test
   results). An RTX 4090 is typically ~2-3x faster than a 3060 in path tracing, and 60,000 drones add per-frame label work
-  (~2-5 s). **Estimate: about 25-60 s per frame on one 4090**, i.e. 2,460 frames at 60k ~ 17-41 h on one GPU, ~ 9-21 h on two (the 100k-500k clips cost more per frame, the 2k-30k clips less; not measured above 60k).
+  (~2-5 s). **Estimate: about 25-60 s per frame on one 4090**, i.e. (earlier estimate for 60-frame clips) 2,460 frames at 60k ~ 17-41 h on one GPU, ~ 9-21 h on two (the 100k-500k clips cost more per frame, the 2k-30k clips less; not measured above 60k).
 * Scene build per Isaac process (park + drones): a few minutes; 60,000 drones took ~130 s to author in the earlier drones-only
   scale test. Each clip is its own process, so this is paid 41 times (estimate: ~3 h in total).
-* Post: a few seconds per frame per CPU process (`-j`). Disk: ~20 MB per frame measured at 3,000 drones (HDR .npy 12.4 MB, rgb 2.8 MB, rgb_clean / rgb_raw similar; estimate ~50-60 GB for 2,460 frames at the mixed counts). A uint32 drone mask .npz is ~0.3 MB at 60k drones and ~1 MB at 200k (synthetic test, 1920x1080), 16-45 KB at 3,000 drones (rendered test).
+* Post: a few seconds per frame per CPU process (`-j`). Disk: ~20 MB per frame measured at 3,000 drones (HDR .npy 12.4 MB, rgb 2.8 MB, rgb_clean / rgb_raw similar; estimate ~50-60 GB for 2,460 frames at the mixed counts, ~170-200 GB for 8,200 frames). A uint32 drone mask .npz is ~0.3 MB at 60k drones and ~1 MB at 200k (synthetic test, 1920x1080), 16-45 KB at 3,000 drones (rendered test).
 
 VRAM:
 
@@ -370,7 +379,7 @@ All with 3,000 drones (60,000 in the park does not fit in 12 GB, see VRAM), 1920
 * Any clip render on a 12 GB card (crashes, see Hardware) and any clip at 100k+ drones; the clips with the new patterns at their counts.
 * Anything on the 4090 machine: Linux paths, `run_valset.sh` end to end with Isaac Sim, two-GPU split, GPU pinning on a multi-GPU
   machine, 60,000 drones in the park (only the id logic was tested at 60k, offline), the time estimates above.
-* Full 60-frame clips and all 41 clips (only preview frames and 2 frames of one clip were rendered); clips in the weather variants
+* Full 200-frame clips and all 41 clips (only preview frames and 2 frames of one clip were rendered); clips in the weather variants
   other than the high_far previews; the other 6 cameras in the 4 non-clear weathers.
 * Whether Kit honours `visibleInPrimaryRay = false` on the lights (the discs are kept out by geometry; see Settings).
 * 20-camera preview set (3,000 drones, 1080p, path traced): label check PASS on all 20 frames. horizon_vis 0.000 on all 20 cameras.

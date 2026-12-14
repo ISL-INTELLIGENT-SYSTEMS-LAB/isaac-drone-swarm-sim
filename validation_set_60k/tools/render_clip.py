@@ -192,8 +192,8 @@ for JB in JOBS:
     # distractors (own id space 1..M, separate mask)
     F_ = plan.F; K0 = VSS.intrinsics(cam["hfov"], W, H); _rt, _up, _fw = PG_basis(cam["fwd"]); R0 = np.stack([_rt, -_up, _fw])
     dlev = os.environ.get("VS_DISTRACTORS", CFG.get("distractors", {}).get("level", "few"))
-    drng = np.random.default_rng([int(JB["seed"]), 11]); Pall = np.stack([plan.positions_t(t) for t in range(1, F_ + 1)])
-    sub = Pall[:, :: max(1, NDR // 4000)]
+    drng = np.random.default_rng([int(JB["seed"]), 11]); _ss = max(1, NDR // 4000)   # distractor plan only needs ~4,000 drones per frame (keeps 200 frames x 500k out of memory)
+    sub = np.stack([plan.positions_t(t)[::_ss] for t in range(1, F_ + 1)])
     tmax_g = float(cam["eye"][2] / max(1e-3, -cam["fwd"][2])) if cam["fwd"][2] < -0.05 else 1e4
     items = DX.plan(dlev, "horizon", dict(K=K0, R=R0, C=np.asarray(cam["eye"], float)), W, H, F_, FPS_, drng, TREES_XYH, tmax_g, drones=sub) if dlev != "none" else []
     DX.release(DXPOOL); dmodels = []; dx2id = {}; DXI = []
@@ -203,7 +203,6 @@ for JB in JOBS:
     # distractors have their own id space and mask (masks_dx), so drone ids 1..N never clash with them
     want16 = PNG16 in ("auto", True, "on") and IDM.png16_allowed(NDR, len(items))
     if want16: os.makedirs(os.path.join(OUT, "masks16"), exist_ok=True)
-    del Pall
     # static per-clip arrays (ids, models, groups, trajectories, event members)
     np.savez_compressed(os.path.join(OUT, "drones_static.npz"), id=np.arange(1, NDR + 1, dtype=np.int32), model=MOD_I.astype(np.int8), tint=TIN_I.astype(np.int8),
                         span_m=plan.span.astype(np.float32), group=plan.grp, bucket=plan.bkt, yaw0_deg=plan.yaw0.astype(np.float32), offset_m=plan.O.astype(np.float32),

@@ -311,6 +311,31 @@ class Plan:
         T, yaw, _ = self.cruise_track(rng=rng, turn_deg=float(rng.uniform(-8, 8)))
         self._set([T], [yaw])
 
+    # ---------------------------------------------------------------- time profiles (in frames, so a clip of any length keeps the same event speeds)
+    @staticmethod
+    def _soft_ramp(x, w):
+        """C1 ramp: 0 for x <= 0, x^2 / (2 w) up to x = w, then x - w / 2 (unit slope)."""
+        x = np.asarray(x, float); return np.where(x <= 0, 0.0, np.where(x < w, x * x / (2 * w), x - w / 2))
+
+    def leave(self, fs, dur, dist, drift=0.0):
+        """(TT,) distance covered by a group that starts leaving at frame fs: dist after dur frames (smoothstep: starts and ends at rest, peak
+        speed 1.5 x dist / dur), then it keeps moving at drift m/frame (blended in with a C1 ramp). No hold, no jump, any clip length."""
+        x = self.t - fs
+        return dist * smoothstep(x / dur) + drift * self._soft_ramp(x, 0.5 * dur)
+
+    def _offscreen_offset(self, P0, side, step=10.0, shifts=None):
+        """smallest offset along side (+15 m margin) that puts every point of P0 (a subsample) outside the frame; with shifts (list of
+        3-vectors: how far the swarm's base track has moved at later frames) it stays outside the frame at all of those frames."""
+        S = [np.zeros(3)] if shifts is None else [np.asarray(s, float) for s in shifts]; m = 0.0
+        for m in np.arange(step, 6000.0, step):
+            Q = np.concatenate([P0 + s + side * m for s in S]); uv, z = project(Q, self.cam, self.W, self.H)
+            if not ((z > 0) & (uv[:, 0] > -20) & (uv[:, 0] < self.W + 20) & (uv[:, 1] > -20) & (uv[:, 1] < self.H + 20)).any(): break
+        return float(m + 15.0)
+
+    def _hold_shifts(self, T, t_end):
+        ts = sorted(set(range(0, int(t_end) + 1, 5)) | {int(t_end)}); return [T[t] - T[0] for t in ts]
+
+    # ---------------------------------------------------------------- patterns (events spread over the clip; durations in frames)
     def _split(self, rng):
         parts = int(self.params.get("parts", 2)); T, yaw, _ = self.cruise_track(rng=rng)
         a0 = math.radians(rng.uniform(-25, 25)); n = unit(math.cos(a0) * self.ex + math.sin(a0) * self.ey + rng.uniform(-0.15, 0.15) * self.ez)
@@ -319,13 +344,12 @@ class Plan:
             thr = np.quantile(s, rng.uniform(0.4, 0.6)); self.grp = (s > thr).astype(np.int32)
         else:
             q = np.quantile(s, [1 / 3, 2 / 3]); self.grp = np.digitize(s, q).astype(np.int32)
-        fs = int(round(rng.uniform(0.25, 0.4) * self.F)); width = 2 * self.ext[0]
-        ramp = np.clip((self.t - fs) / max(1, self.F - fs), 0, None) ** 1.3
-        sep = rng.uniform(0.6, 0.9) * width; Ts, Ys = [], []
+        fs = int(round(rng.uniform(0.2, 0.4) * self.F)); width = 2 * self.ext[0]
+        sep = rng.uniform(0.6, 0.9) * width; drift = rng.uniform(0.002, 0.004) * sep; prof = self.leave(fs, 40.0, sep, drift); Ts, Ys = [], []
         for g in range(parts):
             sign = (g - (parts - 1) / 2) / max(1e-9, (parts - 1) / 2)          # -1 .. +1
             up_k = rng.uniform(-0.1, 0.25)
-            Ts.append(T + (ramp * sep * 0.5 * sign)[:, None] * n[None] + (ramp * sep * up_k)[:, None] * self.ez[None]); Ys.append(yaw)
+            Ts.append(T + (prof * 0.5 * sign)[:, None] * n[None] + (prof * up_k)[:, None] * self.ez[None]); Ys.append(yaw)
         self._set(Ts, Ys)
         ids = [np.nonzero(self.grp == g)[0] for g in range(parts)]
         self._event("split", fs, ids[0], np.concatenate(ids[1:]), parts=parts, normal=[round(float(x), 4) for x in n])
@@ -334,17 +358,16 @@ class Plan:
         T, yaw, dirn = self.cruise_track(rng=rng)
         side = rng.choice([-1, 1]); d = unit(side * self.ex * rng.uniform(0.5, 1.0) + self.ez * rng.uniform(0.3, 0.8) + self.ey * rng.uniform(-0.3, 0.3))
         frac = rng.uniform(0.12, 0.25); s = self.O @ d; thr = np.quantile(s, 1 - frac); chunk = s > thr
-        self.grp = chunk.astype(np.int32); fs = int(round(rng.uniform(0.3, 0.45) * self.F))
-        ramp = np.clip((self.t - fs) / max(1, self.F - fs), 0, None) ** 1.5
-        dist = rng.uniform(0.8, 1.1) * 2 * self.ext[0]
-        T1 = T + (ramp * dist)[:, None] * d[None]
-        self._set([T, T1], [yaw, yaw + ramp * math.radians(rng.uniform(-20, 20))])
+        self.grp = chunk.astype(np.int32); fs = int(round(rng.uniform(0.25, 0.45) * self.F))
+        dist = rng.uniform(0.8, 1.1) * 2 * self.ext[0]; prof = self.leave(fs, 45.0, dist, 0.003 * dist)
+        T1 = T + prof[:, None] * d[None]
+        self._set([T, T1], [yaw, yaw + smoothstep((self.t - fs) / 45.0) * math.radians(rng.uniform(-20, 20))])
         self._event("split", fs, np.nonzero(chunk)[0], np.nonzero(~chunk)[0], subtype="breakoff", fraction=round(float(chunk.mean()), 4), direction=[round(float(x), 4) for x in d])
 
     def _peeloff(self, rng):
         T, yaw, dirn = self.cruise_track(rng=rng)
         K = int(self.params.get("n_peels", 24)); sizes_pool = np.array([1, 1, 1, 2, 2, 3, 3, 5, 5, 8, 8, 13, 21, 34])
-        sizes = rng.choice(sizes_pool, K); fss = np.linspace(0.12 * self.F, 0.8 * self.F, K) + rng.uniform(-0.02, 0.02, K) * self.F
+        sizes = rng.choice(sizes_pool, K); fss = np.linspace(0.08 * self.F, 0.85 * self.F, K) + rng.uniform(-0.01, 0.01, K) * self.F
         left = np.ones(self.N, bool); Ts, Ys = [T], [yaw]
         for j in range(K):
             ang = math.radians(rng.uniform(-60, 60)); sgn = rng.choice([-1, 1])
@@ -353,9 +376,9 @@ class Plan:
             if k < 1: break
             pick = idx[np.argpartition(-s, k - 1)[:k]]; left[pick] = False
             fs = int(np.clip(round(fss[j]), 1, self.F - 4)); g = len(Ts); self.grp[pick] = g
-            ramp = np.clip((self.t - fs) / max(1, self.F - fs), 0, None) ** 1.2; dist = rng.uniform(25, 60)
+            dist = rng.uniform(25, 60); prof = self.leave(fs, 25.0, dist, 0.01 * dist)
             curve = unit(np.cross(n, self.ez) + 1e-9) * rng.uniform(-0.3, 0.3)
-            Ts.append(T + (ramp * dist)[:, None] * n[None] + (ramp ** 2 * dist)[:, None] * curve[None]); Ys.append(yaw)
+            Ts.append(T + prof[:, None] * n[None] + (dist * smoothstep((self.t - fs) / 25.0) ** 2)[:, None] * curve[None]); Ys.append(yaw)
             self._event("split", fs, pick, None, subtype="peel", peel_index=j + 1, size=int(k), direction=[round(float(x), 4) for x in n])
         # part_b of every peel event = the drones that stay in the main swarm to the end (stored once: "peel_main")
         main = np.nonzero(left)[0]; self.member_sets["peel_main"] = (main + 1).astype(np.int32)
@@ -370,67 +393,53 @@ class Plan:
         order = rng.permutation(nst); Ts, Ys = [], []
         for g in range(nst):
             ids = np.nonzero(self.grp == g)[0]; sub = ids[:: max(1, len(ids) // 3000)]
-            side = sides[g]; m = 0.0
-            for m in np.arange(10.0, 4000.0, 10.0):                        # smallest offset that puts the whole stream outside the frame at t = 0
-                P0 = T[0][None] + self.O[sub] + side * m; uv, z = project(P0, self.cam, self.W, self.H)
-                inside = (z > 0) & (uv[:, 0] > -20) & (uv[:, 0] < self.W + 20) & (uv[:, 1] > -20) & (uv[:, 1] < self.H + 20)
-                if not inside.any(): break
-            m += 15.0
-            t0 = (0.0, 0.15, 0.3, 0.1, 0.25)[order[g] % 5] * self.F; t1 = t0 + 0.5 * self.F
-            e = smoothstep((self.t - t0) / max(1.0, t1 - t0))
+            side = sides[g]; t0 = (0.0, 0.25, 0.5, 0.12, 0.37)[order[g] % 5] * self.F; dur = 30.0; t1 = t0 + dur
+            m = self._offscreen_offset(T[0][None] + self.O[sub], side, shifts=self._hold_shifts(T, min(t0, self.TT - 1)))   # stays outside the frame until t0
+            e = smoothstep((self.t - t0) / dur)
             Ts.append(T + ((1 - e) * m)[:, None] * side[None]); Ys.append(yaw)
-            self._event("enter", int(round(t0)), ids, None, side=["left", "right", "top"][[0, 1, 2][g % 3]], start_offset_m=round(float(m), 1), arrive_frame=int(round(t1)))
+            self._event("enter", int(round(t0)), ids, None, side=["left", "right", "top"][[0, 1, 2][g % 3]], start_offset_m=round(m, 1), arrive_frame=int(round(t1)))
         self._set(Ts, Ys)
 
     def _approach(self, rng):
         eye = np.asarray(self.cam["eye"], float); fw = self.cam["fwd"]
         dmin = float(self.params.get("min_cam_dist_m", 30.0)); r = float(np.linalg.norm(self.O, axis=1).max())
-        D0 = self.D * float(self.params.get("start_scale", 1.15)); D1 = max(self.D * float(self.params.get("end_scale", 0.35)), r + dmin)
-        e = 0.5 * smoothstep(self.t / (self.TT - 1)) + 0.5 * (self.t / (self.TT - 1))
+        D0 = self.D * float(self.params.get("start_scale", 1.6)); D1 = max(self.D * float(self.params.get("end_scale", 0.35)), r + dmin)
+        e = self.t / (self.TT - 1)                                  # constant closing speed over the whole clip (no ease, so no slow ends)
         Dt = D0 + (D1 - D0) * e; T = eye[None] + fw[None] * Dt[:, None]
         T = T + self.ex[None] * (rng.uniform(-0.05, 0.05) * self.D * np.sin(self.t / self.TT * math.pi))[:, None]
         self._set([T], [np.zeros(self.TT)])
         self._event("approach", 1, np.arange(self.N), None, start_dist_m=round(D0, 1), end_dist_m=round(float(D1), 1), min_cam_dist_m=dmin)
 
-
-    def _offscreen_offset(self, P0, side, step=10.0):
-        """smallest offset along side (+15 m margin) that puts every point of P0 (a subsample) outside the frame."""
-        m = 0.0
-        for m in np.arange(step, 6000.0, step):
-            uv, z = project(P0 + side * m, self.cam, self.W, self.H)
-            if not ((z > 0) & (uv[:, 0] > -20) & (uv[:, 0] < self.W + 20) & (uv[:, 1] > -20) & (uv[:, 1] < self.H + 20)).any(): break
-        return float(m + 15.0)
-
     def _multi_breakoff(self, rng):
         """cascade: 3-5 chunks (8-16 % each) break off one after another in different directions (side, up, away), the rest cruises on."""
         T, yaw, _ = self.cruise_track(rng=rng)
         K = int(self.params.get("chunks", int(rng.integers(3, 6)))); left = np.ones(self.N, bool); Ts, Ys = [T], [yaw]
-        base = rng.uniform(0, 2 * math.pi); fss = np.linspace(0.15, 0.65, K) * self.F
+        base = rng.uniform(0, 2 * math.pi); fss = np.linspace(0.12, 0.75, K) * self.F
         for j in range(K):
             ang = base + 2 * math.pi * j / K + rng.uniform(-0.3, 0.3)
             d = unit(math.cos(ang) * self.ex + max(math.sin(ang), -0.15) * self.ez + rng.uniform(-0.4, 0.4) * self.ey)
             idx = np.nonzero(left)[0]; s_ = self.O[idx] @ d; frac = rng.uniform(0.08, 0.16)
             k = int(frac * self.N); pick = idx[np.argpartition(-s_, k - 1)[:k]]; left[pick] = False; self.grp[pick] = len(Ts)
-            fs = int(round(fss[j])); ramp = np.clip((self.t - fs) / max(1, self.F - fs), 0, None) ** 1.4
-            dist = rng.uniform(0.7, 1.2) * 2 * self.ext[0]
-            Ts.append(T + (ramp * dist)[:, None] * d[None]); Ys.append(yaw + ramp * math.radians(rng.uniform(-25, 25)))
+            fs = int(round(fss[j])); dist = rng.uniform(0.7, 1.2) * 2 * self.ext[0]; prof = self.leave(fs, 45.0, dist, 0.003 * dist)
+            Ts.append(T + prof[:, None] * d[None]); Ys.append(yaw + smoothstep((self.t - fs) / 45.0) * math.radians(rng.uniform(-25, 25)))
             self._event("split", fs, pick, None, subtype="breakoff", chunk_index=j + 1, fraction=round(k / self.N, 4), direction=[round(float(x), 4) for x in d])
         main = np.nonzero(left)[0]; self.member_sets["breakoff_main"] = (main + 1).astype(np.int32)
         for e in self.events: e["members_key_b"] = "breakoff_main"; e["n_b"] = int(len(main))
         self._set(Ts, Ys)
 
     def _converge(self, rng):
-        """the swarm starts in 4-6 groups OUTSIDE the frame (left, right, top and the diagonals) and they fly in and join into one formation."""
+        """the swarm starts in 4-6 groups OUTSIDE the frame (left, right, top and the diagonals); they fly in one after another and join into one formation."""
         T, yaw, _ = self.cruise_track(rng=rng, speed=1.5)
         nst = int(self.params.get("streams", int(rng.integers(4, 7))))
         a = np.arctan2(self.L[:, 2], self.L[:, 0]); rot = rng.uniform(0, 2 * math.pi)
         self.grp = (np.floor(((a + rot) % (2 * math.pi)) / (2 * math.pi) * nst)).astype(np.int32)
+        starts = np.linspace(0.0, 0.5, nst) * self.F + rng.uniform(0, 0.04, nst) * self.F; starts = starts[rng.permutation(nst)]
         Ts, Ys = [], []; joins = []
         for g in range(nst):
             ids = np.nonzero(self.grp == g)[0]; ac = (g + 0.5) / nst * 2 * math.pi - rot
             side = unit(math.cos(ac) * self.ex + max(math.sin(ac), 0.25) * self.ez + rng.uniform(-0.3, 0.3) * self.ey)
-            sub = ids[:: max(1, len(ids) // 3000)]; m = self._offscreen_offset(T[0][None] + self.O[sub], side)
-            t0 = rng.uniform(0.0, 0.2) * self.F; t1 = t0 + rng.uniform(0.45, 0.65) * self.F
+            t0 = float(starts[g]); t1 = t0 + rng.uniform(28, 40)
+            sub = ids[:: max(1, len(ids) // 3000)]; m = self._offscreen_offset(T[0][None] + self.O[sub], side, shifts=self._hold_shifts(T, min(t0, self.TT - 1)))
             e = smoothstep((self.t - t0) / max(1.0, t1 - t0))
             Ts.append(T + ((1 - e) * m)[:, None] * side[None]); Ys.append(yaw + (1 - e) * math.radians(rng.uniform(-30, 30)))
             self._event("enter", int(round(t0)), ids, None, subtype="converge", stream=g + 1, start_offset_m=round(m, 1), arrive_frame=int(round(t1)),
@@ -444,7 +453,7 @@ class Plan:
             base.append(ids)
 
     def _flyby(self, rng):
-        """the swarm starts completely outside the frame, crosses the view and leaves on the other side (a trailing group lags behind)."""
+        """the swarm starts completely outside the frame, crosses the view at constant speed over the whole clip and leaves on the other side (a trailing group lags behind)."""
         dirn = self.ex * rng.choice([-1.0, 1.0]); tilt = rng.uniform(-0.12, 0.12); dirn = unit(dirn + tilt * self.ez)
         sub = np.arange(0, self.N, max(1, self.N // 3000)); P = self.C0[None] + self.O[sub]
         m0 = self._offscreen_offset(P, -dirn); m1 = self._offscreen_offset(P, dirn)
@@ -458,20 +467,23 @@ class Plan:
         self._event("enter", 1, np.nonzero(~tail)[0], np.nonzero(tail)[0], subtype="flyby", start_offset_m=round(m0, 1), exit_offset_m=round(m1, 1), tail_lag=round(lag, 3))
 
     def _split_merge(self, rng):
-        """split into 2 (or 3) groups that drift apart, then turn back and merge into one swarm again before the end."""
+        """split into 2 (or 3) groups that drift apart, then turn back and merge into one swarm; params.cycles (default 2) split-merge cycles spread over the clip."""
         parts = int(self.params.get("parts", 2)); T, yaw, _ = self.cruise_track(rng=rng)
         a0 = math.radians(rng.uniform(-30, 30)); n = unit(math.cos(a0) * self.ex + math.sin(a0) * self.ez)
         s_ = self.O @ n; q = np.quantile(s_, np.linspace(0, 1, parts + 1)[1:-1]); self.grp = np.digitize(s_, q).astype(np.int32)
-        fs = int(round(rng.uniform(0.1, 0.2) * self.F)); fe = int(round(rng.uniform(0.8, 0.9) * self.F))
-        bump = np.sin(math.pi * np.clip((self.t - fs) / max(1, fe - fs), 0, 1)) ** 2
-        sep = rng.uniform(0.8, 1.2) * 2 * self.ext[0]; Ts, Ys = [], []
-        for g in range(parts):
-            sign = (g - (parts - 1) / 2) / max(1e-9, (parts - 1) / 2)
-            Ts.append(T + (bump * sep * 0.5 * sign)[:, None] * n[None] + (bump * sep * rng.uniform(-0.1, 0.2))[:, None] * self.ey[None]); Ys.append(yaw)
-        self._set(Ts, Ys)
+        cyc = int(self.params.get("cycles", 2)); lo, hi = 0.08 * self.F, 0.92 * self.F; L_ = (hi - lo) / cyc
         ids = [np.nonzero(self.grp == g)[0] for g in range(parts)]
-        self._event("split", fs, ids[0], np.concatenate(ids[1:]), subtype="split_merge", parts=parts, normal=[round(float(x), 4) for x in n])
-        self._event("merge", fe, ids[0], np.concatenate(ids[1:]), subtype="split_merge")
+        offs = [np.zeros((self.TT, 3)) for _ in range(parts)]
+        for c in range(cyc):
+            fs = int(round(lo + c * L_ + 0.02 * L_)); fe = int(round(lo + (c + 1) * L_ - 0.02 * L_))
+            bump = np.sin(math.pi * np.clip((self.t - fs) / max(1, fe - fs), 0, 1)) ** 2
+            sep = min(rng.uniform(0.8, 1.2) * 2 * self.ext[0], float(self.params.get("max_sep_frames", 0.7)) * 2 * self.D * math.tan(math.radians(self.cam["hfov"]) / 2))   # wide swarms: groups stay partly in view
+            for g in range(parts):
+                sign = (g - (parts - 1) / 2) / max(1e-9, (parts - 1) / 2)
+                offs[g] += (bump * sep * 0.5 * sign)[:, None] * n[None] + (bump * sep * rng.uniform(-0.1, 0.2))[:, None] * self.ey[None]
+            self._event("split", fs, ids[0], np.concatenate(ids[1:]), subtype="split_merge", parts=parts, cycle=c + 1, normal=[round(float(x), 4) for x in n])
+            self._event("merge", fe, ids[0], np.concatenate(ids[1:]), subtype="split_merge", cycle=c + 1)
+        self._set([T + offs[g] for g in range(parts)], [yaw] * parts)
 
     # ---------------------------------------------------------------- terrain / trees
     def _lift(self):
