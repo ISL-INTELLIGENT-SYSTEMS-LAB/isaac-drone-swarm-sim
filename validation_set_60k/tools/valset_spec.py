@@ -115,7 +115,7 @@ def main():
     for c in cl:
         t0 = time.time(); p = make_plan(cfg, c, cams); sm = p.summary()
         rec = dict(clip_id=c["clip_id"], pattern=c["pattern"], camera=cam_json(cams[c["camera"]]), seed=c["seed"], n_drones=p.N, n_groups=p.G, frames=p.F,
-                   events=p.events, swarm_half_extent_m=[round(float(x), 1) for x in p.ext], max_lift_m=round(float(p.lift.max()), 2), per_frame=sm, plan_s=round(time.time() - t0, 2))
+                   events=p.events, drone_motion=p.motion_info(), swarm_half_extent_m=[round(float(x), 1) for x in p.ext], max_lift_m=round(float(p.lift.max()), 2), per_frame=sm, plan_s=round(time.time() - t0, 2))
         json.dump(rec, open(os.path.join(out, "plans", c["clip_id"] + ".json"), "w"), indent=1)
         fin = [s["in_image_frac"] for s in sm]; clr = min(s["min_clearance_m"] for s in sm)
         warn = []

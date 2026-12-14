@@ -117,7 +117,7 @@ def _xf_spec(parent, name, ops):
         a = Sdf.AttributeSpec(ps, nm, tp); a.default = val; attrs[nm] = a
     oo = Sdf.AttributeSpec(ps, "xformOpOrder", Sdf.ValueTypeNames.TokenArray, variability=Sdf.VariabilityUniform); oo.default = Vt.TokenArray([o[0] for o in ops])
     return ps, attrs
-GT_, GR_, BT_ = [], [], []
+GT_, GR_, BT_, DT_ = [], [], [], []   # group translate / rotateZ, bucket translate, per-drone translate attribute specs
 with Sdf.ChangeBlock():
     vs = layer.GetPrimAtPath("/Root/VS")
     for g in range(NG):
@@ -135,9 +135,10 @@ for k0 in range(0, NDR, CHUNK):
         for k in range(k0, min(NDR, k0 + CHUNK)):
             md = MODELS[MOD_I[k]]; par = layer.GetPrimAtPath(f"/Root/VS/g_{GRP[k]:04d}/b_{BKT[k]:02d}")
             r_ = math.radians(P0.yaw0[k]) / 2; s_ = float(SC_[k]); cc = INFO_M[md]["center"]
-            ds, _ = _xf_spec(par, IDM.drone_name(k + 1), [("xformOp:translate", Sdf.ValueTypeNames.Double3, Gf.Vec3d(*[float(x) for x in O_[k]])),
+            ds, da = _xf_spec(par, IDM.drone_name(k + 1), [("xformOp:translate", Sdf.ValueTypeNames.Double3, Gf.Vec3d(*[float(x) for x in O_[k]])),
                                                        ("xformOp:orient", Sdf.ValueTypeNames.Quatf, Gf.Quatf(math.cos(r_), 0, 0, math.sin(r_))),
                                                        ("xformOp:scale", Sdf.ValueTypeNames.Float3, Gf.Vec3f(s_, s_, s_))])
+            DT_.append(da["xformOp:translate"])
             cs, _ = _xf_spec(ds, "c", [("xformOp:translate", Sdf.ValueTypeNames.Double3, Gf.Vec3d(-cc[0], -cc[1], -cc[2]))])
             asp = Sdf.PrimSpec(cs, "asset", Sdf.SpecifierDef, "Xform"); asp.referenceList.Prepend(Sdf.Reference(VURL[(md, TNAMES[TIN_I[k]])])); asp.instanceable = True
     app.update()
@@ -146,7 +147,7 @@ t_auth = time.time() - t_b; settle(app, 30)
 nsamp = list(range(1, NDR + 1, max(1, NDR // 400)))
 def _dpath(k): return IDM.drone_path(k, GRP, BKT)
 ninst = sum(1 for k in nsamp if stage.GetPrimAtPath(_dpath(k)).IsInstance())
-INFO["build"] = dict(n_drones=NDR, n_groups=NG, n_buckets=NB, author_s=round(t_auth, 1), author_plus_settle_s=round(time.time() - t_b, 1), chunk=CHUNK,
+INFO["build"] = dict(drone_motion=P0.motion_info(), n_drones=NDR, n_groups=NG, n_buckets=NB, author_s=round(t_auth, 1), author_plus_settle_s=round(time.time() - t_b, 1), chunk=CHUNK,
                      instance_check=f"{ninst} of {len(nsamp)} sampled drone asset prims IsInstance()", vram_mb=gpu_mb(), rss_mb=rss_mb(),
                      models={m: int((MOD_I == i).sum()) for i, m in enumerate(MODELS)}, tints={t: int((TIN_I == i).sum()) for i, t in enumerate(TNAMES)})
 log("VALSET build", json.dumps(INFO["build"]))
@@ -158,6 +159,12 @@ def set_groups(plan, t, dyaw=0.0):
         for g in range(NG):
             GT_[g].default = Gf.Vec3d(*[float(x) for x in T[g]]); GR_[g].default = float(math.degrees(Y[g] + dyaw))
             for b in range(NB): BT_[g][b].default = Gf.Vec3d(*[float(x) for x in J[g, b]])
+    if plan.motion:   # per-drone motion: each drone prim's translate inside its (rotated) group, in change blocks of VS_POSE_CHUNK
+        L_ = plan.drone_local(t, dyaw).tolist()
+        for k0 in range(0, NDR, POSE_CHUNK):
+            with Sdf.ChangeBlock():
+                for k in range(k0, min(NDR, k0 + POSE_CHUNK)): DT_[k].default = Gf.Vec3d(*L_[k])
+POSE_CHUNK = int(os.environ.get("VS_POSE_CHUNK", "50000"))
 def heading(plan): return math.atan2(plan.ey[1], plan.ey[0])
 def colorize(m):
     hsh = (m.astype(np.uint32) * np.uint32(2654435761)) >> np.uint32(8)
@@ -203,7 +210,7 @@ for JB in JOBS:
                         T=plan.T.astype(np.float32), yaw=plan.yaw.astype(np.float32), J=plan.J, lift_m=plan.lift.astype(np.float32), **plan.member_sets)
     rinfo = dict(INFO, camera=VS_JOB["cameras"][JB["cam"]], weather=dict(name=JB["weather"], **{k: LIGHT[k] for k in ("hdri", "source", "license", "post")}), light=LIGHT, exposure=EXPO, distractors=DXI, n_distractors=len(items),
                  distractor_level=dlev, models=MODELS, tints=TNAMES, events=plan.events, seed=int(JB["seed"]), pattern=plan.pattern, n_groups=NG,
-                 swarm_half_extent_m=[round(float(x), 2) for x in plan.ext], rt_subframes=RTS, fps=FPS_, frames_total=plan.F, dyaw_rad=dyaw)
+                 swarm_half_extent_m=[round(float(x), 2) for x in plan.ext], drone_motion=plan.motion_info(), rt_subframes=RTS, fps=FPS_, frames_total=plan.F, dyaw_rad=dyaw)
     json.dump(rinfo, open(os.path.join(OUT, "render_info.json"), "w"), indent=1, default=float)
     todo = [f for f in (JB["frames"] or range(1, plan.F + 1)) if not os.path.exists(os.path.join(OUT, "frames", f"{f:06d}.json"))]
     log("VALSET job", JB["cam"], plan.pattern, "frames todo", len(todo), "of", len(JB["frames"] or range(1, plan.F + 1)), "distractors", len(items))

@@ -5,6 +5,8 @@ Motion model (cheap to render at 60k): every drone k belongs to one rigid motion
 T / yaw are the group trajectories, O_k the drone's fixed offset in its group, J a small per-bucket bob (8 buckets per group with
 their own phases), so a frame only needs len(groups) x (1 + buckets) USD xform writes, not 60k.
 Splits, break-offs and peel-offs are separate groups that leave the main swarm; peel-offs can be single drones.
+Per-drone motion (default on, Plan._setup_drone_motion): every drone also moves on its own around its lattice slot, O_k -> O_k + D_k(t)
+(independent wander + a slow coherent flow field), and J is then zero; the renderer writes each drone prim's translate per frame.
 
 Time index t = 0 .. F+1: t = fo is rendered frame fo (1-based); t = 0 and t = F+1 exist only for the image velocity at the clip ends."""
 import math
@@ -26,7 +28,7 @@ def rotz_apply(O, yaw):
     return np.stack([c * O[..., 0] - s * O[..., 1], s * O[..., 0] + c * O[..., 1], O[..., 2]], -1)
 
 
-def formation(N, spacing, rng, aspect=(1.0, 0.5, 0.3), shape="ellipsoid", plane="uw"):
+def formation(N, spacing, rng, aspect=(1.0, 0.5, 0.3), shape="ellipsoid", plane="uw", return_jitter=False):
     """N offsets (swarm-local u = right, v = depth, w = up; metres) on a jittered grid inside a shape; jitter +-0.2 spacing,
     so neighbouring drones are >= 0.6 x spacing apart (no N x N check needed). Returns (N, 3) and the half extents.
     shape: ellipsoid (semi-axes ~ aspect), sphere, sheet (thin wall facing the camera), column (long thin line), ring (torus standing
@@ -36,9 +38,9 @@ def formation(N, spacing, rng, aspect=(1.0, 0.5, 0.3), shape="ellipsoid", plane=
     assert shape in SHAPES, shape
     if shape in IRREGULAR:
         G = _irregular(N, spacing, rng, shape, plane)
-        G = G + rng.uniform(-0.2, 0.2, G.shape) * spacing
-        perm = rng.permutation(N); G = G[perm]                      # drone ids are not ordered by position
-        return G, np.abs(G).max(0)
+        jit = rng.uniform(-0.2, 0.2, G.shape) * spacing; G = G + jit
+        perm = rng.permutation(N); G = G[perm]; jit = jit[perm]     # drone ids are not ordered by position
+        return (G, np.abs(G).max(0), jit) if return_jitter else (G, np.abs(G).max(0))
     if shape in ("ellipsoid", "sphere", "sheet", "column"):
         a_, b_, c_ = dict(sphere=(1.0, 1.0, 1.0), sheet=(1.0, 0.08, 0.5), column=(1.0, 0.1, 0.1)).get(shape, aspect)
         k = (N * spacing ** 3 / (4.0 / 3.0 * math.pi * a_ * b_ * c_)) ** (1.0 / 3.0) * 1.12
@@ -66,11 +68,11 @@ def formation(N, spacing, rng, aspect=(1.0, 0.5, 0.3), shape="ellipsoid", plane=
             k *= 1.08
     assert len(G) >= N, (len(G), N)
     sel = np.argsort(r, kind="stable")[:N]; G = G[sel]
-    G = G + rng.uniform(-0.2, 0.2, G.shape) * spacing
+    jit = rng.uniform(-0.2, 0.2, G.shape) * spacing; G = G + jit   # (jit is returned so the lattice slot G - jit is known)
     G = G - np.r_[0.0, 0.0, 1.0] * G[:, 2].mean() * (shape == "vee")   # centre the chevron vertically
-    perm = rng.permutation(N); G = G[perm]                      # drone ids are not ordered by position
+    perm = rng.permutation(N); G = G[perm]; jit = jit[perm]     # drone ids are not ordered by position
     ext = np.abs(G).max(0)
-    return G, ext
+    return (G, ext, jit) if return_jitter else (G, ext)
 
 
 
@@ -211,10 +213,12 @@ class Plan:
         self.ey = unit(fh); self.ez = np.array([0.0, 0.0, 1.0]); self.ex = unit(np.cross(self.ey, self.ez))
         self.shape = str(self.params.get("shape", "ellipsoid"))
         self.plane = str(self.params.get("plane", "uv" if fw[2] > 0.7 else "uw"))   # irregular shapes: image plane of the shape
-        L, ext = formation(N, spacing, rng, tuple(self.params.get("aspect", (1.0, 0.5, 0.3))), self.shape, self.plane)
+        L, ext, jit = formation(N, spacing, rng, tuple(self.params.get("aspect", (1.0, 0.5, 0.3))), self.shape, self.plane, return_jitter=True)
         self.ext = ext                                           # half extents (u, v, w) in metres
         self.O = L[:, :1] * self.ex + L[:, 1:2] * self.ey + L[:, 2:3] * self.ez
         self.L = L
+        self.spacing = float(spacing); self.motion = bool(self.params.get("drone_motion", True))
+        if self.motion: self._setup_drone_motion(jit, np.random.default_rng([self.seed, 4]))   # own rng stream: formation / events unchanged
         D = float(self.params.get("dist_m", cam["swarm_dist_m"]))
         n_ref = float(self.params.get("dist_ref_n", 60000))     # camera distances are set for 60k drones; a bigger swarm (2 m spacing) is
         if N > n_ref and "dist_m" not in self.params:            # moved back by (N / 60k)^(1/3) so it still fits the frame (drones get smaller)
@@ -231,7 +235,57 @@ class Plan:
         ph = brng.uniform(0, 2 * math.pi, (self.G, N_BUCKETS, 3)); w = 2 * math.pi * brng.uniform(0.25, 0.5, (self.G, N_BUCKETS, 3)) / fps
         amp = np.array([0.12, 0.12, 0.25])
         self.J = (amp[None, None, None] * np.sin(w[None] * t[:, None, None, None] + ph[None])).astype(np.float32)
+        if self.motion: self.J[:] = 0.0          # per-drone motion replaces the per-bucket bob (buckets stay in the hierarchy, at rest)
         self._lift()
+
+    # ---------------------------------------------------------------- per-drone motion
+    def _setup_drone_motion(self, jit, rng):
+        """Independent per-drone motion around each drone's lattice slot (params: drone_motion (default true), wander_m, flow_lip, flow_m).
+        Offset of drone k at time t, swarm-local axes:  slot_k + wander_k(t) + flow(slot_k, t)
+          wander_k(t): per axis r * (0.7 sin(w1 t + p1) + 0.3 sin(w2 t + p2)), own frequencies (0.08-0.3 Hz, 0.3-0.7 Hz) and phases per
+                       drone and axis, so |wander|_inf <= r. Replaces the static +-0.2 spacing jitter (r defaults to 0.16 x spacing).
+          flow(x, t):  6 travelling plane waves (wavelength ~1.2 x swarm size, 0.03-0.12 Hz) along random directions: slow coherent drift,
+                       speed and heading changes that vary across the swarm. Amplitudes are set so the field is Lipschitz <= flow_lip
+                       (inf-norm, default 0.08), which caps the amplitude at about flow_lip x wavelength / 11.
+        Slots are on a grid with step s (= spacing) in the swarm-local axes, so for any two drones of one formation
+          |x_i - x_j| >= |x_i - x_j|_inf >= s (1 - flow_lip) - 2 r = 1.2 m at the defaults (2 m spacing): the same 0.6 x spacing minimum as the
+        static grid. Rigid group motion (T, yaw) does not change distances inside a group."""
+        N, s = self.N, self.spacing
+        self.r_w = float(self.params.get("wander_m", 0.16 * s)); self.flow_lip = float(self.params.get("flow_lip", 0.08))
+        self.min_sep_bound = s * (1.0 - self.flow_lip) - 2.0 * self.r_w
+        assert self.min_sep_bound >= 0.6 * s - 1e-6, f"wander_m / flow_lip too large: min separation bound {self.min_sep_bound:.3f} m < {0.6 * s:.3f} m"
+        f2w = 2 * math.pi / self.fps
+        self.jit = np.asarray(jit, np.float32); self.slot = (self.L - jit).astype(np.float64)
+        self.w1 = (rng.uniform(0.08, 0.3, (N, 3)) * f2w).astype(np.float32); self.p1 = rng.uniform(0, 2 * math.pi, (N, 3)).astype(np.float32)
+        self.w2 = (rng.uniform(0.3, 0.7, (N, 3)) * f2w).astype(np.float32); self.p2 = rng.uniform(0, 2 * math.pi, (N, 3)).astype(np.float32)
+        nw = 6; lam0 = float(np.clip(1.2 * 2 * float(np.max(self.ext)), 40.0, 600.0))
+        d = rng.normal(size=(nw, 3)); d /= np.linalg.norm(d, axis=1, keepdims=True); lam = lam0 * rng.uniform(0.7, 1.4, nw)
+        self.fk = d * (2 * math.pi / lam)[:, None]                                    # wave vectors (1/m)
+        a = rng.normal(size=(nw, 3)); self.fa = a / np.linalg.norm(a, axis=1, keepdims=True)   # displacement directions
+        wgt = rng.uniform(0.5, 1.0, nw); wgt /= wgt.sum()
+        self.fA = self.flow_lip * wgt / np.abs(self.fk).sum(1)                        # sum_i A_i |k_i|_1 = flow_lip
+        cap = self.params.get("flow_m")
+        if cap is not None: self.fA *= min(1.0, float(cap) / max(1e-9, self.fA.sum()))
+        self.fw = rng.uniform(0.03, 0.12, nw) * f2w; self.fp = rng.uniform(0, 2 * math.pi, nw)
+
+    def drone_offset(self, t):
+        """(N, 3) per-drone displacement (world axes) added to O at time index t (zeros without drone_motion)."""
+        if not self.motion: return np.zeros((self.N, 3))
+        tt = np.float32(t)
+        wl = self.r_w * (0.7 * np.sin(self.w1 * tt + self.p1) + 0.3 * np.sin(self.w2 * tt + self.p2))
+        fl = np.sin(self.slot @ self.fk.T - self.fw * float(t) + self.fp) @ (self.fA[:, None] * self.fa)
+        Dl = wl.astype(np.float64) - self.jit + fl
+        return Dl[:, :1] * self.ex + Dl[:, 1:2] * self.ey + Dl[:, 2:3] * self.ez
+
+    def drone_local(self, t, dyaw=0.0):
+        """(N, 3) translate of every drone prim inside its group xform at time t (the renderer's per-drone pose): O + drone_offset,
+        turned by -dyaw when the built hierarchy is rotated by dyaw (preview)."""
+        return rotz_apply(self.O + self.drone_offset(t), -dyaw) if dyaw else self.O + self.drone_offset(t)
+
+    def motion_info(self):
+        if not self.motion: return dict(enabled=False)
+        return dict(enabled=True, wander_m=round(self.r_w, 4), flow_lip=self.flow_lip, flow_amp_sum_m=round(float(self.fA.sum()), 3),
+                    flow_wavelength_m=[round(float(2 * math.pi / np.linalg.norm(k)), 1) for k in self.fk], min_sep_bound_m=round(self.min_sep_bound, 4))
 
     # ---------------------------------------------------------------- helpers
     def cruise_track(self, speed=None, turn_deg=None, rng=None):
@@ -436,8 +490,8 @@ class Plan:
 
     # ---------------------------------------------------------------- evaluation
     def positions_t(self, t, lift=True):
-        g = self.grp; T = self.T[t]
-        P = T[g] + rotz_apply(self.O, self.yaw[t][g]) + self.J[t][g, self.bkt] if hasattr(self, "J") else T[g] + rotz_apply(self.O, self.yaw[t][g])
+        g = self.grp; T = self.T[t]; O = self.O + self.drone_offset(t) if self.motion else self.O
+        P = T[g] + rotz_apply(O, self.yaw[t][g]) + self.J[t][g, self.bkt] if hasattr(self, "J") else T[g] + rotz_apply(O, self.yaw[t][g])
         return P
 
     def group_poses(self, t):

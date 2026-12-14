@@ -111,9 +111,19 @@ the size, lumps and orientation come from the clip seed, so two clips with the s
 sets which plane faces the camera; by default "uv" for cameras pitched up more than ~45 deg (zenith, gap views), else "uw".
 Low-density shapes (`scatter`, `core_halo`) and long ones (`stream`, `crescent`) cover more space than an ellipsoid of the same count,
 so they are partly out of frame or lifted above the trees on some cameras. Clips using the six original shapes plan exactly as before.
-The formation is fixed for the whole clip (drones are rigid children of their group, as the renderer builds them); there is no per-drone
-shape morph. Shapes per clip (no shape on more than 5 clips): `ellipsoid` 5, `blob` 5, `lobes` 4, `crescent` 4, `pancake` 4,
+Each drone also moves on its own around its formation slot (see Per-drone motion). Shapes per clip (no shape on more than 5 clips): `ellipsoid` 5, `blob` 5, `lobes` 4, `crescent` 4, `pancake` 4,
 `core_halo` 4, `scatter` 4, `stream` 3, `column` 2, `sphere` 2, `vee` 2, `ring` 1, `sheet` 1; `valset_spec.py list` prints them.
+
+**Per-drone motion** (default on; `params.drone_motion: false` turns it off for a clip). On top of the group motion (splits, break-offs,
+peel-offs, enter, converge, split_merge), every drone moves around its own lattice slot: an independent wander (own frequencies and phases
+per drone and axis, at most `wander_m` = 0.32 m per axis at 2 m spacing, replacing the static grid jitter) plus a slow flow field (6 travelling
+waves about 1.2 x the swarm size long) that gives smooth drift and speed / heading changes across the swarm while keeping the shape.
+The flow is limited to a slope of `flow_lip` (0.08), so drones of one formation stay >= spacing x (1 - flow_lip) - 2 x wander_m = 1.2 m apart
+(the same minimum as the static grid). The per-bucket bob is off when per-drone motion is on. The renderer writes each drone prim's
+translate every frame (Sdf, change blocks of `VS_POSE_CHUNK`, default 50,000); drone ids still follow the prims, and `drones/*.npz`,
+`gt_v2` and `gt_eval` use the same per-drone positions (`Plan.positions_t`). `render_info.json` and the dry-run plans record the motion
+settings under `drone_motion`. Separation between different groups while they cross or re-merge (converge, split_merge) is not enforced,
+as before.
 
 Partial in-frame clips are intended: flyby and split_merge clips deliberately lose part or most of the swarm for some frames.
 
