@@ -1,7 +1,7 @@
-# validation_set_60k: drone-swarm validation set for U-Net testing (photoreal park, 2,000 to 500,000 drones per clip, 32-bit ids)
+# validation_set_60k: drone-swarm validation set for U-Net testing (photoreal park, 2,000 to 200,000 drones per clip, 32-bit ids)
 
 Renders a held-out validation set: 41 clips (10 motion patterns, 13 formation shapes, 27 camera viewpoints), a drone count per clip
-(2,000 to 500,000; config default 60,000),
+(2,000 to 200,000; config default 60,000),
 1920x1080, path traced, in the full photoreal park of `data_collection_v2` (5,224 instanced trees, 3D grass and undergrowth,
 photogrammetry ground) under 8 real-HDRI skies / weathers (clear midday, partly cloudy, overcast, hazy/misty, golden hour, morning, dusk, night;
 Poly Haven pure-sky HDRIs, CC0) with the sun matched to each HDRI and no light disc in view). Every drone has its own
@@ -83,10 +83,10 @@ outside the frame), **approach** (the swarm flies toward the camera). The script
 ## Drone counts, patterns and shapes (Dec 11)
 
 **Per-clip drone count.** A clip may set `"n_drones"`; otherwise `n_drones` of the config (60,000) is used. `--n` / `VS_N` still overrides
-every clip (smoke tests). The 41 clips use 2,000 (4 clips), 5,000 (4), 10,000 (4), 30,000 (4), 60,000 (14), 100,000 (4), 200,000 (4) and
-500,000 (3): 3,728,000 drones per frame, over 8,200 frames (41 clips x 200). `valset_spec.py list` prints each clip's count; `dry-run` plans every clip at its
+every clip (smoke tests). The 41 clips use 2,000 (4 clips), 5,000 (4), 10,000 (4), 30,000 (4), 60,000 (14), 100,000 (4), 200,000 (7) (cap: `valset_spec.py` refuses any clip above 200,000 at plan load):
+2,828,000 drones per frame, over 8,200 frames (41 clips x 200). `valset_spec.py list` prints each clip's count; `dry-run` plans every clip at its
 own count. Above 60,000 drones the swarm is moved back from the camera by (N / 60,000)^(1/3) (`params.dist_ref_n`, `params.dist_m`
-override), so it still fits the frame; the drones then get smaller (median ~4 px at 60k, ~2.6-3 px at 200k, ~2 px at 500k). Drones under
+override), so it still fits the frame; the drones then get smaller (median ~4 px at 60k, ~2.6-3 px at 200k). Drones under
 4 px are in the "ignore" tier of GT v2, so at 200k+ most drones are ignore-tier. Plans at 60,000 are bit-identical to the earlier code.
 `valset_launch.py preview --preview-clip <clip_id> --frame-list 1,30,60` renders a clip's own motion on a few frames through the preview path.
 
@@ -114,16 +114,17 @@ so they are partly out of frame or lifted above the trees on some cameras. Clips
 Each drone also moves on its own around its formation slot (see Per-drone motion). Shapes per clip (no shape on more than 5 clips): `ellipsoid` 5, `blob` 5, `lobes` 4, `crescent` 4, `pancake` 4,
 `core_halo` 4, `scatter` 4, `stream` 3, `column` 2, `sphere` 2, `vee` 2, `ring` 1, `sheet` 1; `valset_spec.py list` prints them.
 
-**Per-drone motion** (default on; `params.drone_motion: false` turns it off for a clip). On top of the group motion (splits, break-offs,
-peel-offs, enter, converge, split_merge), every drone moves around its own lattice slot: an independent wander (own frequencies and phases
-per drone and axis, at most `wander_m` = 0.32 m per axis at 2 m spacing, replacing the static grid jitter) plus a slow flow field (6 travelling
-waves about 1.2 x the swarm size long) that gives smooth drift and speed / heading changes across the swarm while keeping the shape.
-The flow is limited to a slope of `flow_lip` (0.08), so drones of one formation stay >= spacing x (1 - flow_lip) - 2 x wander_m = 1.2 m apart
-(the same minimum as the static grid). The per-bucket bob is off when per-drone motion is on. The renderer writes each drone prim's
-translate every frame (Sdf, change blocks of `VS_POSE_CHUNK`, default 50,000); drone ids still follow the prims, and `drones/*.npz`,
-`gt_v2` and `gt_eval` use the same per-drone positions (`Plan.positions_t`). `render_info.json` and the dry-run plans record the motion
-settings under `drone_motion`. Separation between different groups while they cross or re-merge (converge, split_merge) is not enforced,
-as before.
+**Per-drone motion** (default on; `params.drone_motion: false` turns it off for a clip; `tools/swarm_motion.py` `_setup_dynamics`). The swarm no
+longer moves as a rigid block. Each drone follows its target (formation slot on the group track) with a critically damped spring with velocity
+feed-forward and its own natural frequency (U(0.6, 1.4) rad/s, 16 levels), so accelerations (surges, heading swings, leaving groups) stretch and
+bunch the swarm. Cruise is U(7, 8.5) m/s (`params.speed_mps` overrides) with a +-8 % speed surge and 6-14 deg heading swings; heading and speed
+changes run from the front of the swarm to the back with a 1.0 s lag. Inside the formation: travelling ripple waves (~3 m, ~65-95 m
+wavelength, 4-6 s period, displacement across the direction of travel) plus one slow swarm-scale bend wave (wavelength 1.5 x swarm length, amplitude 5 % of it, plus a front-to-back accordion wave, 4 % of it) and Ornstein-Uhlenbeck drift (sigma 0.35 m, tau 3 s, random-access
+spectral form). Splits / break-offs / peel-offs: ragged cut line (5-10 m noise at a 40 m scale), reaction wave (drones facing the new direction
+go first, the rest up to 1.0-1.5 s late; the leaving group trails out), separation ramp 2.7-5.3 s to a peak relative speed of 8.5-12 m/s (peel-offs 8.5-11), group tracks capped at 12 m/s horizontal / 2.5 m/s climb / 1.2 m/s descent, children
+re-form into rounded blobs over 3-4 s; merges / joins use a 1.5 s lag. Neighbours closer than 1.3 m are pushed apart every frame (four smooth passes, target minimum
+0.96 m). Approach closing speed <= 9.5 m/s, fly-by <= 9.5 m/s, enter / converge arrivals <= 13 m/s. Shapes, cameras, skies, counts, frames and event lists are unchanged. The renderer writes each drone prim's translate per frame
+(`Plan.drone_local`); labels, `gt_v2` and `gt_eval` use the same positions (`Plan.positions_t`).
 
 **Clip length and timing (200 frames = 20 s at 10 fps).** All event timing is in frames, so speeds do not depend on the clip length.
 Events start at fractions of the clip (split 20-40 %, break-off 25-45 %, peel-offs 8-85 %, multi break-off 12-75 %, enter streams at 0 / 12 / 25 / 37 / 50 %,
@@ -138,7 +139,7 @@ Partial in-frame clips are intended: flyby and split_merge clips deliberately lo
 
 Clips with the new patterns: `multi_breakoff__mast_20m` (ring, 30k), `multi_breakoff__corner_low` (column, 5k), `converge__zenith` (sphere, 60k),
 `converge__wide_angle` (vee, 2k), `flyby__mast_golden` (sheet, 200k), `flyby__field_low` (column, 10k), `split_merge__mast_oblique`
-(sphere, 3 parts, 500k), `split_merge__edge_field` (vee, 100k). Plans at 3,000 drones were rendered as previews for converge, flyby,
+(sphere, 3 parts, 200k), `split_merge__edge_field` (vee, 100k). Plans at 3,000 drones were rendered as previews for converge, flyby,
 multi_breakoff and split_merge (see Test results); the exact clips above at their counts were not rendered.
 
 ## Evaluation ground truth (`gt_eval/`, `tools/build_eval_gt.py`, `tools/eval_index.py`)

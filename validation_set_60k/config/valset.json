@@ -971,7 +971,7 @@
       "pattern": "approach",
       "camera": "low_up",
       "weather": "clear_midday",
-      "n_drones": 500000,
+      "n_drones": 200000,
       "params": {
         "shape": "pancake"
       }
@@ -1110,7 +1110,7 @@
       "pattern": "enter",
       "camera": "wide_angle",
       "weather": "partly_cloudy",
-      "n_drones": 500000,
+      "n_drones": 200000,
       "params": {
         "shape": "blob"
       }
@@ -1208,7 +1208,7 @@
       "pattern": "split_merge",
       "camera": "mast_oblique",
       "weather": "partly_cloudy",
-      "n_drones": 500000,
+      "n_drones": 200000,
       "params": {
         "shape": "sphere",
         "parts": 3

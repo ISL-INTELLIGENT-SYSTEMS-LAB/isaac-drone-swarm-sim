@@ -12,6 +12,7 @@ from swarm_motion import Plan, PATTERNS
 
 PKG = os.path.dirname(HERE)
 MAX_ID = 1_000_000          # drone ids are uint32 in the masks (idmap.MAX_DRONES)
+MAX_CLIP_DRONES = 200_000   # hard cap per clip (Dec 14): any clip above this is refused at plan load
 
 
 def load_config(path=None):
@@ -30,6 +31,7 @@ def clip_n(cfg, c):
     """drone count of a clip: clip["n_drones"] if the clip sets one, else cfg["n_drones"]. A global override (--n / VS_N) wins over both."""
     n = int(cfg["n_drones"]) if cfg.get("_n_override") or c.get("n_drones") is None else int(c["n_drones"])
     assert 1 <= n <= MAX_ID, f"{clip_id(c)}: n_drones must be 1..{MAX_ID}, got {n}"
+    if n > MAX_CLIP_DRONES: raise ValueError(f"{clip_id(c)}: n_drones {n} is over the {MAX_CLIP_DRONES:,} per-clip cap")
     return n
 
 

@@ -5,8 +5,11 @@ Motion model (cheap to render at 60k): every drone k belongs to one rigid motion
 T / yaw are the group trajectories, O_k the drone's fixed offset in its group, J a small per-bucket bob (8 buckets per group with
 their own phases), so a frame only needs len(groups) x (1 + buckets) USD xform writes, not 60k.
 Splits, break-offs and peel-offs are separate groups that leave the main swarm; peel-offs can be single drones.
-Per-drone motion (default on, Plan._setup_drone_motion): every drone also moves on its own around its lattice slot, O_k -> O_k + D_k(t)
-(independent wander + a slow coherent flow field), and J is then zero; the renderer writes each drone prim's translate per frame.
+Per-drone motion (default on, Plan._setup_drone_motion + Plan._setup_dynamics): every drone follows its own target with a critically damped
+spring (own natural frequency), events run through the swarm as reaction waves (front first, the rest up to ~1.5 s late, then catch up),
+turns lag from front to back, travelling ripple waves and OU drift move drones inside the formation, children re-form into rounded blobs
+after a split, and close neighbours are pushed apart. J is then zero and the renderer writes each drone prim's translate per frame
+(drone_local), the same per-drone USD writes as before.
 
 Time index t = 0 .. F+1: t = fo is rendered frame fo (1-based); t = 0 and t = F+1 exist only for the image velocity at the clip ends."""
 import math
@@ -228,6 +231,9 @@ class Plan:
         self.grp = np.zeros(N, np.int32); self.G = 1
         self.span = rng.uniform(0.3, 1.0, N)                  # rotor-tip span (m), as gen_fma_v2
         self.yaw0 = rng.uniform(0, 360, N)
+        self._base = None; self._ramps = {}; self._reform = {}
+        nrng = np.random.default_rng([self.seed, 7]); self._cut_amp = float(self.params.get("cut_noise_m", nrng.uniform(5, 10)))
+        self._cut_fn = _fourier(nrng, 8, 2 * math.pi / float(self.params.get("cut_noise_scale_m", 40.0)))
         getattr(self, "_" + pattern)(np.random.default_rng([self.seed, 2]))
         self.G = int(self.grp.max()) + 1
         brng = np.random.default_rng([self.seed, 3])
@@ -236,66 +242,252 @@ class Plan:
         amp = np.array([0.12, 0.12, 0.25])
         self.J = (amp[None, None, None] * np.sin(w[None] * t[:, None, None, None] + ph[None])).astype(np.float32)
         if self.motion: self.J[:] = 0.0          # per-drone motion replaces the per-bucket bob (buckets stay in the hierarchy, at rest)
+        if self.motion: self._setup_dynamics(np.random.default_rng([self.seed, 5]))   # own rng stream
         self._lift()
 
     # ---------------------------------------------------------------- per-drone motion
     def _setup_drone_motion(self, jit, rng):
-        """Independent per-drone motion around each drone's lattice slot (params: drone_motion (default true), wander_m, flow_lip, flow_m).
-        Offset of drone k at time t, swarm-local axes:  slot_k + wander_k(t) + flow(slot_k, t)
-          wander_k(t): per axis r * (0.7 sin(w1 t + p1) + 0.3 sin(w2 t + p2)), own frequencies (0.08-0.3 Hz, 0.3-0.7 Hz) and phases per
-                       drone and axis, so |wander|_inf <= r. Replaces the static +-0.2 spacing jitter (r defaults to 0.16 x spacing).
-          flow(x, t):  6 travelling plane waves (wavelength ~1.2 x swarm size, 0.03-0.12 Hz) along random directions: slow coherent drift,
-                       speed and heading changes that vary across the swarm. Amplitudes are set so the field is Lipschitz <= flow_lip
-                       (inf-norm, default 0.08), which caps the amplitude at about flow_lip x wavelength / 11.
-        Slots are on a grid with step s (= spacing) in the swarm-local axes, so for any two drones of one formation
-          |x_i - x_j| >= |x_i - x_j|_inf >= s (1 - flow_lip) - 2 r = 1.2 m at the defaults (2 m spacing): the same 0.6 x spacing minimum as the
-        static grid. Rigid group motion (T, yaw) does not change distances inside a group."""
-        N, s = self.N, self.spacing
-        self.r_w = float(self.params.get("wander_m", 0.16 * s)); self.flow_lip = float(self.params.get("flow_lip", 0.08))
-        self.min_sep_bound = s * (1.0 - self.flow_lip) - 2.0 * self.r_w
-        assert self.min_sep_bound >= 0.6 * s - 1e-6, f"wander_m / flow_lip too large: min separation bound {self.min_sep_bound:.3f} m < {0.6 * s:.3f} m"
-        f2w = 2 * math.pi / self.fps
-        self.jit = np.asarray(jit, np.float32); self.slot = (self.L - jit).astype(np.float64)
-        self.w1 = (rng.uniform(0.08, 0.3, (N, 3)) * f2w).astype(np.float32); self.p1 = rng.uniform(0, 2 * math.pi, (N, 3)).astype(np.float32)
-        self.w2 = (rng.uniform(0.3, 0.7, (N, 3)) * f2w).astype(np.float32); self.p2 = rng.uniform(0, 2 * math.pi, (N, 3)).astype(np.float32)
-        nw = 6; lam0 = float(np.clip(1.2 * 2 * float(np.max(self.ext)), 40.0, 600.0))
-        d = rng.normal(size=(nw, 3)); d /= np.linalg.norm(d, axis=1, keepdims=True); lam = lam0 * rng.uniform(0.7, 1.4, nw)
-        self.fk = d * (2 * math.pi / lam)[:, None]                                    # wave vectors (1/m)
-        a = rng.normal(size=(nw, 3)); self.fa = a / np.linalg.norm(a, axis=1, keepdims=True)   # displacement directions
-        wgt = rng.uniform(0.5, 1.0, nw); wgt /= wgt.sum()
-        self.fA = self.flow_lip * wgt / np.abs(self.fk).sum(1)                        # sum_i A_i |k_i|_1 = flow_lip
-        cap = self.params.get("flow_m")
-        if cap is not None: self.fA *= min(1.0, float(cap) / max(1e-9, self.fA.sum()))
-        self.fw = rng.uniform(0.03, 0.12, nw) * f2w; self.fp = rng.uniform(0, 2 * math.pi, nw)
+        """Per-drone parameters that do not depend on the pattern (params: drone_motion (default true), ou_sigma_m, ou_tau_s, ripple_amp_m,
+        ripple_wavelength_m, ripple_period_s). See _setup_dynamics for the full motion model."""
+        N = self.N; f2w = 1.0 / self.fps                                   # rad/s -> rad/frame
+        P = self.params
+        # Ornstein-Uhlenbeck drift around the slot (stationary OU: sigma, correlation time tau), as a random-access spectral sum:
+        # per drone and axis M cosines with angular frequencies drawn from the OU (Lorentzian) spectrum, cut at 1.5 rad/s.
+        self.ou_sigma = float(P.get("ou_sigma_m", 0.35)); self.ou_tau = float(P.get("ou_tau_s", 3.0)); M = 4
+        wq = np.abs(np.tan(math.pi * (rng.uniform(0, 1, (N, 3, M)) - 0.5))) / self.ou_tau
+        self.ou_w = (np.minimum(wq, 1.5) * f2w).astype(np.float32); self.ou_p = rng.uniform(0, 2 * math.pi, (N, 3, M)).astype(np.float32)
+        self.ou_a = np.float32(self.ou_sigma * math.sqrt(2.0 / M))
+        # travelling ripple waves through the formation (swarm-local coordinates): ~3 m, ~80 m wavelength, ~5 s period, displacement across the wave
+        A = float(P.get("ripple_amp_m", rng.uniform(2.5, 3.5))); lam = float(P.get("ripple_wavelength_m", rng.uniform(65, 95)))
+        per = float(P.get("ripple_period_s", rng.uniform(4.8, 6.0))); self.rk, self.ra, self.rw, self.rp = [], [], [], []
+        for j, (aj, lj, pj) in enumerate(((A, lam, per), (0.25 * A, lam * rng.uniform(0.6, 0.85), per * rng.uniform(0.8, 0.9)))):
+            th = rng.uniform(0, 2 * math.pi); d = np.array([math.cos(th), math.sin(th) * 0.5, math.sin(th)]); d /= np.linalg.norm(d)
+            wj = 2 * math.pi / pj; zc = min(1.0, 0.6 / max(aj * wj, 1e-6))            # vertical drone speed from the ripple <= 0.6 m/s
+            n = np.array([0.0, 1.0, rng.uniform(-1, 1) * zc]); n /= np.linalg.norm(n)   # across the u (travel) axis: ripples bend the swarm, they do not surge it
+            self.rk.append(d * 2 * math.pi / lj); self.ra.append(aj * n); self.rw.append(2 * math.pi / pj * f2w); self.rp.append(rng.uniform(0, 2 * math.pi))
+        self.rk = np.array(self.rk, np.float32); self.ra = np.array(self.ra, np.float32); self.rw = np.array(self.rw); self.rp = np.array(self.rp)
+        # one slow swarm-scale bend wave (wavelength 1.5 x swarm length, amplitude 5 % of it, drone speed from it <= 1.5 m/s): big swarms
+        # undulate as a whole instead of only rippling at the 80 m scale
+        Ls = 2.0 * float(np.max(self.ext)); AL = float(P.get("bend_amp_frac", 0.05)) * Ls; lamL = 1.5 * Ls
+        wL = min(2 * math.pi / 12.0, 1.5 / max(AL, 1e-6)); th = rng.uniform(0, 2 * math.pi)
+        d = np.array([1.0, 0.3 * math.cos(th), 0.3 * math.sin(th)]); d /= np.linalg.norm(d)
+        n = np.array([0.0, 1.0, rng.uniform(-0.3, 0.3)]); n /= np.linalg.norm(n)
+        self.rk = np.vstack([self.rk, (d * 2 * math.pi / lamL)[None]]).astype(np.float32); self.ra = np.vstack([self.ra, (AL * n)[None]]).astype(np.float32)
+        self.rw = np.r_[self.rw, wL * f2w]; self.rp = np.r_[self.rp, rng.uniform(0, 2 * math.pi)]
+        # and one slow longitudinal (accordion) wave along the travel axis (wavelength 3 x swarm length, amplitude 4 % of it, drone speed
+        # from it <= 1.5 m/s): the swarm stretches and bunches front to back as a whole
+        AA = float(P.get("accordion_amp_frac", 0.04)) * Ls; wA = min(2 * math.pi / 10.0, 1.5 / max(AA, 1e-6))
+        self.rk = np.vstack([self.rk, (np.array([1.0, 0.0, 0.0]) * 2 * math.pi / (3.0 * Ls))[None]]).astype(np.float32)
+        self.ra = np.vstack([self.ra, (AA * np.array([1.0, 0.0, 0.0]))[None]]).astype(np.float32)
+        self.rw = np.r_[self.rw, wA * f2w]; self.rp = np.r_[self.rp, rng.uniform(0, 2 * math.pi)]
+        self.ripple_info = dict(amp_m=round(A, 2), wavelength_m=round(lam, 1), period_s=round(per, 2), bend_amp_m=round(AL, 1), bend_wavelength_m=round(lamL, 1), bend_period_s=round(2 * math.pi / wL, 1), accordion_amp_m=round(AA, 1), accordion_period_s=round(2 * math.pi / wA, 1))
+        # spring-follow natural frequency per drone, U(0.6, 1.4) rad/s, quantised to N_WBINS values (filter tables are per bin)
+        self.n_wbins = 16; self.wbins = np.linspace(0.6, 1.4, self.n_wbins); w = rng.uniform(0.6, 1.4, N)
+        self.wbin = np.clip(np.rint((w - 0.6) / 0.8 * (self.n_wbins - 1)), 0, self.n_wbins - 1).astype(np.int16)
+        self.min_sep_hard = float(P.get("min_sep_m", 0.96)); self.push_r = float(P.get("push_r_m", 1.3))
+        self.dyn = False; self.L32 = self.L.astype(np.float32)
 
-    def drone_offset(self, t):
-        """(N, 3) per-drone displacement (world axes) added to O at time index t (zeros without drone_motion)."""
-        if not self.motion: return np.zeros((self.N, 3))
-        tt = np.float32(t)
-        wl = self.r_w * (0.7 * np.sin(self.w1 * tt + self.p1) + 0.3 * np.sin(self.w2 * tt + self.p2))
-        fl = np.sin(self.slot @ self.fk.T - self.fw * float(t) + self.fp) @ (self.fA[:, None] * self.fa)
-        Dl = wl.astype(np.float64) - self.jit + fl
-        return Dl[:, :1] * self.ex + Dl[:, 1:2] * self.ey + Dl[:, 2:3] * self.ez
+    @staticmethod
+    def _spring(Y, wb, fps, sub=10):
+        """critically damped spring-follow with velocity feed-forward: x'' = w^2 (y - x) + 2 w (y' - x'), x(0) = y(0), x'(0) = y'(0).
+        Y (TT, C) target samples per frame (piecewise linear), wb (K,) rad/s -> (K, TT, C)."""
+        TT, C = Y.shape; dt = 1.0 / fps / sub; w = np.asarray(wb, float)[:, None]
+        dY = np.diff(Y, axis=0, append=Y[-1:] + (Y[-1:] - Y[-2:-1])) * fps          # slope of each segment (per s)
+        x = np.repeat(Y[:1], len(wb), 0).astype(float); v = np.repeat(dY[:1], len(wb), 0).astype(float)
+        out = np.empty((len(wb), TT, C)); out[:, 0] = x
+        for t in range(TT - 1):
+            for s in range(sub):
+                y = Y[t] + dY[t] * (s * dt); a = w * w * (y - x) + 2 * w * (dY[t] - v)
+                v = v + a * dt; x = x + v * dt
+            out[:, t + 1] = x
+        return out
+
+    def _setup_dynamics(self, rng):
+        """Motion model (after the pattern, before the lift). Drone k in group g at time t (frames):
+            P_k(t) = B_w(t - d_turn,k) + d_turn,k * Vbar + D_w,g(t - d_ev,k * c_g(t)) + Rz_w,g(t - d_turn,k) (O_k + r_g(t) R_k + ripple(O_k, t) + ou_k(t))
+          B = the swarm's base track (cruise), D_g = group g's track relative to it (split / break-off / peel / enter ...), Rz_g its yaw;
+          every target is followed by a critically damped spring with velocity feed-forward (_spring) whose natural frequency w_k is the
+          drone's own (U(0.6, 1.4) rad/s): steady flight follows exactly, accelerations (turns, surges, leaving) make slow drones lag
+          (the swarm stretches and bunches).
+          d_turn,k: turn lag, 0 at the front of the swarm (direction of travel) to turn_lag_s (default 1.0 s) at the back; Vbar = mean base velocity,
+                    so only changes of heading / speed run back through the swarm.
+          d_ev,k:   reaction wave of an event: drones facing the group's new direction go first, the rest follow up to ev_lag_s late
+                    (U(1.0, 1.5) s; merges / joins: merge_lag_s = 1.5 s); c_g(t) = 1 (late drones stay behind: the leaving group trails out).
+          r_g R_k:  after a split / break-off each child re-forms into a rounded blob over 3-4 s (no flat cut faces).
+          ripple:   travelling waves (default ~3 m, ~80 m wavelength, ~5 s period); ou_k: OU drift (sigma 0.35 m, tau 3 s).
+        Neighbours closer than push_r_m (1.3 m) are pushed apart (four smooth passes) at every frame; hard minimum min_sep_m (0.96 m), measured by check tools."""
+        P = self.params; TT, fps, G = self.TT, self.fps, self.G
+        self.dyn = True; self.T_raw = self.T.copy(); self.yaw_raw = self.yaw.copy()
+        # group yaw changes: the drone farthest from the group axis moves at most yaw_tip_mps (2 m/s) from the turn (large groups turn less)
+        tip = float(P.get("yaw_tip_mps", 2.0))
+        for g in range(G):
+            ids = np.nonzero(self.grp == g)[0]
+            if len(ids) == 0: continue
+            rg = float(np.sqrt((self.O[ids, :2] ** 2).sum(1)).max()); dy = self.yaw[:, g] - self.yaw[0, g]
+            wmax = float(np.abs(np.gradient(dy)).max()) * fps
+            if wmax * rg > tip: self.yaw[:, g] = self.yaw[0, g] + dy * (tip / (wmax * rg))
+        base = self._base if getattr(self, "_base", None) is not None else self.T[:, 0]
+        self.Vbar = ((base[-1] - base[0]) / (TT - 1)).astype(np.float32)                 # m / frame
+        Dg = self.T - base[:, None]                                                       # (TT, G, 3)
+        if self.pattern in ("split", "breakoff", "peeloff", "multi_breakoff", "split_merge", "cruise"):
+            # flight envelope: group horizontal speed <= vmax_h_mps (12; ripples / drift / push add the rest), climb <= vz_up_mps (2.5), descent <= vz_dn_mps (1.2): scale each group's
+            # relative track (its shape and timing stay, only its size shrinks) until base + relative velocity fits
+            vb = np.gradient(base, axis=0) * fps; vh = float(P.get("vmax_h_mps", 12.0)); vu = float(P.get("vz_up_mps", 2.5)); vd = float(P.get("vz_dn_mps", 1.2))
+            for g in range(G):
+                dv = np.gradient(Dg[:, g], axis=0) * fps
+                if np.abs(dv).max() < 1e-6: continue
+                kz = 1.0; zz = dv[:, 2]
+                if zz.max() > 1e-6: kz = min(kz, max(0.0, vu - max(vb[:, 2].max(), 0)) / zz.max())
+                if zz.min() < -1e-6: kz = min(kz, max(0.0, vd + min(vb[:, 2].min(), 0)) / -zz.min())
+                Dg[:, g, 2] *= kz; dv[:, 2] *= kz
+                lo, hi = 0.0, 1.0
+                if np.hypot(*(vb[:, :2] + dv[:, :2]).T).max() > vh:
+                    for _ in range(30):
+                        mid = 0.5 * (lo + hi)
+                        if np.hypot(*(vb[:, :2] + mid * dv[:, :2]).T).max() > vh: hi = mid
+                        else: lo = mid
+                    Dg[:, g, :2] *= lo
+            self.T = base[:, None] + Dg
+        Y = np.concatenate([base, Dg.reshape(TT, -1), np.cos(self.yaw), np.sin(self.yaw)], 1)
+        F = self._spring(Y, self.wbins, fps).astype(np.float32)
+        self.BF = np.ascontiguousarray(F[:, :, :3]); self.DF = np.ascontiguousarray(F[:, :, 3:3 + 3 * G].reshape(len(self.wbins), TT, G, 3).transpose(0, 2, 1, 3))
+        self.CF = np.ascontiguousarray(F[:, :, 3 + 3 * G:3 + 4 * G].transpose(0, 2, 1)); self.SF = np.ascontiguousarray(F[:, :, 3 + 4 * G:].transpose(0, 2, 1))
+        # turn lag: front (direction of travel) first
+        v = self.Vbar.astype(float); e = np.array([v @ self.ex, v @ self.ey, v @ self.ez])
+        e = unit(e) if np.linalg.norm(e) > 1e-6 else np.array([1.0, 0.0, 0.0]); self.e_travel = e
+        sl = self.L @ e; rk = np.argsort(np.argsort(-sl)) / max(1, self.N - 1)
+        self.turn_lag_s = float(P.get("turn_lag_s", 1.0)); self.d_turn = (rk * self.turn_lag_s * fps).astype(np.float32)
+        # event reaction waves
+        self.d_ev = np.zeros(self.N, np.float32); self.C = np.ones((G, TT), np.float32); ramps = getattr(self, "_ramps", {})
+        merge_like = self.pattern in ("split_merge", "converge", "enter")
+        for g in range(G):
+            ids = np.nonzero(self.grp == g)[0]
+            dd = Dg[:, g] - Dg[0, g]; k = int(np.argmax(np.linalg.norm(dd, axis=1)))
+            if len(ids) == 0 or np.linalg.norm(dd[k]) < 1e-3: continue
+            dw = unit(dd[k]); dl = np.array([dw @ self.ex, dw @ self.ey, dw @ self.ez])
+            s_ = self.L[ids] @ dl; r_ = np.argsort(np.argsort(-s_)) / max(1, len(ids) - 1)
+            lag = float(P.get("merge_lag_s", 1.5)) if merge_like else float(P.get("ev_lag_s", rng.uniform(1.0, 1.5)))
+            self.d_ev[ids] = r_ * lag * fps
+            if g in ramps and not merge_like:
+                fs, dur = ramps[g]; self.C[g] = 1.0   # the lag is kept (the group trails out); a timed catch-up would add up to ~lag x V / 3 s of speed
+        # re-form children into rounded blobs (precomputed displacement R_k, weight r_g(t))
+        self.R = np.zeros((self.N, 3), np.float32); self.rw_t = np.zeros((G, TT), np.float32)
+        for g, (fs, dur_r) in getattr(self, "_reform", {}).items():
+            ids = np.nonzero(self.grp == g)[0]
+            if len(ids) < 200: continue
+            q = self.L[ids] - self.L[ids].mean(0); sd = q.std(0) + 1e-6; qn = q / sd; r = np.linalg.norm(qn, axis=1) + 1e-9
+            nb = 64; i_ = np.arange(nb) + 0.5; ph = np.arccos(1 - 2 * i_ / nb); th = math.pi * (1 + 5 ** 0.5) * i_
+            Dn = np.stack([np.cos(th) * np.sin(ph), np.sin(th) * np.sin(ph), np.cos(ph)], 1)
+            cs = (qn / r[:, None]) @ Dn.T; bi = np.argmax(cs, 1)
+            rmax = np.array([np.percentile(r[bi == j], 97) if (bi == j).sum() >= 8 else np.nan for j in range(nb)])
+            rmax = np.where(np.isnan(rmax), np.nanmedian(rmax), rmax); Rb = float(np.median(rmax))
+            wsoft = np.exp(8.0 * (cs - 1.0)); ratio = (wsoft @ (Rb / rmax)) / wsoft.sum(1)
+            ql = q * (0.5 * (ratio - 1.0))[:, None]
+            self.R[ids] = (ql[:, :1] * self.ex + ql[:, 1:2] * self.ey + ql[:, 2:3] * self.ez).astype(np.float32)
+            fs_r = fs + ramps[g][1] if g in ramps else fs                       # after the separation ramp: no bulging into the other side
+            dur_r = max(dur_r, float(np.percentile(np.linalg.norm(self.R[ids], axis=1), 99)) * fps / 1.5)   # re-form speed <= ~1.5 m/s (big groups take longer)
+            self.rw_t[g] = smoothstep((self.t - fs_r) / dur_r)
+
+    def _lerp_idx(self, tau):
+        """table index and fraction for time tau (frames); outside 0 .. TT-1 the tables are extrapolated linearly (no hold at the clip ends)."""
+        i = np.clip(np.floor(tau), 0, self.TT - 2).astype(np.int64); return i, (tau - i).astype(np.float32)
+
+    def _local_motion(self, t):
+        tt = np.float32(t); ti = int(min(max(t, 0), self.TT - 1))
+        X = self.O.astype(np.float32) + (self.rw_t[self.grp, ti][:, None] * self.R if self.R.any() else 0.0)
+        ou = self.ou_a * np.cos(self.ou_w * tt + self.ou_p).sum(2)
+        rp = np.zeros_like(X)
+        for j in range(len(self.rk)):
+            rp += np.sin(self.L32 @ self.rk[j] - np.float32(self.rw[j] * t - self.rp[j]))[:, None] * self.ra[j]
+        loc = rp + ou                                            # in swarm-local (u, v, w) axes -> world axes
+        return X + loc[:, :1] * self.ex.astype(np.float32) + loc[:, 1:2] * self.ey.astype(np.float32) + loc[:, 2:3] * self.ez.astype(np.float32)
+
+    def _dyn_positions(self, t, push=True):
+        b = self.wbin; g = self.grp; ti = int(min(max(t, 0), self.TT - 1))
+        i, f = self._lerp_idx(float(t) - self.d_turn); f1 = f[:, None]
+        base = self.BF[b, i] * (1 - f1) + self.BF[b, i + 1] * f1 + self.d_turn[:, None] * self.Vbar
+        c = self.CF[b, g, i] * (1 - f) + self.CF[b, g, i + 1] * f; s = self.SF[b, g, i] * (1 - f) + self.SF[b, g, i + 1] * f
+        j, h = self._lerp_idx(float(t) - self.d_ev * self.C[g, ti]); h1 = h[:, None]
+        dl = self.DF[b, g, j] * (1 - h1) + self.DF[b, g, j + 1] * h1
+        X = self._local_motion(t)
+        P = (base + dl).astype(np.float64)
+        P[:, 0] += c * X[:, 0] - s * X[:, 1]; P[:, 1] += s * X[:, 0] + c * X[:, 1]; P[:, 2] += X[:, 2]
+        if push: P = self._push(P)
+        return P
+
+    def _push(self, P, passes=4):
+        """separation: a fixed number of passes of a smooth pairwise push (C1 kernel, zero beyond push_r_m), so the pushed positions are a
+        smooth function of the unpushed ones and therefore smooth in time (no frame-to-frame jumps)."""
+        from scipy.spatial import cKDTree
+        r0 = self.push_r; wk = 0.2
+        for it in range(passes):
+            pr = cKDTree(P).query_pairs(r0, output_type="ndarray")
+            if len(pr) == 0: break
+            d = P[pr[:, 1]] - P[pr[:, 0]]; n = np.maximum(np.linalg.norm(d, axis=1), 1e-6)
+            x = r0 - n; f = np.where(x < wk, x * x / (2 * wk), x - wk / 2)            # C1 at the push radius
+            wsum = np.bincount(pr.ravel(), weights=np.repeat(f / r0, 2), minlength=len(P))          # smooth crowding measure
+            m = (0.45 * f / n)[:, None] * d
+            sc = (1.0 / (1.0 + 2.0 * wsum))[:, None]
+            np.add.at(P, pr[:, 0], -m * sc[pr[:, 0]]); np.add.at(P, pr[:, 1], m * sc[pr[:, 1]])
+        return P
 
     def drone_local(self, t, dyaw=0.0):
-        """(N, 3) translate of every drone prim inside its group xform at time t (the renderer's per-drone pose): O + drone_offset,
-        turned by -dyaw when the built hierarchy is rotated by dyaw (preview)."""
-        return rotz_apply(self.O + self.drone_offset(t), -dyaw) if dyaw else self.O + self.drone_offset(t)
+        """(N, 3) translate of every drone prim inside its group xform at time t (the renderer's per-drone pose; bucket offsets are zero):
+        Rz(-(yaw_g + dyaw)) (P_k - T_g) with the lifted group track T."""
+        if not self.motion: return rotz_apply(self.O, -dyaw) if dyaw else self.O.copy()
+        P = self.positions_t(t); g = self.grp
+        return rotz_apply(P - self.T[t][g], -(self.yaw[t][g] + dyaw))
+
+    def drone_offset(self, t):
+        """(N, 3) drone_local(t) - O (zeros without drone_motion)."""
+        return self.drone_local(t) - self.O if self.motion else np.zeros((self.N, 3))
 
     def motion_info(self):
         if not self.motion: return dict(enabled=False)
-        return dict(enabled=True, wander_m=round(self.r_w, 4), flow_lip=self.flow_lip, flow_amp_sum_m=round(float(self.fA.sum()), 3),
-                    flow_wavelength_m=[round(float(2 * math.pi / np.linalg.norm(k)), 1) for k in self.fk], min_sep_bound_m=round(self.min_sep_bound, 4))
+        d = dict(enabled=True, model="spring_follow_v3", spring_w_rad_s=[0.6, 1.4], spring_w_bins=self.n_wbins, ou_sigma_m=self.ou_sigma, ou_tau_s=self.ou_tau,
+                 ripple=self.ripple_info, turn_lag_s=self.turn_lag_s if self.dyn else None, push_r_m=self.push_r, min_sep_target_m=self.min_sep_hard)
+        if self.dyn:
+            d.update(ev_lag_s_max=round(float(self.d_ev.max()) / self.fps, 2), cruise_mps=round(float(np.linalg.norm(self.Vbar)) * self.fps, 2),
+                     reform_groups=int((self.rw_t.max(1) > 0).sum()))
+        return d
 
     # ---------------------------------------------------------------- helpers
     def cruise_track(self, speed=None, turn_deg=None, rng=None):
-        sp = float(self.params.get("speed_mps", speed if speed is not None else 5.0)) / self.fps
+        """base track: params.speed_mps (default U(7, 8.5) m/s) with a slow speed surge (+-8 %, 6-12 s) and gentle heading swings
+        (6-14 deg in the horizontal plane, 8-16 s; the formation itself does not rotate with them), centred on C0 at mid-clip."""
+        cr = np.random.default_rng([self.seed, 6]); default = speed is None
+        v0 = float(self.params.get("speed_mps", cr.uniform(7.0, 8.5) if default else speed))
         turn = math.radians(float(self.params.get("turn_deg", turn_deg if turn_deg is not None else 0.0)))
         dirn = self.ex * (1 if (rng is None or rng.random() < 0.5) else -1)
-        tc = self.t - self.TT / 2
-        T = self.C0[None] + dirn[None] * (sp * tc)[:, None]
-        yaw = turn * (self.t / self.TT)
+        t = self.t; fps = self.fps
+        A = math.radians(cr.uniform(6, 14)) * (1.0 if default else 0.3); Pp = cr.uniform(8, 16) * fps; ph = cr.uniform(0, 2 * math.pi)
+        Pv = cr.uniform(6, 12) * fps; pv = cr.uniform(0, 2 * math.pi); Pz = cr.uniform(7, 14) * fps; pz = cr.uniform(0, 2 * math.pi)
+        psi = A * np.sin(2 * math.pi * t / Pp + ph); vv = v0 * (1 + 0.08 * np.sin(2 * math.pi * t / Pv + pv)) / fps
+        side = np.cross(self.ez, dirn)
+        vel = vv[:, None] * (np.cos(psi)[:, None] * dirn[None] + np.sin(psi)[:, None] * side[None]) + (vv * 0.04 * np.sin(2 * math.pi * t / Pz + pz))[:, None] * self.ez[None]
+        pos = np.concatenate([np.zeros((1, 3)), np.cumsum(0.5 * (vel[1:] + vel[:-1]), 0)]); pos -= pos[self.TT // 2]
+        T = self.C0[None] + pos
+        yaw = turn * (t / self.TT)
+        if self._base is None: self._base = T.copy()
         return T, yaw, dirn
+
+    def leave2(self, fs, dur, V, Vtail):
+        """(TT,) distance (m) covered by a group leaving at frame fs relative to the swarm: speed ramps 0 -> V m/s over dur frames
+        (smoothstep), then eases to Vtail over 3 s and keeps it."""
+        x = self.t - fs; v = np.where(x <= dur, V * smoothstep(x / dur), V + (Vtail - V) * smoothstep((x - dur) / (3.0 * self.fps)))
+        v = np.where(x <= 0, 0.0, v)
+        return np.concatenate([[0.0], np.cumsum(0.5 * (v[1:] + v[:-1]))]) / self.fps
+
+    def _arrival(self, m, t0, dur):
+        """entry over m metres: keep the arrival frame t0 + dur, but start earlier (possibly before frame 0) when the smoothstep entry would
+        exceed arrive_mps (default 13 m/s peak)."""
+        need = 1.5 * m / (float(self.params.get("arrive_mps", 13.0)) / self.fps)
+        if need <= dur: return float(t0), float(dur)
+        t1 = t0 + dur; return float(t1 - need), float(need)
+
+    def _cut(self, X):
+        """cut-line noise (m) for splitting the formation: smooth seeded noise, 40 m scale, 5-10 m amplitude."""
+        return self._cut_amp * np.clip(self._cut_fn(X), -2.5, 2.5)
 
     def _set(self, T_list, yaw_list):
         self.T = np.stack(T_list, 1); self.yaw = np.stack(yaw_list, 1)
@@ -339,13 +531,14 @@ class Plan:
     def _split(self, rng):
         parts = int(self.params.get("parts", 2)); T, yaw, _ = self.cruise_track(rng=rng)
         a0 = math.radians(rng.uniform(-25, 25)); n = unit(math.cos(a0) * self.ex + math.sin(a0) * self.ey + rng.uniform(-0.15, 0.15) * self.ez)
-        s = self.O @ n
+        s = self.O @ n + self._cut(self.O)
         if parts == 2:
             thr = np.quantile(s, rng.uniform(0.4, 0.6)); self.grp = (s > thr).astype(np.int32)
         else:
             q = np.quantile(s, [1 / 3, 2 / 3]); self.grp = np.digitize(s, q).astype(np.int32)
         fs = int(round(rng.uniform(0.2, 0.4) * self.F)); width = 2 * self.ext[0]
-        sep = rng.uniform(0.6, 0.9) * width; drift = rng.uniform(0.002, 0.004) * sep; prof = self.leave(fs, 40.0, sep, drift); Ts, Ys = [], []
+        dur = rng.uniform(27, 53); V = rng.uniform(8.5, 12); prof = self.leave2(fs, dur, V, rng.uniform(0.15, 0.35) * V); Ts, Ys = [], []
+        for g in range(parts): self._ramps[g] = (fs, dur); self._reform[g] = (fs, rng.uniform(30, 40))
         for g in range(parts):
             sign = (g - (parts - 1) / 2) / max(1e-9, (parts - 1) / 2)          # -1 .. +1
             up_k = rng.uniform(-0.1, 0.25)
@@ -357,11 +550,12 @@ class Plan:
     def _breakoff(self, rng):
         T, yaw, dirn = self.cruise_track(rng=rng)
         side = rng.choice([-1, 1]); d = unit(side * self.ex * rng.uniform(0.5, 1.0) + self.ez * rng.uniform(0.3, 0.8) + self.ey * rng.uniform(-0.3, 0.3))
-        frac = rng.uniform(0.12, 0.25); s = self.O @ d; thr = np.quantile(s, 1 - frac); chunk = s > thr
+        frac = rng.uniform(0.12, 0.25); s = self.O @ d + self._cut(self.O); thr = np.quantile(s, 1 - frac); chunk = s > thr
         self.grp = chunk.astype(np.int32); fs = int(round(rng.uniform(0.25, 0.45) * self.F))
-        dist = rng.uniform(0.8, 1.1) * 2 * self.ext[0]; prof = self.leave(fs, 45.0, dist, 0.003 * dist)
+        dur = rng.uniform(27, 53); V = rng.uniform(8.5, 12); prof = self.leave2(fs, dur, V, 0.3 * V)
         T1 = T + prof[:, None] * d[None]
         self._set([T, T1], [yaw, yaw + smoothstep((self.t - fs) / 45.0) * math.radians(rng.uniform(-20, 20))])
+        for g in (0, 1): self._ramps[g] = (fs, dur); self._reform[g] = (fs, rng.uniform(30, 40))
         self._event("split", fs, np.nonzero(chunk)[0], np.nonzero(~chunk)[0], subtype="breakoff", fraction=round(float(chunk.mean()), 4), direction=[round(float(x), 4) for x in d])
 
     def _peeloff(self, rng):
@@ -376,7 +570,7 @@ class Plan:
             if k < 1: break
             pick = idx[np.argpartition(-s, k - 1)[:k]]; left[pick] = False
             fs = int(np.clip(round(fss[j]), 1, self.F - 4)); g = len(Ts); self.grp[pick] = g
-            dist = rng.uniform(25, 60); prof = self.leave(fs, 25.0, dist, 0.01 * dist)
+            dur = rng.uniform(27, 40); V = rng.uniform(8.5, 11); prof = self.leave2(fs, dur, V, 0.4 * V); dist = float(prof[min(self.TT - 1, int(fs + dur))]); self._ramps[g] = (fs, dur)
             curve = unit(np.cross(n, self.ez) + 1e-9) * rng.uniform(-0.3, 0.3)
             Ts.append(T + prof[:, None] * n[None] + (dist * smoothstep((self.t - fs) / 25.0) ** 2)[:, None] * curve[None]); Ys.append(yaw)
             self._event("split", fs, pick, None, subtype="peel", peel_index=j + 1, size=int(k), direction=[round(float(x), 4) for x in n])
@@ -395,15 +589,17 @@ class Plan:
             ids = np.nonzero(self.grp == g)[0]; sub = ids[:: max(1, len(ids) // 3000)]
             side = sides[g]; t0 = (0.0, 0.25, 0.5, 0.12, 0.37)[order[g] % 5] * self.F; dur = 30.0; t1 = t0 + dur
             m = self._offscreen_offset(T[0][None] + self.O[sub], side, shifts=self._hold_shifts(T, min(t0, self.TT - 1)))   # stays outside the frame until t0
+            t0, dur = self._arrival(m, t0, dur); t1 = t0 + dur
             e = smoothstep((self.t - t0) / dur)
             Ts.append(T + ((1 - e) * m)[:, None] * side[None]); Ys.append(yaw)
-            self._event("enter", int(round(t0)), ids, None, side=["left", "right", "top"][[0, 1, 2][g % 3]], start_offset_m=round(m, 1), arrive_frame=int(round(t1)))
+            self._event("enter", int(round(max(0.0, t0))), ids, None, side=["left", "right", "top"][[0, 1, 2][g % 3]], start_offset_m=round(m, 1), arrive_frame=int(round(t1)))
         self._set(Ts, Ys)
 
     def _approach(self, rng):
         eye = np.asarray(self.cam["eye"], float); fw = self.cam["fwd"]
         dmin = float(self.params.get("min_cam_dist_m", 30.0)); r = float(np.linalg.norm(self.O, axis=1).max())
         D0 = self.D * float(self.params.get("start_scale", 1.6)); D1 = max(self.D * float(self.params.get("end_scale", 0.35)), r + dmin)
+        D0 = min(D0, D1 + float(self.params.get("approach_mps", 9.5)) * (self.TT - 1) / self.fps)   # closing speed <= 9.5 m/s (same end framing)
         e = self.t / (self.TT - 1)                                  # constant closing speed over the whole clip (no ease, so no slow ends)
         Dt = D0 + (D1 - D0) * e; T = eye[None] + fw[None] * Dt[:, None]
         T = T + self.ex[None] * (rng.uniform(-0.05, 0.05) * self.D * np.sin(self.t / self.TT * math.pi))[:, None]
@@ -418,12 +614,13 @@ class Plan:
         for j in range(K):
             ang = base + 2 * math.pi * j / K + rng.uniform(-0.3, 0.3)
             d = unit(math.cos(ang) * self.ex + max(math.sin(ang), -0.15) * self.ez + rng.uniform(-0.4, 0.4) * self.ey)
-            idx = np.nonzero(left)[0]; s_ = self.O[idx] @ d; frac = rng.uniform(0.08, 0.16)
+            idx = np.nonzero(left)[0]; s_ = self.O[idx] @ d + self._cut(self.O[idx]); frac = rng.uniform(0.08, 0.16)
             k = int(frac * self.N); pick = idx[np.argpartition(-s_, k - 1)[:k]]; left[pick] = False; self.grp[pick] = len(Ts)
-            fs = int(round(fss[j])); dist = rng.uniform(0.7, 1.2) * 2 * self.ext[0]; prof = self.leave(fs, 45.0, dist, 0.003 * dist)
+            fs = int(round(fss[j])); dur = rng.uniform(27, 53); V = rng.uniform(8.5, 12); prof = self.leave2(fs, dur, V, 0.3 * V)
+            self._ramps[len(Ts)] = (fs, dur); self._reform[len(Ts)] = (fs, rng.uniform(30, 40))
             Ts.append(T + prof[:, None] * d[None]); Ys.append(yaw + smoothstep((self.t - fs) / 45.0) * math.radians(rng.uniform(-25, 25)))
             self._event("split", fs, pick, None, subtype="breakoff", chunk_index=j + 1, fraction=round(k / self.N, 4), direction=[round(float(x), 4) for x in d])
-        main = np.nonzero(left)[0]; self.member_sets["breakoff_main"] = (main + 1).astype(np.int32)
+        main = np.nonzero(left)[0]; self.member_sets["breakoff_main"] = (main + 1).astype(np.int32); self._reform[0] = (int(round(fss[-1])), 40.0)
         for e in self.events: e["members_key_b"] = "breakoff_main"; e["n_b"] = int(len(main))
         self._set(Ts, Ys)
 
@@ -440,9 +637,10 @@ class Plan:
             side = unit(math.cos(ac) * self.ex + max(math.sin(ac), 0.25) * self.ez + rng.uniform(-0.3, 0.3) * self.ey)
             t0 = float(starts[g]); t1 = t0 + rng.uniform(28, 40)
             sub = ids[:: max(1, len(ids) // 3000)]; m = self._offscreen_offset(T[0][None] + self.O[sub], side, shifts=self._hold_shifts(T, min(t0, self.TT - 1)))
-            e = smoothstep((self.t - t0) / max(1.0, t1 - t0))
+            t0, dur_ = self._arrival(m, t0, max(1.0, t1 - t0)); t1 = t0 + dur_
+            e = smoothstep((self.t - t0) / dur_)
             Ts.append(T + ((1 - e) * m)[:, None] * side[None]); Ys.append(yaw + (1 - e) * math.radians(rng.uniform(-30, 30)))
-            self._event("enter", int(round(t0)), ids, None, subtype="converge", stream=g + 1, start_offset_m=round(m, 1), arrive_frame=int(round(t1)),
+            self._event("enter", int(round(max(0.0, t0))), ids, None, subtype="converge", stream=g + 1, start_offset_m=round(m, 1), arrive_frame=int(round(t1)),
                         direction=[round(float(x), 4) for x in side])
             near = np.nonzero((1 - e) * m <= float(self.ext[0]))[0]            # first frame the stream is within one swarm half-width of its final place
             joins.append((int(near[0]) if len(near) else int(round(t1)), g, ids))
@@ -460,9 +658,10 @@ class Plan:
         s_ = self.O @ dirn; tail = s_ < np.quantile(s_, float(self.params.get("tail_frac", 0.2))); self.grp = tail.astype(np.int32)
         lag = rng.uniform(0.08, 0.15)
         Ts, Ys = [], []
-        for g, l in ((0, 0.0), (1, lag)):
-            u = np.clip((self.t / (self.TT - 1)) * (1 + lag) - l, 0, 1)
-            Ts.append(self.C0[None] + ((-m0 + (m0 + m1) * u))[:, None] * dirn[None]); Ys.append(np.full(self.TT, math.radians(rng.uniform(-5, 5))))
+        vf = min((m0 + m1) / ((self.TT - 1) / self.fps), float(self.params.get("flyby_mps", 9.5))) / self.fps   # m / frame, <= 9.5 m/s
+        mid = 0.5 * (m1 - m0); lagm = lag * min(m0 + m1, vf * (self.TT - 1))
+        for g, l in ((0, 0.0), (1, lagm)):
+            Ts.append(self.C0[None] + (mid + vf * (self.t - (self.TT - 1) / 2) - l)[:, None] * dirn[None]); Ys.append(np.full(self.TT, math.radians(rng.uniform(-5, 5))))
         self._set(Ts, Ys)
         self._event("enter", 1, np.nonzero(~tail)[0], np.nonzero(tail)[0], subtype="flyby", start_offset_m=round(m0, 1), exit_offset_m=round(m1, 1), tail_lag=round(lag, 3))
 
@@ -470,14 +669,14 @@ class Plan:
         """split into 2 (or 3) groups that drift apart, then turn back and merge into one swarm; params.cycles (default 2) split-merge cycles spread over the clip."""
         parts = int(self.params.get("parts", 2)); T, yaw, _ = self.cruise_track(rng=rng)
         a0 = math.radians(rng.uniform(-30, 30)); n = unit(math.cos(a0) * self.ex + math.sin(a0) * self.ez)
-        s_ = self.O @ n; q = np.quantile(s_, np.linspace(0, 1, parts + 1)[1:-1]); self.grp = np.digitize(s_, q).astype(np.int32)
+        s_ = self.O @ n + self._cut(self.O); q = np.quantile(s_, np.linspace(0, 1, parts + 1)[1:-1]); self.grp = np.digitize(s_, q).astype(np.int32)
         cyc = int(self.params.get("cycles", 2)); lo, hi = 0.08 * self.F, 0.92 * self.F; L_ = (hi - lo) / cyc
         ids = [np.nonzero(self.grp == g)[0] for g in range(parts)]
         offs = [np.zeros((self.TT, 3)) for _ in range(parts)]
         for c in range(cyc):
             fs = int(round(lo + c * L_ + 0.02 * L_)); fe = int(round(lo + (c + 1) * L_ - 0.02 * L_))
             bump = np.sin(math.pi * np.clip((self.t - fs) / max(1, fe - fs), 0, 1)) ** 2
-            sep = min(rng.uniform(0.8, 1.2) * 2 * self.ext[0], float(self.params.get("max_sep_frames", 0.7)) * 2 * self.D * math.tan(math.radians(self.cam["hfov"]) / 2))   # wide swarms: groups stay partly in view
+            sep = min(rng.uniform(9, 15) * (fe - fs) / (math.pi * self.fps), rng.uniform(0.8, 1.2) * 2 * self.ext[0], float(self.params.get("max_sep_frames", 0.7)) * 2 * self.D * math.tan(math.radians(self.cam["hfov"]) / 2))   # wide swarms: groups stay partly in view
             for g in range(parts):
                 sign = (g - (parts - 1) / 2) / max(1e-9, (parts - 1) / 2)
                 offs[g] += (bump * sep * 0.5 * sign)[:, None] * n[None] + (bump * sep * rng.uniform(-0.1, 0.2))[:, None] * self.ey[None]
@@ -498,11 +697,23 @@ class Plan:
         ker = np.ones(9) / 9.0; pad = np.pad(sm, ((4, 4), (0, 0)), mode="edge")
         sm = np.stack([np.convolve(pad[:, g], ker, mode="valid") for g in range(self.G)], 1)
         self.lift = np.maximum(sm, need)                     # never below the hard requirement
+        if getattr(self, "dyn", False):                      # deforming swarm: one lift for all groups (per-group lifts would cut steps
+            # into the formation where groups touch), rate-limited (climb <= 2.5 m/s, descent <= 1.2 m/s: starts climbing early enough)
+            nd = need.max(1).astype(float); t_ = np.arange(self.TT); up = 2.5 / self.fps; dn = 1.2 / self.fps
+            dt_ = t_[None, :] - t_[:, None]                  # [t, t'] = t' - t
+            cone = np.where(dt_ >= 0, nd[None, :] - up * dt_, nd[None, :] + dn * dt_).max(1)
+            pad = np.pad(cone, (4, 4), mode="edge"); cone = np.maximum(np.convolve(pad, np.ones(9) / 9.0, mode="valid"), cone)
+            self.lift = np.repeat(cone[:, None].astype(np.float32), self.G, 1)
         self.T = self.T.copy(); self.T[..., 2] += self.lift
 
     # ---------------------------------------------------------------- evaluation
     def positions_t(self, t, lift=True):
-        g = self.grp; T = self.T[t]; O = self.O + self.drone_offset(t) if self.motion else self.O
+        g = self.grp
+        if getattr(self, "dyn", False):
+            P = self._dyn_positions(t, push=lift)
+            if lift and hasattr(self, "lift"): P[:, 2] += self.lift[min(max(t, 0), self.TT - 1)][g]
+            return P
+        T = self.T[t]; O = self.O
         P = T[g] + rotz_apply(O, self.yaw[t][g]) + self.J[t][g, self.bkt] if hasattr(self, "J") else T[g] + rotz_apply(O, self.yaw[t][g])
         return P
 
